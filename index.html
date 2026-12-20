@@ -404,8 +404,40 @@ function unweightedLGS(i) {
   if (e.length) return result(e, []);
   return result(e, ['For an unweighted freshwater mud this is more accurate than a retort.'], { type: 'solids.unweighted', r: { LGS_pct: 100 * (i.MW - C.PPG_PER_SG) / (i.rhoLGS - C.PPG_PER_SG) } });
 }
-function solidsOilBased() {
-  return result(['Oil-based and synthetic solids analysis is a draft and is not available yet. The CaCl2 test case is still pending.'], []);
+function solidsOilBased(i) {
+  const e = [], w = [];
+  if (!i) return result(['Missing inputs.'], w);
+  for (const k of ['MW', 'Cl', 'oil', 'water', 'rhoOil', 'rhoHGS', 'rhoLGS']) if (!(typeof i[k] === 'number' && isFinite(i[k]))) e.push('Missing input: ' + k + '.');
+  if (e.length) return result(e, w);
+  if (!(i.rhoHGS > i.rhoLGS)) e.push('The weighting agent density must be above the low-gravity solids density.');
+  if (!(i.water > 0)) e.push('Retort water must be greater than 0 for the water-phase salinity.');
+  if (!(i.Cl > 0)) e.push('Whole-mud chloride must be greater than 0.');
+  if (i.oil < 0 || i.water < 0 || i.oil + i.water >= 100) e.push('Retort oil and water must be positive and add to less than 100%.');
+  if (e.length) return result(e, w);
+  const Ag = i.Cl / 10000, rw = C.PPG_PER_SG; // 1 ml of 0.282 N AgNO3 = 10 mg chloride
+  const wt = Ag * 1.565 / (Ag * 1.565 + i.water) * 100;
+  if (wt >= 40) return result(['The CaCl2 in the water phase calculates to ' + wt.toFixed(1) + ' % w/w, above the 40 % limit of the CaCl2 equations. Recheck the chloride titration and the retort water.'], w);
+  const SGbr = 1.000318525 + 8.0899459e-3 * wt + 4.0944872e-5 * wt * wt + 1.4220309e-7 * wt * wt * wt;
+  const rhoBr = SGbr * rw;
+  const brineVol = i.water * 100 / (SGbr * (100 - wt));
+  const Vsalt = brineVol - i.water;
+  const cor = 100 - i.water - i.oil - Vsalt;
+  const VHGS = (100 * i.MW - cor * i.rhoLGS - brineVol * rhoBr - i.rhoOil * i.oil) / (i.rhoHGS - i.rhoLGS);
+  const VLGS = cor - VHGS;
+  if (VLGS < -0.05 || VHGS < -0.05) w.push('A negative solids volume came out. Check mud weight, chloride, oil and water.');
+  const r = { ag: Ag, saltWeightPct: wt, saltLbPerBbl: Ag * 5.4775, brineSG: SGbr, brineDensity_ppg: rhoBr, saltMgPerL: 10000 * wt * SGbr, waterPhaseChloride_mgl: wt * SGbr * 6393,
+    OWR_oil: 100 * i.oil / (i.oil + i.water), saltVol_pct: Vsalt, correctedSolids_pct: cor,
+    HGS_pct: VHGS, HGS_lbPerBbl: VHGS / 100 * i.rhoHGS * 42, LGS_pct: VLGS, LGS_lbPerBbl: VLGS / 100 * i.rhoLGS * 42, suspendedSolids_pct: VHGS + VLGS,
+    impliedRetortSolids_pct: 100 - i.oil - i.water };
+  r.OWR_water = 100 - r.OWR_oil;
+  if (typeof i.retortSolids === 'number' && isFinite(i.retortSolids)) {
+    const sum = i.oil + i.water + i.retortSolids; r.retortSum_pct = sum; r.retortSolids_pct = i.retortSolids; r.retortSolidsGap_pct = i.retortSolids - r.impliedRetortSolids_pct;
+    if (Math.abs(sum - 100) > 2) w.push('Retort sum is ' + sum.toFixed(0) + '% (oil ' + i.oil + ', water ' + i.water + ', solids ' + i.retortSolids + '). The tolerance is 2%. Recheck the readings: these results depend on oil and water.');
+  }
+  if (r.OWR_oil < 50) w.push('The oil fraction is below 50 % of the liquid phase. Check the retort reading.');
+  w.push('Assumes all the chloride is CaCl2. If NaCl is also present, this overstates the CaCl2 and the results change. Use the two-salt method with a calcium titration in that case.');
+  w.push('Method: M-I Mud Manual, Chapter 11 (CaCl2 equations, brine and solids balance). The API RP 13B-2 method differs in some cases and is still to be added; check results against it before relying on them.');
+  return result(e, w, { type: 'solids.oilBased', safety: null, r });
 }
 
 /* ---------- job file: canonical JSON (RFC 8785) and SHA-256 ---------- */
@@ -512,7 +544,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.1.4';
+const APP_VERSION = '0.1.5';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -760,18 +792,22 @@ const TABS = {
     ids: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.solids', 'sol.rhoOil', 'sol.rhoLGS', S.hgsMode === 'override' ? 'sol.rhoHGSo' : 'sg', 'sol.MBT', 'sol.cecDS', 'sol.cecB'],
     req: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.rhoOil', 'sol.rhoLGS'],
     run() {
-      if (S.solSys !== 'water') return DF.solidsOilBased();
       const hgs = S.hgsMode === 'override' ? val('sol.rhoHGSo') : (val('sg') || 4.2) * C.PPG_PER_SG;
+      if (S.solSys !== 'water') return DF.solidsOilBased({ MW: val('sol.MW'), Cl: val('sol.Cl'), oil: val('sol.oil'), water: val('sol.water'), rhoOil: val('sol.rhoOil'), rhoHGS: hgs, rhoLGS: val('sol.rhoLGS'), retortSolids: val('sol.solids') });
       return DF.solidsWBM({ MW: val('sol.MW'), Cl: val('sol.Cl'), oil: val('sol.oil'), water: val('sol.water'), rhoOil: val('sol.rhoOil'), rhoHGS: hgs, rhoLGS: val('sol.rhoLGS'),
         retortSolids: val('sol.solids'), MBT: val('sol.MBT'), cecDS: val('sol.cecDS'), cecBent: val('sol.cecB') });
     },
     head: null,
-    rows(r) { const x = r.r; const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + fmt(x.naclLbPerBbl, 2) + ' lb/bbl)'],
+    rows(r) { const x = r.r;
+      if (r.type === 'solids.oilBased') return [['Oil:water ratio', fmt(x.OWR_oil, 0) + ':' + fmt(x.OWR_water, 0)], ['CaCl2 in water phase', fmt(x.saltWeightPct, 2) + ' % w/w (' + fmt(x.saltMgPerL, 0) + ' mg/l)'], ['Brine density', fmt(x.brineSG, 4) + ' SG (' + fmt(x.brineDensity_ppg, 2) + ' ppg)'], ['CaCl2 in whole mud', fmt(x.saltLbPerBbl, 1) + ' lb/bbl'], ['Water-phase chloride', fmt(x.waterPhaseChloride_mgl, 0) + ' mg/l'], ['Dissolved salt volume', fmt(x.saltVol_pct, 2) + ' % v/v'], ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + fmt(x.naclLbPerBbl, 2) + ' lb/bbl)'],
       ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
       if (x.bentonite_lbPerBbl != null) a.push(['Bentonite', fmt(x.bentonite_lbPerBbl, 1) + ' lb/bbl (' + fmt(x.bentonite_pct, 2) + ' % v/v)'], ['Drill solids', fmt(x.drillSolids_pct, 2) + ' % v/v (' + fmt(x.drillSolids_lbPerBbl, 1) + ' lb/bbl)'], ...(Number.isFinite(x.dsBentRatio) ? [['Drill solids to bentonite ratio', fmt(x.dsBentRatio, 2)]] : []));
       return a; },
     diff: [['HGS (% v/v)', 'HGS_pct', 2], ['LGS (% v/v)', 'LGS_pct', 2], ['Salt (% v/v)', 'saltVol_pct', 2]],
-    work(r) { const x = r.r; return 'Saltwater SG from the chloride curve = ' + fmt(x.saltwaterSG, 4) + ' (' + fmt(x.saltwaterDensity_ppg, 3) + ' ppg)\nNaCl = Cl × 1.65 ÷ (SG × 10,000) = ' + fmt(x.naclWeightPct, 2) + ' % w/w\nSalt volume = retort water × (1 ÷ (SG × (100 − wt%) ÷ 100) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nHGS from the mud, oil, water and salt balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = 100 − water − salt − oil − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v'; }
+    work(r) { const x = r.r;
+      if (r.type === 'solids.oilBased') return 'Ag = chloride ÷ 10,000 = ' + fmt(x.ag, 3) + ' ml of 0.282 N AgNO3 per cm3 mud\nCaCl2 % w/w = Ag × 1.565 ÷ (Ag × 1.565 + retort water) × 100 = ' + fmt(x.saltWeightPct, 2) + ' %\nBrine SG from the CaCl2 polynomial = ' + fmt(x.brineSG, 4) + '\nSalt volume = retort water × (100 ÷ (SG × (100 − wt%)) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nCorrected solids = 100 − water − oil − salt volume = ' + fmt(x.correctedSolids_pct, 2) + ' % v/v\nHGS from the mud weight, oil and brine balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = corrected solids − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v';
+      return 'Saltwater SG from the chloride curve = ' + fmt(x.saltwaterSG, 4) + ' (' + fmt(x.saltwaterDensity_ppg, 3) + ' ppg)\nNaCl = Cl × 1.65 ÷ (SG × 10,000) = ' + fmt(x.naclWeightPct, 2) + ' % w/w\nSalt volume = retort water × (1 ÷ (SG × (100 − wt%) ÷ 100) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nHGS from the mud, oil, water and salt balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = 100 − water − salt − oil − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v'; }
   }
 };
 
@@ -836,7 +872,6 @@ const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc
 const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
 function resultsHTML(tab) {
   const T = TABS[tab];
-  if (tab === 'solids' && S.solSys !== 'water') return '<div class="card"><h2>Result</h2><span class="st st-old" style="align-self:flex-start">DRAFT</span><div class="note">Oil-based and synthetic solids analysis is a draft. Results appear once the CaCl2 test case is checked. Nothing can be saved for this state yet.</div></div>';
   const ids = T.req(); const missing = ids.filter((id) => val(id) === undefined).map((id) => FIELDS[id].name.toLowerCase());
   if (missing.length) return '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
   const res = T.run();
@@ -1007,12 +1042,9 @@ function solidsScreen() {
   const sys = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic']];
   let inputs = '<div class="fld"><label class="lab" for="solSample">Sample</label><select class="sel-lg" id="solSample" data-solsample="1"><option value="">No sample (typed values)</option>' + samples.map((s) => '<option value="' + s.id + '"' + (cur && cur.id === s.id ? ' selected' : '') + '>Sample ' + s.n + '</option>').join('') + '</select></div>' +
     (age ? '<div class="chip" style="align-self:flex-start">' + esc(age.txt) + ' (warning after ' + fmt(val('age.warn') || 12, 0) + ' hr)</div>' + (age.cls ? warnBox('This sample is ' + fmt(age.h, 0) + ' hours old. ' + (age.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
-    '<div class="pills">' + sys.map((s) => '<span class="pill' + ((s[0] === 'water') === (S.solSys === 'water') && (s[0] === 'water' || S.solSys !== 'water') ? ' on' : '') + '" data-act="solsys" data-s="' + s[0] + '" role="button" tabindex="0">' + s[1] + '</span>').join('') + '</div>';
-  if (S.solSys !== 'water') {
-    inputs += infoBox('Draft state. Oil-based and synthetic mud use the whole-mud chloride, CaCl2 from Table 11 of the M-I Mud Manual, and electrical stability. Results are not available until the CaCl2 test case is checked.') +
-      '<div class="note">Chloride basis for this state: mg/l of whole mud.</div>';
-  } else {
-    inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox('Chloride basis: mg/l of filtrate (water-based). For oil-based and synthetic mud this must be the whole-mud titration.') +
+    '<div class="pills">' + sys.map((s) => '<span class="pill' + (s[0] === S.solSys ? ' on' : '') + '" data-act="solsys" data-s="' + s[0] + '" role="button" tabindex="0">' + s[1] + '</span>').join('') + '</div>';
+  {
+    inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox(S.solSys === 'water' ? 'Chloride basis: mg/l of filtrate (water-based).' : 'Chloride basis: mg/l of WHOLE MUD (titrate the whole mud, not the filtrate). Salt is taken as CaCl2.') +
       '<div class="two">' + field('sol.oil') + field('sol.water') + field('sol.solids') + '</div><div class="cap">Retort solids are shown for comparison and are not used in the calculation.</div>' +
       '<div class="fld"><div class="lab">Barite density ' + (S.hgsMode === 'override' ? '<span class="b b-USER">USER</span>' : '<span class="b b-STANDARD">STANDARD</span>') + '</div><div class="seg" style="align-self:flex-start"><span class="' + (S.hgsMode === 'registered' ? 'on' : '') + '" data-act="hgs" data-m="registered" role="button" tabindex="0">Registered product</span><span class="' + (S.hgsMode === 'override' ? 'on' : '') + '" data-act="hgs" data-m="override" role="button" tabindex="0">Override</span></div>' +
       (S.hgsMode === 'override' ? '<div class="row"><input class="inp" data-reg="sol.rhoHGSo" value="' + esc(entry('sol.rhoHGSo').text) + '" aria-label="Barite density override" inputmode="decimal"><div class="unit fixed">ppg</div></div><div class="note">This calculation overrides the registered barite (' + fmt((val('sg') || 4.2), 2) + ' SG = ' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg) with your value. The product is unchanged; tap Registered product to switch back.</div>'
@@ -1141,8 +1173,8 @@ function onClick(ev) {
   else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
-  else if (a === 'solsys') { S.solSys = t.dataset.s === 'water' ? 'water' : 'oil'; }
-  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : 'oil'; touch(); }
+  else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
+  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : (t.dataset.t === 'synthetic' ? 'synthetic' : 'oil'); touch(); }
   else if (a === 'basis') S.basis = t.dataset.b;
   else if (a === 'working') { S.showWorking = !S.showWorking; }
   else if (a === 'save') { const rec = A.saveCalc(t.dataset.tab); S.notice = rec ? { tab: t.dataset.tab, text: 'Saved to results as ' + rec.id + '.' } : null; }
