@@ -1,0 +1,209 @@
+/* Drilling Fluids App: UI part 2 (calculation tabs, results, saved calculations). */
+(function () {
+'use strict';
+const { S, FIELDS, esc, fmt, pad, entry, val, setValue, touch } = window.DFA;
+const C = DF.C;
+const SAMPLE_KEYS = ['temp', 'MW', 'PV', 'YP', 'g10s', 'g10m', 'MBT', 'oil', 'water', 'solids', 'Cl', 'ES'];
+const AGENTS = [
+  { key: 'barite', name: 'Barite (API)', short: 'barite', sg: 'sg', note: 'The API minimum for standard barite is 4.20. Enter the product data sheet value if different.' },
+  { key: 'hematite', name: 'Hematite', short: 'hematite', sg: 'sg.hematite', note: 'The manual lists hematite at SG 5.0. Enter the product data sheet value if different.' },
+  { key: 'caco3', name: 'Calcium carbonate (sized)', short: 'calcium carbonate', sg: 'sg.caco3', note: 'The manual lists sized calcium carbonate at SG 2.8. Enter the product data sheet value if different.' },
+  { key: 'other', name: 'Other solid (enter SG)', short: 'agent', sg: 'sg.other', note: 'Enter the specific gravity from the product data sheet.' }
+];
+const isSalt = () => String(S.agent).indexOf('salt:') === 0;
+const saltKey = () => S.agent.slice(5);
+const dryAgent = () => AGENTS.find((a) => a.key === S.agent) || AGENTS[0];
+const agentShort = () => (isSalt() ? DF.saltInfo(saltKey()).name.toLowerCase() : dryAgent().short);
+const agentSgId = () => dryAgent().sg;
+const curTab = () => (S.tab === 'weightUp' && isSalt() ? 'weightUpSalt' : S.tab);
+const packKind = () => (S.packChoice === 'none' ? 'none' : S.packChoice === 'sack' ? 'sack' : dryAgent().key);
+const packEntry = () => { const k = packKind(); return k === 'none' ? null : entry('pack.' + k); };
+const packVal = () => { const e = packEntry(); return e && Number.isFinite(e.v) ? { size: e.v, unit: 'lb' } : null; };
+const BAG_LABEL = { barite: 'barite bag', hematite: 'hematite bag', caco3: 'calcium carbonate bag', other: 'bag', sack: 'sack', salt: 'salt bag' };
+const packText = (k) => { const kind = k || packKind(); const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (BAG_LABEL[kind] || 'bag'); };
+const bagRow = (x, kind) => (x.pack ? ['Bags (' + packText(kind) + '), rounded up', String(x.pack.count)] : null);
+const rowsClean = (a) => a.filter(Boolean);
+const mbRow = (target, resid) => ['Mass-balance check', fmt(target + resid, 2) + ' ppg'];
+
+const TABS = {
+  weightUp: {
+    name: 'Weight-up', get title() { return 'Weight-up with ' + agentShort(); }, pack: true,
+    desc: 'Adds dry material to the active volume. If the pits are full, use dump and weight.',
+    ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
+    run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pit: val('pit'), pack: packVal() }); },
+    head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: agentShort() + ' per bbl of initial mud' }),
+    rows: (r) => rowsClean([['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Volume of ' + agentShort() + ' added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    diff: [['Agent (lb/bbl)', 'lbPerBbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val(agentSgId()), V1 = val('V1');
+      return 'Agent density = ' + fmt(sg, 2) + ' × 8.345 = ' + fmt(x.agentDensity_ppg, 3) + ' ppg\nlb/bbl = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × (' + fmt(W2, 1) + ' − ' + fmt(W1, 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(W2, 1) + ')\n       = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl\nTotal  = ' + fmt(V1, 1) + ' bbl × ' + fmt(x.lbPerBbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb = ' + fmt(x.totalMass_MT, 2) + ' MT' +
+        (x.pack ? '\nBags   = ' + fmt(x.pack.countExact, 2) + ', rounded up to ' + x.pack.count : '') + '\nAdded  = ' + fmt(x.totalMass_lb, 0) + ' ÷ (42 × ' + fmt(x.agentDensity_ppg, 3) + ') = ' + fmt(x.volumeAdded_bbl, 1) + ' bbl\nFinal  = ' + fmt(V1, 1) + ' + ' + fmt(x.volumeAdded_bbl, 1) + ' = ' + fmt(x.finalVolume_bbl, 1) + ' bbl'; }
+  },
+  weightUpSalt: {
+    name: 'Weight-up', get title() { return 'Weight-up with ' + DF.saltInfo(saltKey()).name.toLowerCase() + ' (' + DF.saltInfo(saltKey()).formula + ')'; }, pack: 'salt', table: true,
+    desc: 'Raises the density of a clear fluid with a soluble salt. Salt and water per bbl come from the manual\'s table (20 °C, 100% purity); the water is conserved and the volume grows.',
+    ids: () => ['V1', 'W1', 'W2', 'wu.purity'], req: () => ['V1', 'W1', 'W2', 'wu.purity'],
+    run() { return DF.weightUpSalt({ salt: saltKey(), V1: val('V1'), W1: val('W1'), W2: val('W2'), purity: val('wu.purity') / 100, pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
+    head: (r) => ({ big: fmt(r.r.saltPerBblInitial_lb, 1) + ' lb/bbl', note: DF.saltInfo(saltKey()).formula + ' per bbl of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r; return [['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', fmt(x.volumeIncrease_bbl, 1) + ' bbl'], ['Final volume', fmt(x.finalVolume_bbl, 1) + ' bbl'],
+      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point', x.finalCrystallization_F == null ? 'not printed' : fmt(x.finalCrystallization_F, 1) + ' °F'], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
+    diff: [['Salt (lb/bbl)', 'saltPerBblInitial_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { const x = r.r; return 'The water in the fluid is conserved, so Vf = V1 × water per bbl (start) ÷ water per bbl (target)\n   = ' + fmt(val('V1'), 1) + ' × ... = ' + fmt(x.finalVolume_bbl, 2) + ' bbl\nSalt = Vf × salt per bbl (target) − V1 × salt per bbl (start)\n     = ' + fmt(x.totalSalt_lb * x.purity, 0) + ' lb at 100% purity\nDivided by the purity ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb = ' + fmt(x.totalSalt_MT, 2) + ' MT'; }
+  },
+  dump: {
+    name: 'Dump and weight', title: 'Weight-up at fixed volume (dump and weight)', pack: true,
+    desc: 'Use when the pits are full. Mud is dumped and replaced by agent so the final volume stays the same.',
+    ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
+    run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pack: packVal() }); },
+    head: (r) => ({ big: fmt(r.r.volumeDumped_bbl, 1) + ' bbl', note: 'to dump and replace with agent' }),
+    rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
+    work(r) { const x = r.r; return 'V agent = V1 × (W2 − W1) ÷ (agent density − W1)\n       = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W2'), 1) + ' − ' + fmt(val('W1'), 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(val('W1'), 1) + ') = ' + fmt(x.volumeDumped_bbl, 2) + ' bbl\nMass   = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × ' + fmt(x.volumeDumped_bbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb'; }
+  },
+  dilution: {
+    name: 'Dilution', title: 'Dilution and mud weight reduction',
+    desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
+    ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
+    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd') }); },
+    head: (r) => ({ big: fmt(r.r.diluentVolume_bbl, 1) + ' bbl', note: 'diluent to add' }),
+    rows: (r) => [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
+    diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { return 'Vd = V1 × (W1 − W2) ÷ (W2 − Wd)\n   = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W1'), 1) + ' − ' + fmt(val('W2'), 1) + ') ÷ (' + fmt(val('W2'), 1) + ' − ' + fmt(val('Wd'), 3) + ') = ' + fmt(r.r.diluentVolume_bbl, 2) + ' bbl'; }
+  },
+  mix: {
+    name: 'Mix two muds', title: 'Mixing two muds',
+    desc: 'Mass and volume balance. The contraction defaults to 0 and is flagged as an assumption.',
+    ids: () => (S.mixMode === 'target' ? ['mix.V1', 'mix.W1', 'mix.W2', 'mix.Wt'] : ['mix.V1', 'mix.W1', 'mix.V2', 'mix.W2', 'mix.dV']),
+    req() { return this.ids().filter((i) => i !== 'mix.dV'); },
+    run() { return S.mixMode === 'target' ? DF.mixTwo({ mode: 'target', V1: val('mix.V1'), W1: val('mix.W1'), W2: val('mix.W2'), Wt: val('mix.Wt') })
+      : DF.mixTwo({ V1: val('mix.V1'), W1: val('mix.W1'), V2: val('mix.V2'), W2: val('mix.W2'), dV: val('mix.dV') || 0, pit: val('pit') }); },
+    head: (r) => (S.mixMode === 'target' ? { big: fmt(r.r.volumeOfSecond_bbl, 1) + ' bbl', note: 'of mud 2 needed' } : { big: fmt(r.r.finalWeight_ppg, 2) + ' ppg', note: 'final mud weight' }),
+    rows: (r) => (S.mixMode === 'target' ? [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], ['Final weight', fmt(r.r.finalWeight_ppg, 2) + ' ppg']] : [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl']]),
+    diff: [['Final weight (ppg)', 'finalWeight_ppg', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1], ['Mud 2 needed (bbl)', 'volumeOfSecond_bbl', 1]],
+    work(r) { return S.mixMode === 'target' ? 'V2 = V1 × (Wt − W1) ÷ (W2 − Wt)\n   = ' + fmt(val('mix.V1'), 1) + ' × (' + fmt(val('mix.Wt'), 2) + ' − ' + fmt(val('mix.W1'), 2) + ') ÷ (' + fmt(val('mix.W2'), 2) + ' − ' + fmt(val('mix.Wt'), 2) + ') = ' + fmt(r.r.volumeOfSecond_bbl, 2) + ' bbl'
+      : 'Wf = (V1 × W1 + V2 × W2) ÷ (V1 + V2 − ΔV)\n   = (' + fmt(val('mix.V1'), 1) + ' × ' + fmt(val('mix.W1'), 2) + ' + ' + fmt(val('mix.V2'), 1) + ' × ' + fmt(val('mix.W2'), 2) + ') ÷ ' + fmt(r.r.finalVolume_bbl, 1) + ' = ' + fmt(r.r.finalWeight_ppg, 3) + ' ppg'; }
+  },
+  brine: {
+    name: 'Brine', get title() { return DF.saltInfo(S.brineSalt).name + ' brine'; }, pack: 'salt', table: true,
+    get desc() { const m = DF.saltInfo(S.brineSalt); return 'Quantities come from Table ' + m.table + ' of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.'; },
+    ids: () => ['brine.d', 'brine.V', 'brine.purity'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
+    run() { return DF.brineSalt({ salt: S.brineSalt, density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
+    head: (r) => ({ big: fmt(r.r.saltPerBbl_lb, 1) + ' lb/bbl', note: DF.saltInfo(S.brineSalt).formula + ' per bbl of brine' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per bbl of brine', fmt(x.waterPerBbl_bbl, 4) + ' bbl'], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
+      ['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', fmt(x.totalWater_bbl, 1) + ' bbl']];
+      if (x.crystallization_F != null) rows.push(['Crystallization point', fmt(x.crystallization_F, 1) + ' °F']); return rows; },
+    diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
+    work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
+  },
+  solids: {
+    name: 'Solids analysis', title: 'Solids analysis', table: false,
+    ids: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.solids', 'sol.rhoOil', 'sol.rhoLGS', S.hgsMode === 'override' ? 'sol.rhoHGSo' : 'sg', 'sol.MBT', 'sol.cecDS', 'sol.cecB'],
+    req: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.rhoOil', 'sol.rhoLGS'],
+    run() {
+      const hgs = S.hgsMode === 'override' ? val('sol.rhoHGSo') : (val('sg') || 4.2) * C.PPG_PER_SG;
+      if (S.solSys !== 'water') return DF.solidsOilBased({ MW: val('sol.MW'), Cl: val('sol.Cl'), oil: val('sol.oil'), water: val('sol.water'), rhoOil: val('sol.rhoOil'), rhoHGS: hgs, rhoLGS: val('sol.rhoLGS'), retortSolids: val('sol.solids') });
+      return DF.solidsWBM({ MW: val('sol.MW'), Cl: val('sol.Cl'), oil: val('sol.oil'), water: val('sol.water'), rhoOil: val('sol.rhoOil'), rhoHGS: hgs, rhoLGS: val('sol.rhoLGS'),
+        retortSolids: val('sol.solids'), MBT: val('sol.MBT'), cecDS: val('sol.cecDS'), cecBent: val('sol.cecB') });
+    },
+    head: null,
+    rows(r) { const x = r.r;
+      if (r.type === 'solids.oilBased') return [['Oil:water ratio', fmt(x.OWR_oil, 0) + ':' + fmt(x.OWR_water, 0)], ['CaCl2 in water phase', fmt(x.saltWeightPct, 2) + ' % w/w (' + fmt(x.saltMgPerL, 0) + ' mg/l)'], ['Brine density', fmt(x.brineSG, 4) + ' SG (' + fmt(x.brineDensity_ppg, 2) + ' ppg)'], ['CaCl2 in whole mud', fmt(x.saltLbPerBbl, 1) + ' lb/bbl'], ['Water-phase chloride', fmt(x.waterPhaseChloride_mgl, 0) + ' mg/l'], ['Dissolved salt volume', fmt(x.saltVol_pct, 2) + ' % v/v'], ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + fmt(x.naclLbPerBbl, 2) + ' lb/bbl)'],
+      ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      if (x.bentonite_lbPerBbl != null) a.push(['Bentonite', fmt(x.bentonite_lbPerBbl, 1) + ' lb/bbl (' + fmt(x.bentonite_pct, 2) + ' % v/v)'], ['Drill solids', fmt(x.drillSolids_pct, 2) + ' % v/v (' + fmt(x.drillSolids_lbPerBbl, 1) + ' lb/bbl)'], ...(Number.isFinite(x.dsBentRatio) ? [['Drill solids to bentonite ratio', fmt(x.dsBentRatio, 2)]] : []));
+      return a; },
+    diff: [['HGS (% v/v)', 'HGS_pct', 2], ['LGS (% v/v)', 'LGS_pct', 2], ['Salt (% v/v)', 'saltVol_pct', 2]],
+    work(r) { const x = r.r;
+      if (r.type === 'solids.oilBased') return 'Ag = chloride ÷ 10,000 = ' + fmt(x.ag, 3) + ' ml of 0.282 N AgNO3 per cm3 mud\nCaCl2 % w/w = Ag × 1.565 ÷ (Ag × 1.565 + retort water) × 100 = ' + fmt(x.saltWeightPct, 2) + ' %\nBrine SG from the CaCl2 polynomial = ' + fmt(x.brineSG, 4) + '\nSalt volume = retort water × (100 ÷ (SG × (100 − wt%)) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nCorrected solids = 100 − water − oil − salt volume = ' + fmt(x.correctedSolids_pct, 2) + ' % v/v\nHGS from the mud weight, oil and brine balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = corrected solids − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v';
+      return 'Saltwater SG from the chloride curve = ' + fmt(x.saltwaterSG, 4) + ' (' + fmt(x.saltwaterDensity_ppg, 3) + ' ppg)\nNaCl = Cl × 1.65 ÷ (SG × 10,000) = ' + fmt(x.naclWeightPct, 2) + ' % w/w\nSalt volume = retort water × (1 ÷ (SG × (100 − wt%) ÷ 100) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nHGS from the mud, oil, water and salt balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = 100 − water − salt − oil − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v'; }
+  }
+};
+
+/* ---------- samples ---------- */
+function sampleAge(s) { return (Date.now() - new Date(s.time).getTime()) / 3.6e6; }
+function ageText(s) {
+  const h = sampleAge(s), w = val('age.warn') || 12, st = val('age.strong') || 24;
+  const txt = 'Sample ' + s.n + ', ' + (h < 1 ? 'under 1' : fmt(h, 0)) + ' hr old';
+  return { txt, cls: h >= st ? 'stop' : h >= w ? 'warn' : '', h };
+}
+function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
+function useSample(id) {
+  const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
+  const map = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
+  Object.keys(map).forEach((k) => { const f = s.fields[k]; const e = entry(map[k]); if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); e.label = f.label; window.DFA.commit(map[k]); } });
+  S.solSample = { id: s.id, rev: s.rev }; S.basis = s.basis || 'filtrate'; touch();
+}
+
+/* ---------- saved calculations ---------- */
+function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
+function isStale(rec) {
+  if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
+  for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
+  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
+  return false;
+}
+function build(tab, res) {
+  const T = TABS[tab];
+  const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
+  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+    solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
+    inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.TABLES.source } : {}, flaggedRows: [],
+    results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
+}
+function saveCalc(tab) {
+  const T = TABS[tab]; const res = T.run(); if (!res.ok) return null;
+  const rec = Object.assign({ id: 'calc_' + pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [] }, build(tab, res));
+  S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
+}
+function withContext(rec, fn) {
+  const keep = { m: S.mixMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt };
+  if (rec.agent) S.agent = rec.agent; else if (rec.packKind === 'barite') S.agent = 'barite'; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
+  if (rec.mode) S.mixMode = rec.mode; if (rec.packKind && rec.packKind !== 'salt') S.packChoice = (rec.packKind === 'sack' || rec.packKind === 'none') ? rec.packKind : 'bag'; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
+  try { return fn(); } finally { S.mixMode = keep.m; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; }
+}
+function previewRecompute(rec) {
+  const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
+  const flat = (o) => { const f = {}; Object.keys(o || {}).forEach((k) => { if (o[k] && typeof o[k] === 'object') Object.keys(o[k]).forEach((j) => { f[k + '.' + j] = o[k][j]; }); else f[k] = o[k]; }); return f; };
+  const a = flat(rec.results), b = res.ok ? flat(res.r) : {};
+  const rows = T.diff.filter((d) => d[1] in a || d[1] in b).map((d) => ({ label: d[0], dp: d[2], before: a[d[1]], after: b[d[1]] }));
+  const changed = Object.keys(rec.inputs).map((id) => { const e = entry(id), i = rec.inputs[id]; return (e.v !== i.v) ? { name: FIELDS[id].name, before: i.text + ' ' + i.u, after: e.text + ' ' + e.u } : null; }).filter(Boolean);
+  return { id: rec.id, res, rows, changed };
+}
+function confirmRecompute(id) {
+  const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
+  const T = TABS[rec.tab]; const res = withContext(rec, () => T.run()); if (!res.ok) return;
+  rec.history.push({ t: rec.t, results: rec.results, inputs: rec.inputs });
+  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); touch();
+}
+
+/* ---------- results panel ---------- */
+const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+function resultsHTML(tab) {
+  const T = TABS[tab];
+  const ids = T.req(); const missing = ids.filter((id) => val(id) === undefined).map((id) => FIELDS[id].name.toLowerCase());
+  if (missing.length) return '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+  const res = T.run();
+  if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map(stopBox).join('') + '</div>';
+  const learning = S.mode === 'learning';
+  let h = '<div class="card"><h2>Result</h2>';
+  if (T.head) { const hd = T.head(res); h += '<div><div class="big">' + esc(hd.big) + '</div><div class="note">' + esc(hd.note) + ' <span class="b b-C">C</span></div></div>'; }
+  h += '<div>' + T.rows(res).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+  res.warnings.forEach((w) => { h += warnBox(w); });
+  if (res.safety) h += '<div class="safe"><span class="ic">i</span><span>' + esc(res.safety) + '</span></div>';
+  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
+  if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
+  h += '</div>';
+  if (tab === 'solids') h += solidsExtra(res);
+  if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
+  return h;
+}
+function solidsExtra(res) {
+  const x = res.r; if (x.retortSolids_pct == null) return '';
+  return '<div class="card"><h2>Why HGS + LGS is not the retort solids</h2><div><div class="res"><span>Retort solids, as read</span><b>' + fmt(x.retortSolids_pct, 2) + ' % v/v</b></div>' +
+    '<div class="res"><span>Solids implied by oil and water (100 − oil − water)</span><b>' + fmt(x.impliedRetortSolids_pct, 2) + ' % v/v</b></div>' +
+    '<div class="res"><span>Suspended solids ' + fmt(x.suspendedSolids_pct, 2) + ' + salt ' + fmt(x.saltVol_pct, 2) + '</span><b>' + fmt(x.suspendedSolids_pct + x.saltVol_pct, 2) + ' % v/v</b></div></div>' +
+    '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
+}
+
+Object.assign(window.DFA, { packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+})();

@@ -1,0 +1,541 @@
+/* Drilling Fluids App core: units, calculations, job file helpers, XLSX writer.
+   Pure functions, no DOM. Canonical units: bbl, ft, in, ppg, lb, psi, lb/bbl, mg/l, % v/v, degrees F. */
+(function (root) {
+'use strict';
+const TABLES = (typeof SALT_TABLES !== 'undefined') ? SALT_TABLES : require('./tables.js');
+const C = { PPG_PER_SG: 8.345, GAL_PER_BBL: 42, KG_PER_LB: 0.45359237, M3_PER_BBL: 0.158987294928 };
+
+/* ---------- units ---------- */
+const KGM3_TO_LBBBL = (1 / C.KG_PER_LB) * C.M3_PER_BBL; // 1 kg/m3 in lb/bbl
+const UNITS = {
+  volume:  { canon: 'bbl', u: { bbl: 1, m3: 1 / C.M3_PER_BBL, L: 1 / (C.M3_PER_BBL * 1000), gal: 1 / 42 } },
+  density: { canon: 'ppg', u: { ppg: 1, 'kg/L': C.PPG_PER_SG, 'kg/m3': C.PPG_PER_SG / 1000, 'lb/ft3': 1 / 7.48052 } },
+  sg:      { canon: 'SG', u: { SG: 1 } },
+  mass:    { canon: 'lb', u: { lb: 1, kg: 1 / C.KG_PER_LB, MT: 1000 / C.KG_PER_LB } },
+  conc:    { canon: 'lb/bbl', u: { 'lb/bbl': 1, 'kg/m3': KGM3_TO_LBBBL } },
+  chloride:{ canon: 'mg/l', u: { 'mg/l': 1, 'g/l': 1000 } },
+  pctv:    { canon: '% v/v', u: { '% v/v': 1 } },
+  temp:    { canon: '°F', u: { '°F': 1, '°C': 1 } },
+  visc:    { canon: 'cP', u: { cP: 1 } },
+  yp:      { canon: 'lb/100 ft²', u: { 'lb/100 ft²': 1, Pa: 2.088543 } },
+  cec:     { canon: 'meq/100 g', u: { 'meq/100 g': 1 } },
+  hours:   { canon: 'hr', u: { hr: 1, min: 1 / 60 } },
+  pct:     { canon: '%', u: { '%': 1 } },
+  volt:    { canon: 'V', u: { V: 1 } },
+  none:    { canon: '', u: { '': 1 } }
+};
+function toCanon(q, v, u) {
+  if (q === 'temp') return u === '°C' ? v * 9 / 5 + 32 : v;
+  const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
+  return v * d.u[u];
+}
+function fromCanon(q, v, u) {
+  if (q === 'temp') return u === '°C' ? (v - 32) * 5 / 9 : v;
+  const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
+  return v / d.u[u];
+}
+function convert(q, v, from, to) { return fromCanon(q, toCanon(q, v, from), to); }
+function unitList(q) { return Object.keys(UNITS[q].u); }
+
+/* ---------- helpers ---------- */
+const ceilPacks = (x) => Math.ceil(x - 1e-9);
+function result(errors, warnings, extra) {
+  return Object.assign({ ok: errors.length === 0, errors, warnings }, extra || {});
+}
+const pos = (x) => typeof x === 'number' && isFinite(x) && x > 0;
+function packOf(totalKg, pack) {
+  if (!pack || !pos(pack.size)) return null;
+  const sizeKg = toCanon('mass', pack.size, pack.unit) * C.KG_PER_LB;
+  const exact = totalKg / sizeKg;
+  return { size: pack.size, unit: pack.unit, countExact: exact, count: ceilPacks(exact) };
+}
+const SOLIDS_NOTE = 'Adding weighting agent adds solids. Recheck PV, YP, gels and sag risk after the treatment.';
+const SAFETY = 'Engineering calculation for review, not an approved procedure. This changes hydrostatic pressure: check it against the approved program.';
+
+/* ---------- mud math ---------- */
+function weightUpAdd(i) {
+  const e = [], w = [];
+  if (!pos(i.V1)) e.push('Initial volume must be greater than 0.');
+  if (!pos(i.W1)) e.push('Initial mud weight must be greater than 0.');
+  if (!pos(i.W2)) e.push('Target mud weight must be greater than 0.');
+  if (!pos(i.sg)) e.push('Weighting agent specific gravity must be greater than 0.');
+  if (e.length) return result(e, w);
+  const rho = i.sg * C.PPG_PER_SG;
+  if (i.W2 < i.W1) e.push('The target is below the initial weight. Use dilution or weight reduction.');
+  else if (i.W2 === i.W1) e.push('The target equals the initial weight. Nothing to add.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg). No amount of agent can reach it.');
+  if (e.length) return result(e, w);
+  const lbPerBbl = C.GAL_PER_BBL * rho * (i.W2 - i.W1) / (rho - i.W2);
+  const totalLb = lbPerBbl * i.V1, totalKg = totalLb * C.KG_PER_LB, totalMT = totalKg / 1000;
+  const volAdded = totalLb / (C.GAL_PER_BBL * rho), finalVolume = i.V1 + volAdded;
+  const Wcalc = (i.V1 * C.GAL_PER_BBL * i.W1 + totalLb) / (finalVolume * C.GAL_PER_BBL);
+  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + finalVolume.toFixed(1) + ' bbl is above the pit capacity ' + i.pit + ' bbl. Use dump and weight.');
+  w.push(SOLIDS_NOTE);
+  return result(e, w, { type: 'weightUp.addMaterial', safety: SAFETY, r: {
+    agentDensity_ppg: rho, lbPerBbl, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalMT,
+    volumeAdded_bbl: volAdded, finalVolume_bbl: finalVolume, massBalanceResidual_ppg: Wcalc - i.W2, pack: packOf(totalKg, i.pack) } });
+}
+function dumpAndWeight(i) {
+  const e = [], w = [];
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.sg)) e.push('Volume, weights and specific gravity must all be greater than 0.');
+  if (e.length) return result(e, w);
+  const rho = i.sg * C.PPG_PER_SG;
+  if (i.W2 <= i.W1) e.push('The target must be above the initial weight.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg).');
+  if (e.length) return result(e, w);
+  const Vb = i.V1 * (i.W2 - i.W1) / (rho - i.W1), keep = i.V1 - Vb;
+  const totalLb = C.GAL_PER_BBL * rho * Vb, totalKg = totalLb * C.KG_PER_LB;
+  const Wcalc = (keep * i.W1 + Vb * rho) / i.V1;
+  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + keep.toFixed(1) + ' bbl) is below the minimum the pits must keep.');
+  w.push('The dumped mud is a cost and a disposal volume.'); w.push(SOLIDS_NOTE);
+  return result(e, w, { type: 'weightUp.dumpAndWeight', safety: SAFETY, r: {
+    agentDensity_ppg: rho, volumeDumped_bbl: Vb, volumeKept_bbl: keep, totalMass_lb: totalLb, totalMass_kg: totalKg,
+    totalMass_MT: totalKg / 1000, massBalanceResidual_ppg: Wcalc - i.W2, pack: packOf(totalKg, i.pack) } });
+}
+function dilution(i) {
+  const e = [], w = [];
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.Wd)) e.push('Volume and all weights must be greater than 0.');
+  if (e.length) return result(e, w);
+  if (!(i.W1 > i.W2)) e.push('The target must be below the initial weight. Use weight-up to raise it.');
+  if (!(i.W2 > i.Wd)) e.push('The diluent density must be below the target, otherwise the target cannot be reached.');
+  if (e.length) return result(e, w);
+  const Vd = i.V1 * (i.W1 - i.W2) / (i.W2 - i.Wd), Vf = i.V1 + Vd;
+  const Wcalc = (i.V1 * i.W1 + Vd * i.Wd) / Vf;
+  w.push('Valid only when the fluids mix without volume change. Not valid for brines or fluids of different salinity.');
+  w.push('Dilution also dilutes chemicals and solids. Restore polymer, emulsifier, lime or salt as the system requires.');
+  if (i.oilBased) w.push('Diluting oil-based or synthetic mud changes the oil/water ratio and water-phase salinity: run a retort and chloride check.');
+  return result(e, w, { type: 'dilution', safety: SAFETY, r: { diluentVolume_bbl: Vd, finalVolume_bbl: Vf, massBalanceResidual_ppg: Wcalc - i.W2 } });
+}
+function mixTwo(i) {
+  const e = [], w = [];
+  const dV = i.dV || 0;
+  if (i.mode === 'target') {
+    if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.Wt)) e.push('Volume and all weights must be greater than 0.');
+    else if (!((i.Wt > Math.min(i.W1, i.W2)) && (i.Wt < Math.max(i.W1, i.W2)))) e.push('The target must lie between the two mud weights.');
+    if (e.length) return result(e, w);
+    const V2 = i.V1 * (i.Wt - i.W1) / (i.W2 - i.Wt);
+    w.push('Assumes the muds mix without volume change.');
+    return result(e, w, { type: 'mix.target', safety: SAFETY, r: { volumeOfSecond_bbl: V2, finalVolume_bbl: i.V1 + V2, finalWeight_ppg: (i.V1 * i.W1 + V2 * i.W2) / (i.V1 + V2) } });
+  }
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.V2) || !pos(i.W2)) e.push('Volumes and weights must be greater than 0.');
+  if (i.oilBasedMix) e.push('Mixing an oil-based mud with a water-based mud is blocked.');
+  if (e.length) return result(e, w);
+  const Vf = i.V1 + i.V2 - dV, Wf = (i.V1 * i.W1 + i.V2 * i.W2) / Vf;
+  if (!(Vf > 0)) return result(['The volume contraction is larger than the total volume.'], w);
+  if (dV === 0) w.push('Assumes the muds mix without volume change (contraction set to 0). Not valid for brines or muds of different salinity.');
+  if (pos(i.pit) && Vf > i.pit) w.push('Final volume is above the pit capacity.');
+  return result(e, w, { type: 'mix.two', safety: SAFETY, r: { finalVolume_bbl: Vf, finalWeight_ppg: Wf } });
+}
+
+/* ---------- salts and brines (M-I Mud Manual tables, 20 C, 100% purity) ---------- */
+function saltInfo(key) { return TABLES.meta.find((m) => m.key === key) || null; }
+function tableRows(salt) { return TABLES[salt]; }
+const FRESH_WATER = [0, 1.0, C.PPG_PER_SG, 0, 0, 0, 1.0, 32, null];
+function interpolateSalt(salt, kgL) {
+  const rows = tableRows(salt), lo = rows[0], hi = rows[rows.length - 1];
+  if (kgL < lo[1] - 1e-9 || kgL > hi[1] + 1e-9) return null;
+  for (let k = 0; k < rows.length; k++) {
+    if (Math.abs(rows[k][1] - kgL) < 1e-9) return { row: rows[k], interpolated: false, f: 0 };
+    if (k < rows.length - 1 && kgL > rows[k][1] && kgL < rows[k + 1][1]) {
+      const a = rows[k], b = rows[k + 1], f = (kgL - a[1]) / (b[1] - a[1]);
+      return { row: a.map((x, j) => (x == null || b[j] == null ? null : x + f * (b[j] - x))), interpolated: true, f };
+    }
+  }
+  return null;
+}
+// Like interpolateSalt, but fresh water (1.000 kg/l, no salt) is the lower end, so a start from water works.
+function saltProps(salt, kgL) {
+  const rows = tableRows(salt);
+  if (kgL < 1.0 - 1e-9) return null;
+  if (Math.abs(kgL - 1.0) < 1e-9) return { row: FRESH_WATER.slice(), interpolated: false, fromWater: true, f: 0 };
+  if (kgL < rows[0][1] - 1e-9) {
+    const f = (kgL - 1.0) / (rows[0][1] - 1.0);
+    return { row: FRESH_WATER.map((x, j) => (x == null || rows[0][j] == null ? null : x + f * (rows[0][j] - x))), interpolated: true, fromWater: true, f };
+  }
+  return interpolateSalt(salt, kgL);
+}
+const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : 'Chloride');
+function saltCheck(salt, e) {
+  const info = saltInfo(salt);
+  if (!info) e.push('Unknown salt.');
+  else if (!info.available) e.push(info.name + ' is not offered: ' + info.reason);
+  return info;
+}
+function brineSalt(i) {
+  const e = [], w = [];
+  const info = saltCheck(i.salt || 'NaCl', e);
+  if (!pos(i.density_ppg)) e.push('Target density must be greater than 0.');
+  if (!pos(i.volume_bbl)) e.push('Volume required must be greater than 0.');
+  const purity = i.purity == null ? 1 : i.purity;
+  if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
+  if (e.length) return result(e, w);
+  const salt = info.key, kgL = i.density_ppg / C.PPG_PER_SG;
+  const hit = interpolateSalt(salt, kgL);
+  if (!hit) {
+    const rows = tableRows(salt);
+    return result(['The density is outside the ' + info.name.toLowerCase() + ' table range (' + rows[0][2] + ' to ' + rows[rows.length - 1][2] + ' ppg, ' + rows[0][0] + ' to ' + rows[rows.length - 1][0] + ' % w/w). The app does not extrapolate.'], w);
+  }
+  const r = hit.row, saltPerBbl = r[5], waterPerBbl = r[6];
+  const saltLb = i.volume_bbl * saltPerBbl / purity, saltKg = saltLb * C.KG_PER_LB;
+  if (hit.interpolated) w.push('Interpolated between two table rows (' + (hit.f * 100).toFixed(1) + '% of the way). Result is marked interpolated.');
+  if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
+  if (info.note) w.push(info.note);
+  w.push('Density is not additive in volume: quantities come from the table, not from adding salt and water volumes.');
+  return result(e, w, { type: 'brine.' + salt, salt, interpolated: hit.interpolated, safety: SAFETY, r: {
+    weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], anion_mgL: r[3], cation_mgL: r[4], chloride_mgL: anionName(salt) === 'Chloride' ? r[3] : null,
+    saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7],
+    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: i.volume_bbl * waterPerBbl,
+    pack: packOf(saltKg, i.pack), purity } });
+}
+const brineNaCl = (i) => brineSalt(Object.assign({}, i, { salt: 'NaCl' }));
+// Weight-up of a clear fluid with a soluble salt: the water is conserved and the table gives salt and water per bbl at each density.
+function weightUpSalt(i) {
+  const e = [], w = [];
+  const info = saltCheck(i.salt, e);
+  if (!pos(i.V1)) e.push('Initial volume must be greater than 0.');
+  if (!pos(i.W1)) e.push('Initial density must be greater than 0.');
+  if (!pos(i.W2)) e.push('Target density must be greater than 0.');
+  const purity = i.purity == null ? 1 : i.purity;
+  if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
+  if (e.length) return result(e, w);
+  const salt = info.key, rows = tableRows(salt), top = rows[rows.length - 1];
+  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (8.345 ppg).');
+  if (i.W2 <= i.W1) e.push(i.W2 < i.W1 ? 'The target is below the initial density. Use dilution to lower it.' : 'The target equals the initial density. Nothing to add.');
+  const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG);
+  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg).');
+  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg, ' + top[0] + ' % w/w). The app does not extrapolate.');
+  if (e.length) return result(e, w);
+  const a = p1.row, b = p2.row;
+  const Vf = i.V1 * a[6] / b[6];
+  const pureLb = Vf * b[5] - i.V1 * a[5], saltLb = pureLb / purity, saltKg = saltLb * C.KG_PER_LB;
+  const KG_BBL = C.M3_PER_BBL * 1000;
+  const mFinal = Vf * b[1] * KG_BBL, mCalc = i.V1 * a[1] * KG_BBL + pureLb * C.KG_PER_LB;
+  if (p1.interpolated || p2.interpolated) w.push('Interpolated between table rows' + (p1.fromWater ? ' (including fresh water)' : '') + '. The result is marked interpolated.');
+  w.push('Valid for a clear fluid. In a mud with solids or polymers the water phase changes and the final density differs: apply it to the water phase using the retort water.');
+  w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
+  if (info.note) w.push(info.note);
+  return result(e, w, { type: 'weightUp.salt.' + salt, salt, interpolated: p1.interpolated || p2.interpolated, safety: SAFETY, r: {
+    initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7],
+    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, saltPerBblInitial_lb: saltLb / i.V1,
+    finalVolume_bbl: Vf, volumeIncrease_bbl: Vf - i.V1, massBalanceResidual_pct: (mCalc - mFinal) / mFinal * 100, pack: packOf(saltKg, i.pack), purity } });
+}
+
+/* ---------- solids analysis, water-based mud (M-I method, Chapter 9) ---------- */
+function solidsWBM(i) {
+  const e = [], w = [];
+  const need = ['MW', 'Cl', 'oil', 'water', 'rhoOil', 'rhoHGS', 'rhoLGS'];
+  for (const k of need) if (!(typeof i[k] === 'number' && isFinite(i[k]))) e.push('Missing input: ' + k + '.');
+  if (e.length) return result(e, w);
+  if (!(i.rhoHGS > i.rhoLGS)) e.push('The weighting agent density must be above the low-gravity solids density.');
+  if (i.Cl < 0 || i.Cl > 190000) e.push('Chloride is outside the range of the saltwater curve (0 to 190,000 mg/l).');
+  if (i.oil < 0 || i.water < 0 || i.oil + i.water >= 100) e.push('Retort oil and water must be positive and add to less than 100%.');
+  if (e.length) return result(e, w);
+  const Cl = i.Cl, rw = C.PPG_PER_SG;
+  const SGsw = 1 + 1.166e-6 * Cl - 8.375e-13 * Cl * Cl + 1.338e-18 * Cl * Cl * Cl;
+  const rhoSW = SGsw * rw, wtPct = Cl * 1.65 / (SGsw * 10000);
+  const Vsalt = i.water * (1 / (SGsw * (100 - wtPct) / 100) - 1);
+  const naclLbBbl = (i.water + Vsalt) * Cl * 1.65 / 10000 * 3.5 / 100;
+  const VHGS = (100 * i.MW - (100 - i.water - Vsalt - i.oil) * i.rhoLGS - (Vsalt + i.water) * rhoSW - i.rhoOil * i.oil) / (i.rhoHGS - i.rhoLGS);
+  const VLGS = 100 - i.water - Vsalt - i.oil - VHGS;
+  if (VLGS < -0.05 || VHGS < -0.05) w.push('A negative solids volume came out. Check mud weight, chloride, oil and water.');
+  const HGSlb = VHGS / 100 * i.rhoHGS * 42, LGSlb = VLGS / 100 * i.rhoLGS * 42;
+  const r = { saltwaterSG: SGsw, saltwaterDensity_ppg: rhoSW, naclWeightPct: wtPct, saltVol_pct: Vsalt, naclLbPerBbl: naclLbBbl,
+    HGS_pct: VHGS, HGS_lbPerBbl: HGSlb, LGS_pct: VLGS, LGS_lbPerBbl: LGSlb, suspendedSolids_pct: VHGS + VLGS,
+    impliedRetortSolids_pct: 100 - i.oil - i.water };
+  if (typeof i.retortSolids === 'number' && isFinite(i.retortSolids)) {
+    const sum = i.oil + i.water + i.retortSolids; r.retortSum_pct = sum; r.retortSolids_pct = i.retortSolids;
+    r.retortSolidsGap_pct = i.retortSolids - r.impliedRetortSolids_pct;
+    if (Math.abs(sum - 100) > 2) w.push('Retort sum is ' + sum.toFixed(0) + '% (oil ' + i.oil + ', water ' + i.water + ', solids ' + i.retortSolids + '). The tolerance is 2%. Recheck the readings: these results depend on oil and water.');
+  }
+  if (typeof i.MBT === 'number' && typeof i.cecDS === 'number' && typeof i.cecBent === 'number' && isFinite(i.MBT + i.cecDS + i.cecBent)) {
+    const F = i.cecBent > 0 ? i.cecDS / i.cecBent : NaN;
+    if (!(F >= 0 && F < 1)) {
+      w.push('Bentonite and drill solids not calculated: the CEC of the drill solids must be at least 0 and below the CEC of commercial bentonite (' + i.cecBent + ' meq/100 g).');
+    } else {
+      const bent = (i.MBT - F * LGSlb) / (1 - F);
+      if (bent < -1e-9) {
+        w.push('Bentonite came out negative (' + bent.toFixed(1) + ' lb/bbl). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
+      } else {
+        const bentPos = Math.max(bent, 0), Vb = bentPos / (i.rhoLGS * 0.42); // lb/bbl per % v/v = density (ppg) x 42 / 100
+        r.bentonite_lbPerBbl = bentPos; r.bentonite_pct = Vb; r.drillSolids_pct = VLGS - Vb; r.drillSolids_lbPerBbl = LGSlb - bentPos;
+        if (r.drillSolids_pct < -0.05) w.push('Drill solids came out negative. Check the MBT and the low-gravity solids result.');
+        if (bentPos > 1e-9) r.dsBentRatio = (VLGS - Vb) / Vb;
+        else { r.dsBentRatio = null; w.push('No bentonite (MBT equals the equivalent of the low-gravity solids): the drill solids to bentonite ratio is not defined.'); }
+      }
+    }
+  }
+  w.push('Method: M-I Mud Manual, Chapter 9 (NaCl saltwater curve). The API RP 13B-1 method is still to be added; check results against it before relying on them.');
+  return result(e, w, { type: 'solids.waterBased', safety: null, r });
+}
+function unweightedLGS(i) {
+  const e = [];
+  if (!pos(i.MW) || !pos(i.rhoLGS)) e.push('Mud weight and low-gravity solids density must be greater than 0.');
+  else if (i.MW < C.PPG_PER_SG) e.push('The mud weight is below the density of fresh water.');
+  else if (i.rhoLGS <= C.PPG_PER_SG) e.push('The solids density must be above the water density.');
+  if (e.length) return result(e, []);
+  return result(e, ['For an unweighted freshwater mud this is more accurate than a retort.'], { type: 'solids.unweighted', r: { LGS_pct: 100 * (i.MW - C.PPG_PER_SG) / (i.rhoLGS - C.PPG_PER_SG) } });
+}
+function solidsOilBased(i) {
+  const e = [], w = [];
+  if (!i) return result(['Missing inputs.'], w);
+  for (const k of ['MW', 'Cl', 'oil', 'water', 'rhoOil', 'rhoHGS', 'rhoLGS']) if (!(typeof i[k] === 'number' && isFinite(i[k]))) e.push('Missing input: ' + k + '.');
+  if (e.length) return result(e, w);
+  if (!(i.rhoHGS > i.rhoLGS)) e.push('The weighting agent density must be above the low-gravity solids density.');
+  if (!(i.water > 0)) e.push('Retort water must be greater than 0 for the water-phase salinity.');
+  if (!(i.Cl > 0)) e.push('Whole-mud chloride must be greater than 0.');
+  if (i.oil < 0 || i.water < 0 || i.oil + i.water >= 100) e.push('Retort oil and water must be positive and add to less than 100%.');
+  if (e.length) return result(e, w);
+  const Ag = i.Cl / 10000, rw = C.PPG_PER_SG; // 1 ml of 0.282 N AgNO3 = 10 mg chloride
+  const wt = Ag * 1.565 / (Ag * 1.565 + i.water) * 100;
+  if (wt >= 40) return result(['The CaCl2 in the water phase calculates to ' + wt.toFixed(1) + ' % w/w, above the 40 % limit of the CaCl2 equations. Recheck the chloride titration and the retort water.'], w);
+  const SGbr = 1.000318525 + 8.0899459e-3 * wt + 4.0944872e-5 * wt * wt + 1.4220309e-7 * wt * wt * wt;
+  const rhoBr = SGbr * rw;
+  const brineVol = i.water * 100 / (SGbr * (100 - wt));
+  const Vsalt = brineVol - i.water;
+  const cor = 100 - i.water - i.oil - Vsalt;
+  const VHGS = (100 * i.MW - cor * i.rhoLGS - brineVol * rhoBr - i.rhoOil * i.oil) / (i.rhoHGS - i.rhoLGS);
+  const VLGS = cor - VHGS;
+  if (VLGS < -0.05 || VHGS < -0.05) w.push('A negative solids volume came out. Check mud weight, chloride, oil and water.');
+  const r = { ag: Ag, saltWeightPct: wt, saltLbPerBbl: Ag * 5.4775, brineSG: SGbr, brineDensity_ppg: rhoBr, saltMgPerL: 10000 * wt * SGbr, waterPhaseChloride_mgl: wt * SGbr * 6393,
+    OWR_oil: 100 * i.oil / (i.oil + i.water), saltVol_pct: Vsalt, correctedSolids_pct: cor,
+    HGS_pct: VHGS, HGS_lbPerBbl: VHGS / 100 * i.rhoHGS * 42, LGS_pct: VLGS, LGS_lbPerBbl: VLGS / 100 * i.rhoLGS * 42, suspendedSolids_pct: VHGS + VLGS,
+    impliedRetortSolids_pct: 100 - i.oil - i.water };
+  r.OWR_water = 100 - r.OWR_oil;
+  if (typeof i.retortSolids === 'number' && isFinite(i.retortSolids)) {
+    const sum = i.oil + i.water + i.retortSolids; r.retortSum_pct = sum; r.retortSolids_pct = i.retortSolids; r.retortSolidsGap_pct = i.retortSolids - r.impliedRetortSolids_pct;
+    if (Math.abs(sum - 100) > 2) w.push('Retort sum is ' + sum.toFixed(0) + '% (oil ' + i.oil + ', water ' + i.water + ', solids ' + i.retortSolids + '). The tolerance is 2%. Recheck the readings: these results depend on oil and water.');
+  }
+  if (r.OWR_oil < 50) w.push('The oil fraction is below 50 % of the liquid phase. Check the retort reading.');
+  w.push('Assumes all the chloride is CaCl2. If NaCl is also present, this overstates the CaCl2 and the results change. Use the two-salt method with a calcium titration in that case.');
+  w.push('Method: M-I Mud Manual, Chapter 11 (CaCl2 equations, brine and solids balance). The API RP 13B-2 method differs in some cases and is still to be added; check results against it before relying on them.');
+  return result(e, w, { type: 'solids.oilBased', safety: null, r });
+}
+
+
+/* ---------- Version 2: well volumes, pump, circulation, displacement ---------- */
+const K1029 = 1029.4, PUMP_K = 4117.66, FT3_PER_BBL = 5.6146;
+const PIPE = (typeof PIPE_TABLES !== 'undefined') ? PIPE_TABLES : require('./pipes.js');
+const finite = (x) => typeof x === 'number' && isFinite(x);
+function pumpOutput(p) {
+  if (!p) return { ok: false, errors: ['Pump data is missing.'] };
+  if (p.mode === 'direct') {
+    if (!pos(p.output)) return { ok: false, errors: ['Enter the pump output per stroke.'] };
+    return { ok: true, vstk: p.output, source: 'entered output (taken as final, efficiency already included)' };
+  }
+  if (!pos(p.liner) || !pos(p.stroke)) return { ok: false, errors: ['Enter the liner ID and stroke length.'] };
+  if (!(p.eff > 0 && p.eff <= 100)) return { ok: false, errors: ['Pump efficiency must be above 0 and not above 100 %.'] };
+  const v100 = p.liner * p.liner * p.stroke / PUMP_K;
+  return { ok: true, vstk: v100 * p.eff / 100, v100, source: 'calculated, triplex, ' + p.eff + ' % efficiency' };
+}
+function pitVolume(pits) {
+  return (pits || []).reduce((s, p) => s + (pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
+}
+function stringProps(c, tjOn) {
+  const cap0 = c.id * c.id / K1029, plainDisp = (c.od * c.od - c.id * c.id) / K1029;
+  let cap = cap0, disp = (c.kind === 'hwdp' && finite(c.dispPrinted)) ? c.dispPrinted : plainDisp, annAdj = 0, corrected = false;
+  if (tjOn && c.kind === 'dp' && c.tj && pos(c.tj.od) && pos(c.tj.id) && pos(c.tj.len) && pos(c.tj.joint)) {
+    const f = c.tj.len / c.tj.joint;
+    cap += f * (c.tj.id * c.tj.id - c.id * c.id) / K1029;
+    disp += f * ((c.tj.od * c.tj.od - c.tj.id * c.tj.id) - (c.od * c.od - c.id * c.id)) / K1029;
+    annAdj = f * (c.tj.od * c.tj.od - c.od * c.od) / K1029; corrected = true;
+  }
+  return { cap, disp, annAdj, corrected, plainCap: cap0, plainDisp };
+}
+function wellVolumes(i) {
+  const e = [], w = [];
+  const holes = (i.holes || []).slice().sort((a, b) => a.top - b.top), str = i.string || [];
+  if (!holes.length) e.push('Enter at least one hole interval (casing, liner or open hole).');
+  if (!str.length) e.push('Enter at least one string component.');
+  if (e.length) return result(e, w);
+  holes.forEach((h, n) => {
+    if (!(finite(h.top) && finite(h.bottom) && h.bottom > h.top && h.top >= 0)) e.push('Hole interval ' + (n + 1) + ': enter a top and a bottom MD, with the bottom below the top.');
+    if (!pos(h.id)) e.push('Hole interval ' + (n + 1) + ': enter the inside diameter.');
+  });
+  str.forEach((c, n) => {
+    if (!(pos(c.od) && pos(c.id) && pos(c.len))) e.push('String component ' + (n + 1) + ': enter OD, ID and length.');
+    else if (c.id >= c.od) e.push('String component ' + (n + 1) + ': the ID must be smaller than the OD.');
+  });
+  if (e.length) return result(e, w);
+  const pump = pumpOutput(i.pump); if (!pump.ok) return result(pump.errors, w);
+  if (i.mdTvdTrap) e.push('Volumes use measured depth (MD). Enter MD, not TVD.');
+  const TD = holes[holes.length - 1].bottom, bit = str.reduce((s, c) => s + c.len, 0);
+  if (bit > TD + 1e-9) e.push('The string (' + bit.toFixed(0) + ' ft) is longer than the hole (' + TD.toFixed(0) + ' ft MD). Check the lengths.');
+  if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + holes[0].top + ' ft, not at surface.');
+  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + g.toFixed(0) + ' ft between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + (-g).toFixed(0) + ' ft.'); }
+  if (e.length) return result(e, w);
+  // effective hole capacity (bbl/ft) per interval
+  let gauge = false;
+  const H = holes.map((h) => {
+    let cap = h.id * h.id / K1029, basis = 'cased';
+    if (h.type === 'open') {
+      if (finite(h.caliper) && h.caliper > 0) { cap = h.caliper * h.caliper / K1029; basis = 'caliper'; }
+      else if (finite(h.washout) && h.washout > 0) { cap *= 1 + h.washout / 100; basis = 'washout'; }
+      else { basis = 'gauge'; gauge = true; }
+    }
+    return Object.assign({}, h, { cap, basis, gaugeCap: h.id * h.id / K1029 });
+  });
+  if (gauge) w.push('Open hole is taken at gauge size: this is an estimate. Enter a washout or caliper if the hole is enlarged.');
+  // string components with cumulative depths
+  let z = 0;
+  const S = str.map((c) => { const p = stringProps(c, i.tjOn); const o = Object.assign({}, c, p, { from: z, to: z + c.len }); z += c.len; return o; });
+  if (i.tjOn) S.filter((c) => c.kind === 'dp' && !c.corrected).forEach((c) => w.push('Tool-joint correction is ON but drill pipe "' + (c.name || c.od + ' in.') + '" has no complete connection data. It stays plain pipe.'));
+  // validation: pipe OD against hole ID at the same depth
+  const holeAt = (d) => H.find((h) => d >= h.top - 1e-9 && d < h.bottom - 1e-9) || H[H.length - 1];
+  // breakpoints
+  const bp = new Set([0, bit]); H.forEach((h) => { if (h.top < bit) bp.add(h.top); if (h.bottom < bit) bp.add(h.bottom); }); S.forEach((c) => bp.add(c.to));
+  const pts = Array.from(bp).filter((x) => x >= 0 && x <= bit + 1e-9).sort((a, b) => a - b);
+  const segs = [];
+  for (let n = 0; n < pts.length - 1; n++) {
+    const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
+    const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
+    if (c.od >= h.id - 1e-9) { e.push('The ' + c.od + ' in. string component does not fit inside the ' + h.id + ' in. hole at ' + a.toFixed(0) + ' to ' + b.toFixed(0) + ' ft.'); continue; }
+    const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
+    segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
+  }
+  if (e.length) return result(e, w);
+  // hole below the bit
+  let below = 0, holeTotal = 0;
+  H.forEach((h) => { const len = Math.max(0, h.bottom - Math.max(h.top, 0)); holeTotal += h.cap * len; below += h.cap * Math.max(0, h.bottom - Math.max(h.top, bit)); });
+  const annVol = segs.reduce((s, x) => s + x.annVol, 0);
+  const stringCap = S.reduce((s, c) => s + c.cap * c.len, 0), disp = S.reduce((s, c) => s + c.disp * c.len, 0);
+  const holeIn = annVol + stringCap + below, residual = holeTotal - disp - holeIn;
+  const surface = finite(i.surfaceVolume) && i.surfaceVolume >= 0 ? i.surfaceVolume : pitVolume(i.pits);
+  const tcv = holeIn + surface;
+  const vstk = pump.vstk, Q = vstk * (i.spm || 0), hasRate = pos(i.spm);
+  const circ = (vol, round) => ({ vol, strokes: round === 'up' ? Math.ceil(vol / vstk - 1e-9) : Math.round(vol / vstk), minutes: hasRate ? vol / Q : null });
+  const hwdp = S.some((c) => c.kind === 'hwdp');
+  const notes = [];
+  if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to 0.0 bbl.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
+  if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
+  else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
+  if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
+  const r = { TD, bitDepth: bit, onBottom: Math.abs(bit - TD) < 1e-6, holeVolumeStringOut: holeTotal, stringCapacity: stringCap, annularVolume: annVol, belowBitVolume: below,
+    holeVolumeStringIn: holeIn, displacement: disp, residual, surfaceVolume: surface, totalCirculating: tcv, vstk, pumpSource: pump.source, flow_bblmin: hasRate ? Q : null, gpm: hasRate ? Q * 42 : null,
+    totalCirc: circ(tcv), holeCycle: circ(holeIn), bottomsUp: circ(annVol), surfaceToBit: circ(stringCap), gauge, tjOn: !!i.tjOn,
+    segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
+    components: S.map((c) => ({ name: c.name || (c.od + ' in. ' + c.kind), kind: c.kind, od: c.od, id: c.id, len: c.len, cap: c.cap, disp: c.disp, capVol: c.cap * c.len, dispVol: c.disp * c.len, corrected: c.corrected, source: c.source || 'table' })),
+    notes };
+  return result(e, w, { type: 'volumes', r });
+}
+function annulusVolume(segments, a, b) {
+  return segments.reduce((s, x) => { const lo = Math.max(a, x.from), hi = Math.min(b, x.to); return s + (hi > lo ? x.annCap * (hi - lo) : 0); }, 0);
+}
+function displacementOp(i) {
+  const e = [];
+  if (!(pos(i.disp) && pos(i.len))) return result(['Enter the displacement and the length.'], []);
+  const dVol = i.disp * i.len, cVol = (i.cap || 0) * i.len, k = i.kind;
+  if (!['pullDry', 'pullWet', 'runOpen', 'runClosed'].includes(k)) return result(['Choose open end or closed end. The app does not assume one.'], []);
+  const vol = k === 'pullDry' || k === 'runOpen' ? dVol : dVol + cVol;
+  const label = { pullDry: 'Volume to fill the hole, dry pipe', pullWet: 'Volume to fill the hole, wet pipe', runOpen: 'Volume returned, open end', runClosed: 'Volume returned, closed end (metal plus capacity)' }[k];
+  return result(e, [], { type: 'displacement', r: { metal_bbl: dVol, capacity_bbl: cVol, volume_bbl: vol, label, strokes: pos(i.vstk) ? Math.ceil(vol / i.vstk - 1e-9) : null } });
+}
+function spotPill(i) {
+  if (!(finite(i.from) && finite(i.to) && i.to > i.from)) return result(['Enter the top and bottom MD of the interval to cover.'], []);
+  if (!pos(i.vstk) || !finite(i.stringCap)) return result(['Calculate the well volumes first.'], []);
+  const base = annulusVolume(i.segments, i.from, i.to), ex = finite(i.excess) ? i.excess : 0;
+  const pill = base * (1 + ex / 100), behind = i.stringCap - pill;
+  const w = [];
+  if (behind < 0) w.push('The pill is larger than the string capacity: it cannot be fully pumped out of the bit with the string volume.');
+  w.push('Ignores U-tubing, compressibility and mixing at the interface. Strokes round up at each stage.');
+  return result([], w, { type: 'spot', r: { coverVolume: base, pillVolume: pill, behindVolume: behind, totalVolume: i.stringCap, pillStrokes: Math.ceil(pill / i.vstk - 1e-9), behindStrokes: Math.ceil(Math.max(behind, 0) / i.vstk - 1e-9), totalStrokes: Math.ceil(i.stringCap / i.vstk - 1e-9) } });
+}
+
+/* ---------- job file: canonical JSON (RFC 8785) and SHA-256 ---------- */
+function canonicalize(v) {
+  if (v === null || typeof v === 'boolean') return JSON.stringify(v);
+  if (typeof v === 'number') { if (!isFinite(v)) throw new Error('non-finite number'); return JSON.stringify(v); }
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canonicalize).join(',') + ']';
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalize(v[k])).join(',') + '}';
+}
+function sha256Js(bytes) {
+  const primes = []; for (let n = 2; primes.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) primes.push(n); }
+  const frac = (x) => x - Math.floor(x);
+  const K = primes.map((p) => Math.floor(frac(Math.cbrt(p)) * 4294967296) >>> 0);
+  let H = primes.slice(0, 8).map((p) => Math.floor(frac(Math.sqrt(p)) * 4294967296) >>> 0);
+  const len = bytes.length, padLen = ((len + 9 + 63) >> 6) << 6, m = new Uint8Array(padLen);
+  m.set(bytes); m[len] = 0x80;
+  const hi = Math.floor(len / 0x20000000), lo = (len << 3) >>> 0;
+  m[padLen - 8] = hi >>> 24; m[padLen - 7] = hi >>> 16; m[padLen - 6] = hi >>> 8; m[padLen - 5] = hi; m[padLen - 4] = lo >>> 24; m[padLen - 3] = lo >>> 16; m[padLen - 2] = lo >>> 8; m[padLen - 1] = lo;
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n)), w = new Uint32Array(64);
+  for (let o = 0; o < padLen; o += 64) {
+    for (let t = 0; t < 16; t++) w[t] = (m[o + 4 * t] << 24) | (m[o + 4 * t + 1] << 16) | (m[o + 4 * t + 2] << 8) | m[o + 4 * t + 3];
+    for (let t = 16; t < 64; t++) { const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3), s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10); w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H = [(H[0] + a) >>> 0, (H[1] + b) >>> 0, (H[2] + c) >>> 0, (H[3] + d) >>> 0, (H[4] + e) >>> 0, (H[5] + f) >>> 0, (H[6] + g) >>> 0, (H[7] + h) >>> 0];
+  }
+  return H.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+async function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str);
+  let subtle = null;
+  try { subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : (typeof require !== 'undefined' ? require('crypto').webcrypto.subtle : null); } catch (e) { subtle = null; }
+  if (subtle) { try { const buf = await subtle.digest('SHA-256', bytes); return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { /* fall through */ } }
+  return sha256Js(bytes); // Web Crypto is missing outside secure contexts (for example plain http on a LAN address)
+}
+async function sealJob(job) {
+  const body = JSON.parse(JSON.stringify(job)); delete body.checksum;
+  return Object.assign(body, { checksum: { alg: 'SHA-256', canon: 'RFC8785', value: await sha256Hex(canonicalize(body)) } });
+}
+async function verifyJob(obj) {
+  if (!obj || typeof obj !== 'object' || obj.schema !== 'dfjob/1') return { ok: false, error: 'Not a job file (schema dfjob/1 expected).' };
+  if (!obj.checksum || !obj.checksum.value) return { ok: false, error: 'The file has no checksum.' };
+  const body = JSON.parse(JSON.stringify(obj)); delete body.checksum;
+  const got = await sha256Hex(canonicalize(body));
+  return got === obj.checksum.value ? { ok: true } : { ok: false, error: 'The checksum does not match: the file was damaged or edited.' };
+}
+
+/* ---------- minimal XLSX writer (stored zip, inline strings) ---------- */
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStored(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = (n) => [n & 255, (n >>> 8) & 255], u32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const hdr = [0x50, 0x4b, 3, 4, 20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0, 0];
+    parts.push(new Uint8Array(hdr), name, data);
+    central.push({ name, crc, size: data.length, off }); off += hdr.length + name.length + data.length;
+  }
+  const cdStart = off; let cdSize = 0;
+  for (const c of central) {
+    const h = [0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(c.crc), ...u32(c.size), ...u32(c.size), ...u16(c.name.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(c.off)];
+    parts.push(new Uint8Array(h), c.name); cdSize += h.length + c.name.length;
+  }
+  parts.push(new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(central.length), ...u16(central.length), ...u32(cdSize), ...u32(cdStart), 0, 0]));
+  let total = 0; for (const p of parts) total += p.length;
+  const out = new Uint8Array(total); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function colName(n) { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function makeXlsx(sheets) {
+  const files = [
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, k) => '<Override PartName="/xl/worksheets/sheet' + (k + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheets.map((s, k) => '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, k) => '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (k + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' }
+  ];
+  sheets.forEach((s, k) => {
+    const rowsXml = s.rows.map((row, ri) => '<row r="' + (ri + 1) + '">' + row.map((cell, ci) => {
+      if (cell === null || cell === undefined || cell === '') return '';
+      const ref = colName(ci) + (ri + 1), bold = (ri === 0 && s.boldHeader !== false) ? ' s="1"' : '';
+      if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"' + bold + '><v>' + cell + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + bold + '><is><t xml:space="preserve">' + xmlEsc(cell) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    files.push({ name: 'xl/worksheets/sheet' + (k + 1) + '.xml', data: '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rowsXml + '</sheetData></worksheet>' });
+  });
+  return zipStored(files);
+}
+
+root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pitVolume, displacementOp, spotPill, annulusVolume, stringProps, SAFETY, SOLIDS_NOTE };
+if (typeof module !== 'undefined') module.exports = root.DF;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,155 @@
+const D = require('../src/core.js');
+let pass = 0, fail = 0;
+function near(name, got, want, tol) {
+  const ok = Math.abs(got - want) <= tol;
+  (ok ? pass++ : fail++);
+  if (!ok) console.log('FAIL', name, 'got', got, 'want', want, '+-', tol);
+}
+function eq(name, got, want) { const ok = got === want; (ok ? pass++ : fail++); if (!ok) console.log('FAIL', name, 'got', got, 'want', want); }
+const m = D.C.KG_PER_LB;
+// Case 1 weight-up
+let r = D.weightUpAdd({ V1: 500, W1: 12, W2: 14, sg: 4.2, pack: { size: 1.5, unit: 'MT' } });
+eq('c1 ok', r.ok, true);
+near('c1 lb/bbl', r.r.lbPerBbl, 139.8696, 0.001); near('c1 MT', r.r.totalMass_MT, 31.7219, 0.001);
+eq('c1 bags', r.r.pack.count, 22); near('c1 vol added', r.r.volumeAdded_bbl, 47.508, 0.001);
+near('c1 final', r.r.finalVolume_bbl, 547.508, 0.001); near('c1 residual', r.r.massBalanceResidual_ppg, 0, 1e-9);
+// guards
+eq('c1 impossible', D.weightUpAdd({ V1: 500, W1: 12, W2: 36, sg: 4.2 }).ok, false);
+eq('c1 below', D.weightUpAdd({ V1: 500, W1: 14, W2: 12, sg: 4.2 }).ok, false);
+// Case 2 dump and weight
+r = D.dumpAndWeight({ V1: 500, W1: 12, W2: 14, sg: 4.2, pack: { size: 1.5, unit: 'MT' } });
+near('c2 dump', r.r.volumeDumped_bbl, 43.386, 0.001); near('c2 keep', r.r.volumeKept_bbl, 456.614, 0.001);
+near('c2 lb', r.r.totalMass_lb, 63866.46, 0.5); near('c2 MT', r.r.totalMass_MT, 28.969, 0.001); eq('c2 bags', r.r.pack.count, 20);
+near('c2 residual', r.r.massBalanceResidual_ppg, 0, 1e-9);
+// Case 3 dilution
+r = D.dilution({ V1: 500, W1: 14, W2: 13, Wd: 8.345 });
+near('c3 water', r.r.diluentVolume_bbl, 107.411, 0.001); near('c3 final', r.r.finalVolume_bbl, 607.411, 0.001); near('c3 resid', r.r.massBalanceResidual_ppg, 0, 1e-9);
+eq('c3 bad', D.dilution({ V1: 500, W1: 14, W2: 13, Wd: 13.5 }).ok, false);
+// Case 4 mixing
+r = D.mixTwo({ V1: 300, W1: 11, V2: 200, W2: 13.5 }); near('c4 W', r.r.finalWeight_ppg, 12, 1e-9); near('c4 V', r.r.finalVolume_bbl, 500, 1e-9);
+r = D.mixTwo({ mode: 'target', V1: 300, W1: 11, W2: 13.5, Wt: 12 }); near('c4 reverse', r.r.volumeOfSecond_bbl, 200, 1e-9);
+eq('c4 oil+water blocked', D.mixTwo({ V1: 1, W1: 9, V2: 1, W2: 9, oilBasedMix: true }).ok, false);
+// Case 5 brine (Table 10)
+r = D.brineNaCl({ density_ppg: 1.071 * 8.345, volume_bbl: 500, purity: 1, pack: { size: 1, unit: 'MT' } });
+eq('5a interpolated', r.interpolated, false); near('5a wt', r.r.weightPct, 10, 1e-9); near('5a lb', r.r.totalSalt_lb, 18750, 0.01);
+near('5a kg', r.r.totalSalt_kg, 8505, 1); eq('5a bags', r.r.pack.count, 9); near('5a water', r.r.totalWater_bbl, 482.0, 0.05);
+r = D.brineNaCl({ density_ppg: 1.075 * 8.345, volume_bbl: 500, purity: 1, pack: { size: 1, unit: 'MT' } });
+eq('5b interpolated', r.interpolated, true); near('5b wt', r.r.weightPct, 10.5714, 0.001); near('5b salt/bbl', r.r.saltPerBbl_lb, 39.786, 0.001);
+near('5b water/bbl', r.r.waterPerBbl_bbl, 0.9617, 0.0001); near('5b lb', r.r.totalSalt_lb, 19893, 1); near('5b kg', r.r.totalSalt_kg, 9023, 1); eq('5b bags', r.r.pack.count, 10);
+near('5b water', r.r.totalWater_bbl, 480.9, 0.05);
+eq('5 out of range', D.brineNaCl({ density_ppg: 11, volume_bbl: 100 }).ok, false);
+
+// Salt weight-up (clear fluid, tables) against an independent Python calculation
+const kb = (k) => k * 8.345;
+function su(salt, V1, W1, W2, pur) { return D.weightUpSalt({ salt, V1, W1, W2, purity: pur, pack: { size: 1, unit: 'MT' } }); }
+r = su('NaCl', 500, 8.345, kb(1.071)); near('su NaCl Vf', r.r.finalVolume_bbl, 518.672, 0.001); near('su NaCl lb', r.r.totalSalt_lb, 19450.21, 0.05); near('su NaCl MT', r.r.totalSalt_MT, 8.8225, 0.0001); eq('su NaCl bags', r.r.pack.count, 9); near('su NaCl mass balance', r.r.massBalanceResidual_pct, 0, 0.01);
+r = su('KCl', 500, 8.345, kb(1.063)); near('su KCl lb', r.r.totalSalt_lb, 19435.74, 0.05); near('su KCl Vf', r.r.finalVolume_bbl, 522.466, 0.001);
+r = su('NaCl', 500, kb(1.056), kb(1.071)); near('su NaCl 8->10 lb', r.r.totalSalt_lb, 4086.15, 0.05); near('su NaCl 8->10 Vf', r.r.finalVolume_bbl, 503.631, 0.001); eq('su 8->10 bags', r.r.pack.count, 2); near('su initial wt%', r.r.initialWeightPct, 8, 1e-9);
+r = su('NaCl', 500, 8.345, 8.5); near('su interp lb', r.r.totalSalt_lb, 5035.63, 0.05); eq('su interp flag', r.interpolated, true);
+r = su('CaCl2', 300, 8.345, kb(1.084)); near('su CaCl2 lb', r.r.totalSalt_lb, 11661.54, 0.05); eq('su CaCl2 heat note', r.warnings.some((x) => /dissolves with heat/.test(x)), true);
+r = su('NH4Cl', 200, 8.345, kb(1.029)); near('su NH4Cl lb', r.r.totalSalt_lb, 7775.38, 0.05);
+r = su('K2SO4', 100, 8.345, kb(1.041)); near('su K2SO4 lb', r.r.totalSalt_lb, 1843.97, 0.05);
+r = su('NaCl', 500, 8.345, kb(1.071), 0.98); near('su purity', r.r.totalSalt_lb, 19847.15, 0.05);
+eq('su clear fluid warning', su('NaCl', 500, 8.345, 9).warnings.some((x) => /clear fluid/.test(x)), true);
+eq('su above table', su('NaCl', 500, 8.345, 10.5).ok, false); eq('su below water', su('NaCl', 500, 8.0, 9).ok, false); eq('su target below start', su('NaCl', 500, 9, 8.9).ok, false); eq('su equal', su('NaCl', 500, 9, 9).ok, false);
+eq('su MgCl2 not offered', su('MgCl2', 500, 8.345, 9).ok, false); eq('su K52E not offered', su('K52E', 500, 8.345, 9).ok, false); eq('su unknown', su('XYZ', 500, 8.345, 9).ok, false);
+for (const m of D.TABLES.meta.filter((x) => x.available)) {
+  const rows = D.TABLES[m.key], mid = rows[Math.floor(rows.length / 2)];
+  const b = D.brineSalt({ salt: m.key, density_ppg: mid[1] * 8.345, volume_bbl: 100 }); eq('brine ' + m.key + ' ok', b.ok && !b.interpolated, true);
+  near('brine ' + m.key + ' salt per bbl', b.r.saltPerBbl_lb, mid[5], 1e-9);
+}
+eq('brine K2SO4 sulfate label', D.anionName('K2SO4'), 'Sulfate'); eq('brine chloride null for K2SO4', D.brineSalt({ salt: 'K2SO4', density_ppg: 1.041 * 8.345, volume_bbl: 1 }).r.chloride_mgL, null);
+// Case 6a, 6b, 6c
+r = D.unweightedLGS({ MW: 9.2, rhoLGS: 21.7 }); near('6a', r.r.LGS_pct, 6.402, 0.001);
+r = D.solidsWBM({ MW: 16.0, Cl: 50000, oil: 5, water: 63, rhoOil: 7.0, rhoHGS: 35.0, rhoLGS: 21.7, retortSolids: 29, MBT: 25, cecDS: 19.5, cecBent: 65 });
+near('6b SGsw', r.r.saltwaterSG, 1.0564, 0.0001); near('6b wt', r.r.naclWeightPct, 7.81, 0.005); near('6b salt', r.r.saltVol_pct, 1.69, 0.005);
+near('6b nacl', r.r.naclLbPerBbl, 18.68, 0.005); near('6b HGS', r.r.HGS_pct, 25.34, 0.01); near('6b HGS lb', r.r.HGS_lbPerBbl, 372.5, 0.1);
+near('6b LGS', r.r.LGS_pct, 4.97, 0.01); near('6b LGS lb', r.r.LGS_lbPerBbl, 45.3, 0.1); near('6b susp', r.r.suspendedSolids_pct, 30.31, 0.01);
+near('6b implied', r.r.impliedRetortSolids_pct, 32, 1e-9); near('6b gap', r.r.retortSolidsGap_pct, -3, 1e-9);
+near('6c bent', r.r.bentonite_lbPerBbl, 16.3, 0.05); near('6c Vbent', r.r.bentonite_pct, 1.788, 0.005); near('6c DS', r.r.drillSolids_pct, 3.18, 0.01);
+near('6c DS lb', r.r.drillSolids_lbPerBbl, 29.0, 0.1); near('6c ratio', r.r.dsBentRatio, 1.78, 0.01);
+eq('6b warning retort', r.warnings.some((x) => /Retort sum is 97%/.test(x)), true);
+// Oil-based solids (M-I Chapter 11 CaCl2 example: Ag 2, water 10 -> 23.84 %, 11.0 lb/bbl, SG 1.218, Cl 185,679 mg/l)
+let ob = D.solidsOilBased({ MW: 14, Cl: 20000, oil: 60, water: 10, rhoOil: 7, rhoHGS: 35, rhoLGS: 21.7 });
+eq('6 oil ok', ob.ok, true);
+near('6o wt%', ob.r.saltWeightPct, 23.84, 0.01); near('6o lb/bbl', ob.r.saltLbPerBbl, 10.955, 0.001); near('6o SG', ob.r.brineSG, 1.218, 0.001);
+near('6o Cl', ob.r.waterPhaseChloride_mgl, 185679, 60);
+// round trip: build a mud of known composition, then recover it
+{ const rw = D.C.PPG_PER_SG, wt = 23.84, SG = 1.000318525 + 8.0899459e-3 * wt + 4.0944872e-5 * wt * wt + 1.4220309e-7 * wt * wt * wt;
+  const water = 12, oil = 58, brineVol = water * 100 / (SG * (100 - wt)), salt = brineVol - water, HGS = 9, LGS = 100 - oil - brineVol - HGS;
+  const MW = (oil * 7 + brineVol * SG * rw + HGS * 35 + LGS * 21.7) / 100, Ag = wt * water / ((100 - wt) * 1.565), Cl = Ag * 10000;
+  const q = D.solidsOilBased({ MW, Cl, oil, water, rhoOil: 7, rhoHGS: 35, rhoLGS: 21.7, retortSolids: 100 - oil - water });
+  near('6o rt HGS', q.r.HGS_pct, HGS, 1e-6); near('6o rt LGS', q.r.LGS_pct, LGS, 1e-6); near('6o rt salt', q.r.saltVol_pct, salt, 1e-6); }
+eq('6o needs water', D.solidsOilBased({ MW: 14, Cl: 20000, oil: 60, water: 0, rhoOil: 7, rhoHGS: 35, rhoLGS: 21.7 }).ok, false);
+eq('6o salt limit', D.solidsOilBased({ MW: 14, Cl: 200000, oil: 60, water: 10, rhoOil: 7, rhoHGS: 35, rhoLGS: 21.7 }).ok, false);
+eq('6o missing', D.solidsOilBased().ok, false);
+// Version 2: wells, volumes, displacement (spec V2-1 to V2-5)
+const W1 = { holes: [{ type: 'casing', top: 0, bottom: 8300, id: 9.0012 }, { type: 'liner', top: 8300, bottom: 14500, id: 6.456 }, { type: 'open', top: 14500, bottom: 17800, id: 6.125 }],
+  string: [{ kind: 'dp', od: 5, id: 4.276, len: 8000 }, { kind: 'dp', od: 3.5, id: 2.764, len: 8800 }, { kind: 'dc', od: 4.75, id: 2.25, len: 1000 }],
+  pits: [{ L: 31, W: 6, level: 64 }, { L: 31, W: 6, level: 64 }, { L: 31, W: 6, level: 46 }], pump: { mode: 'calc', liner: 6.5, stroke: 12, eff: 95 }, spm: 50 };
+let v = D.wellVolumes(W1), x = v.r;
+eq('v1 ok', v.ok, true);
+near('v1 hole out', x.holeVolumeStringOut, 1024.6, 0.5); near('v1 cap', x.stringCapacity, 212.3, 0.5); near('v1 ann', x.annularVolume, 703.7, 0.5); near('v1 in', x.holeVolumeStringIn, 916.0, 0.5);
+near('v1 disp', x.displacement, 108.6, 0.1); near('v1 residual', x.residual, 0, 1e-9); near('v1 pits', x.surfaceVolume, 480.4, 0.1); near('v1 tcv', x.totalCirculating, 1396.3, 0.5);
+near('v1 vstk100', x.vstk / 0.95, 0.12313, 0.00001); near('v1 bpm', x.flow_bblmin, 5.849, 0.001); near('v1 gpm', x.gpm, 245.6, 0.1);
+near('v1 circ min', x.totalCirc.minutes, 238.7, 0.2); near('v1 circ stk', x.totalCirc.strokes, 11937, 12); near('v1 cycle min', x.holeCycle.minutes, 156.6, 0.2); near('v1 cycle stk', x.holeCycle.strokes, 7831, 8);
+near('v1 bu min', x.bottomsUp.minutes, 120.3, 0.2); near('v1 bu stk', x.bottomsUp.strokes, 6015, 61); near('v1 s2b min', x.surfaceToBit.minutes, 36.3, 0.2); near('v1 s2b stk', x.surfaceToBit.strokes, 1815, 2);
+[107.5, 87.5, 204.6, 238.3, 402.6].forEach((vv, n) => near('v1 av' + n, x.segments[n].velocity, vv, 0.1));
+eq('v1 gauge warning', v.warnings.some((s) => /gauge size/.test(s)), true); eq('v1 tj off label', v.warnings.some((s) => /Tool-joint correction: OFF/.test(s)), true);
+// V2-2 trips and running pipe
+const dp5 = D.stringProps({ kind: 'dp', od: 5, id: 4.276 }, false), cs = D.stringProps({ kind: 'casing', od: 9.625, id: 8.681 }, false);
+near('v2 pull dry', D.displacementOp({ disp: dp5.disp, cap: dp5.cap, len: 1000, kind: 'pullDry' }).r.volume_bbl, 6.5, 0.05); near('v2 pull wet', D.displacementOp({ disp: dp5.disp, cap: dp5.cap, len: 1000, kind: 'pullWet' }).r.volume_bbl, 24.3, 0.05);
+near('v2 run open', D.displacementOp({ disp: cs.disp, cap: cs.cap, len: 1000, kind: 'runOpen' }).r.volume_bbl, 16.8, 0.05); near('v2 run closed', D.displacementOp({ disp: cs.disp, cap: cs.cap, len: 1000, kind: 'runClosed' }).r.volume_bbl, 90.0, 0.05);
+eq('v2 needs choice', D.displacementOp({ disp: 0.01, cap: 0.01, len: 100 }).ok, false);
+// V2-3 strokes
+eq('v3 strokes up', Math.ceil(100 / 0.1194 - 1e-9), 838);
+// V2-4 spotting
+{ const q = D.spotPill({ from: 16800, to: 17800, excess: 0, stringCap: x.stringCapacity, vstk: x.vstk, segments: x.segments }).r;
+  near('v4 pill', q.pillVolume, 14.5, 0.05); near('v4 behind', q.behindVolume, 197.8, 0.05); near('v4 total strokes', q.totalStrokes, 1816, 1); near('v4 pill stk', q.pillStrokes, 125, 1);
+  const q10 = D.spotPill({ from: 16800, to: 17800, excess: 10, stringCap: x.stringCapacity, vstk: x.vstk, segments: x.segments }).r;
+  near('v4 pill 10', q10.pillVolume, 16.0, 0.05); near('v4 behind 10', q10.behindVolume, 196.3, 0.05); }
+// V2-5 tool-joint correction closes
+{ const W5 = JSON.parse(JSON.stringify(W1)); W5.tjOn = true; W5.string[0].tj = { od: 6.625, id: 3.25, len: 1.5, joint: 30 };
+  const t5 = D.wellVolumes(W5).r;
+  near('v5 disp', t5.displacement, 118.9, 0.1); near('v5 cap', t5.stringCapacity, 209.3, 0.1); near('v5 ann', t5.annularVolume, 696.3, 0.1); near('v5 in', t5.holeVolumeStringIn, 905.6, 0.1); near('v5 residual', t5.residual, 0, 1e-9); }
+// validation
+eq('v string too long', D.wellVolumes(Object.assign({}, W1, { string: [{ kind: 'dp', od: 5, id: 4.276, len: 20000 }] })).ok, false);
+eq('v pipe too big', D.wellVolumes(Object.assign({}, W1, { string: [{ kind: 'dp', od: 9.5, id: 4, len: 100 }] })).ok, false);
+eq('v id>od', D.wellVolumes(Object.assign({}, W1, { string: [{ kind: 'dp', od: 5, id: 5.5, len: 100 }] })).ok, false);
+eq('v bad eff', D.wellVolumes(Object.assign({}, W1, { pump: { mode: 'calc', liner: 6.5, stroke: 12, eff: 0 } })).ok, false);
+{ const wo = JSON.parse(JSON.stringify(W1)); wo.holes[2].washout = 20; const a = D.wellVolumes(wo); near('v washout', a.r.holeVolumeStringOut - x.holeVolumeStringOut, 0.2 * (6.125 * 6.125 / 1029.4) * 3300, 1e-6); eq('v washout no gauge warn', a.warnings.some((s) => /gauge/.test(s)), false); }
+{ const off = JSON.parse(JSON.stringify(W1)); off.string[2].len = 500; const o = D.wellVolumes(off).r; near('v off-bottom residual', o.residual, 0, 1e-9); eq('v off bottom flag', o.onBottom, false); }
+near('v pump table', D.PIPE.casing.length, 29, 0);
+// Units
+near('u bbl-m3', D.convert('volume', 1, 'bbl', 'm3'), 0.158987294928, 1e-12);
+near('u ppg-SG', D.convert('density', 14, 'ppg', 'kg/L'), 14 / 8.345, 1e-9);
+near('u MT-lb', D.convert('mass', 1, 'MT', 'lb'), 2204.62262, 0.001);
+near('u temp', D.convert('temp', 100, '°C', '°F'), 212, 1e-9); near('u temp2', D.convert('temp', 68, '°F', '°C'), 20, 1e-9);
+near('u conc', D.convert('conc', 10, 'kg/m3', 'lb/bbl'), 3.50514, 0.001);
+
+// bentonite guards and density-consistent conversion
+const base = { MW: 16.0, Cl: 50000, oil: 5, water: 63, rhoOil: 7.0, rhoHGS: 35.0, rhoLGS: 21.7 };
+r = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 65, cecBent: 65 })); eq('F=1 no bentonite', r.r.bentonite_lbPerBbl, undefined); eq('F=1 warns', r.warnings.some((x) => /must be at least 0 and below/.test(x)), true);
+r = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 70, cecBent: 65 })); eq('F>1 no bentonite', r.r.bentonite_lbPerBbl, undefined);
+r = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 19.5, cecBent: 0 })); eq('cecBent 0 no bentonite', r.r.bentonite_lbPerBbl, undefined);
+r = D.solidsWBM(Object.assign({}, base, { MBT: 5, cecDS: 19.5, cecBent: 65 })); eq('negative bentonite skipped', r.r.bentonite_lbPerBbl, undefined); eq('negative warns', r.warnings.some((x) => /negative/.test(x)), true);
+const lgsLb = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 19.5, cecBent: 65 })).r.LGS_lbPerBbl;
+r = D.solidsWBM(Object.assign({}, base, { MBT: (19.5 / 65) * lgsLb, cecDS: 19.5, cecBent: 65 })); near('zero bentonite', r.r.bentonite_lbPerBbl, 0, 1e-6); eq('ratio null', r.r.dsBentRatio, null); eq('zero warns', r.warnings.some((x) => /not defined/.test(x)), true);
+const a1 = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 19.5, cecBent: 65 })).r, a2 = D.solidsWBM(Object.assign({}, base, { rhoLGS: 23.4, MBT: 25, cecDS: 19.5, cecBent: 65 })).r;
+near('Vbent follows LGS density', a2.bentonite_pct * 23.4 * 0.42, a2.bentonite_lbPerBbl, 1e-9); near('Vbent base', a1.bentonite_pct * 21.7 * 0.42, a1.bentonite_lbPerBbl, 1e-9);
+// pure JS SHA-256 against Node crypto
+const nodeCrypto = require('crypto');
+for (const str of ['', 'abc', 'The quick brown fox', 'é ü 漢字 🧪', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000)]) {
+  const want = nodeCrypto.createHash('sha256').update(str).digest('hex'); eq('sha js ' + str.length, D.sha256Js(new TextEncoder().encode(str)), want);
+}
+// Canonical JSON and checksum
+eq('jcs', D.canonicalize({ b: 2, a: [1, { d: 1, c: 2 }], e: 'x' }), '{"a":[1,{"c":2,"d":1}],"b":2,"e":"x"}');
+(async () => {
+  eq('sha abc', await D.sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  const job = await D.sealJob({ schema: 'dfjob/1', label: 'JOB-1', n: 1.5, arr: [1, 2] });
+  eq('seal ok', (await D.verifyJob(job)).ok, true);
+  job.n = 2; eq('seal tamper', (await D.verifyJob(job)).ok, false);
+  const x = D.makeXlsx([{ name: 'T', rows: [['a', 'b'], ['x', 1.5]] }]); eq('xlsx zip sig', x[0] === 0x50 && x[1] === 0x4b, true);
+  require('fs').writeFileSync('/tmp/test.xlsx', Buffer.from(x));
+  console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})();

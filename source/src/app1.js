@@ -1,0 +1,150 @@
+/* Drilling Fluids App: UI part 1 (state, storage, register, fields). */
+(function () {
+'use strict';
+const { UNITS, toCanon, fromCanon, C } = DF;
+const APP_VERSION = '0.2.0';
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
+const parseNum = (t) => { const s = String(t == null ? '' : t).replace(/,/g, '').trim(); if (s === '') return NaN; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const pad = (n, k) => String(n).padStart(k, '0');
+
+/* ---------- storage: IndexedDB with localStorage fallback ---------- */
+const store = {
+  db: null, mem: {},
+  async init() {
+    try {
+      this.db = await new Promise((res, rej) => { const r = indexedDB.open('dfapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    } catch (e) { this.db = null; }
+  },
+  get(k) {
+    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); });
+    try { const v = localStorage.getItem('df:' + k); return Promise.resolve(v ? JSON.parse(v) : undefined); } catch (e) { return Promise.resolve(this.mem[k]); }
+  },
+  set(k, v) {
+    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(JSON.parse(JSON.stringify(v)), k); t.oncomplete = () => res(true); t.onerror = () => res(false); });
+    try { localStorage.setItem('df:' + k, JSON.stringify(v)); return Promise.resolve(true); } catch (e) { this.mem[k] = v; return Promise.resolve(false); }
+  }
+};
+
+/* ---------- field definitions (register ids) ---------- */
+const FIELDS = {
+  V1: { q: 'volume', u: 'bbl', label: 'F', name: 'Initial volume' },
+  W1: { q: 'density', u: 'ppg', label: 'F', name: 'Initial mud weight' },
+  W2: { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target mud weight' },
+  sg: { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Weighting agent specific gravity', def: 4.2, std: true },
+  'sg.hematite': { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Hematite specific gravity', def: 5.0, std: true },
+  'sg.caco3': { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Calcium carbonate specific gravity', def: 2.8, std: true },
+  'sg.other': { q: 'sg', u: 'SG', label: 'USER', name: 'Specific gravity of the agent' },
+  'wu.purity': { q: 'pct', u: '%', label: 'STANDARD', name: 'Salt purity', def: 100, std: true },
+  Wd: { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Diluent density', def: 8.345, std: true },
+  pit: { q: 'volume', u: 'bbl', label: 'F', name: 'Pit capacity' },
+  'pack.barite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Barite bag size', def: 1.5, std: true },
+  'pack.hematite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Hematite bag size', def: 1.5, std: true },
+  'pack.caco3': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Calcium carbonate bag size', def: 1, std: true },
+  'pack.other': { q: 'mass', u: 'MT', label: 'USER', name: 'Other agent bag size' },
+  'pack.sack': { q: 'mass', u: 'kg', label: 'STANDARD', name: 'Sack size', def: 25, std: true },
+  'pack.drum': { q: 'volume', u: 'gal', label: 'STANDARD', name: 'Liquid drum size', def: 55, std: true },
+  'pack.salt': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Salt bag size', def: 1, std: true },
+  'age.warn': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age warning', def: 12 },
+  'age.strong': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age strong warning', def: 24 },
+  'mix.V1': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 1' },
+  'mix.W1': { q: 'density', u: 'ppg', label: 'F', name: 'Weight of mud 1' },
+  'mix.V2': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 2' },
+  'mix.W2': { q: 'density', u: 'ppg', label: 'F', name: 'Weight of mud 2' },
+  'mix.dV': { q: 'volume', u: 'bbl', label: 'USER', name: 'Volume contraction', def: 0 },
+  'mix.Wt': { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target weight' },
+  'brine.d': { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target brine density' },
+  'brine.V': { q: 'volume', u: 'bbl', label: 'USER', name: 'Volume required' },
+  'brine.purity': { q: 'pct', u: '%', label: 'STANDARD', name: 'Salt purity', def: 100, std: true },
+  'brine.T': { q: 'temp', u: '°F', label: 'F', name: 'Brine temperature' },
+  'sol.MW': { q: 'density', u: 'ppg', label: 'F', name: 'Mud weight' },
+  'sol.Cl': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Chloride' },
+  'sol.oil': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort oil' },
+  'sol.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  'sol.solids': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort solids' },
+  'sol.rhoOil': { q: 'density', u: 'ppg', label: 'USER', name: 'Oil density', def: 7.0 },
+  'sol.rhoHGSo': { q: 'density', u: 'ppg', label: 'USER', name: 'Barite density (override)', def: 35.0 },
+  'sol.rhoLGS': { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Low-gravity solids density', def: 21.7, std: true },
+  'sol.MBT': { q: 'conc', u: 'lb/bbl', label: 'L', name: 'MBT of mud' },
+  'sol.cecDS': { q: 'cec', u: 'meq/100 g', label: 'USER', name: 'CEC, drill solids' },
+  'sol.cecB': { q: 'cec', u: 'meq/100 g', label: 'STANDARD', name: 'CEC, commercial bentonite', def: 65, std: true },
+  's.temp': { q: 'temp', u: '°F', label: 'F', name: 'Test temperature' },
+  's.MW': { q: 'density', u: 'ppg', label: 'F', name: 'Mud weight' },
+  's.PV': { q: 'visc', u: 'cP', label: 'F', name: 'Plastic viscosity' },
+  's.YP': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Yield point' },
+  's.g10s': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Gel, 10 s' },
+  's.g10m': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Gel, 10 min' },
+  's.MBT': { q: 'conc', u: 'lb/bbl', label: 'L', name: 'Methylene blue test (MBT)' },
+  's.oil': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort oil' },
+  's.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  's.solids': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort solids' },
+  's.Cl': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Chloride' },
+  's.ES': { q: 'volt', u: 'V', label: 'F', name: 'Electrical stability' }
+};
+
+/* ---------- state ---------- */
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
+  saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
+  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
+const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
+
+function newJob(w) {
+  const t = new Date().toISOString();
+  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
+    created: t, modified: t, language: 'en', constants: { ppgPerSg: C.PPG_PER_SG, galPerBbl: C.GAL_PER_BBL, kgPerLb: C.KG_PER_LB },
+    tableVersions: { salt: DF.TABLES.source }, mud: { type: 'water' }, register: {}, samples: [], calculations: [], seq: { sample: 0, calc: 0 } };
+}
+
+/* ---------- register ---------- */
+function entry(id) {
+  const j = S.job; let e = j.register[id];
+  if (!e) {
+    const sp = FIELDS[id]; if (!sp) throw new Error('unknown field ' + id);
+    e = j.register[id] = { id, q: sp.q, u: sp.u, label: sp.label, v: null, text: '', rev: 0, history: [] };
+    if (sp.def != null) { e.v = toCanon(sp.q, sp.def, sp.u); e.text = String(sp.def); }
+    e.cv = e.v;
+  }
+  return e;
+}
+const val = (id) => { const e = entry(id); return Number.isFinite(e.v) ? e.v : undefined; };
+function setValue(id, num, u) {
+  const e = entry(id), sp = FIELDS[id]; if (u) e.u = u;
+  e.v = toCanon(e.q, num, e.u); e.text = String(num);
+  e.label = sp.std ? (Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9 ? sp.label : 'USER') : sp.label; commit(id);
+}
+function onInput(id, text) {
+  const e = entry(id), sp = FIELDS[id]; e.text = text;
+  const n = parseNum(text); e.v = Number.isNaN(n) ? null : toCanon(e.q, n, e.u);
+  if (sp.std) e.label = (e.v != null && Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9) ? sp.label : 'USER';
+  const b = document.querySelector('[data-badge="' + id.replace(/"/g, '') + '"]'); if (b) { b.textContent = e.label; b.className = 'b b-' + e.label; }
+}
+function commit(id) {
+  const e = entry(id);
+  const same = (e.cv == null && e.v == null) || (e.cv != null && e.v != null && Math.abs(e.cv - e.v) < 1e-12);
+  if (!same) { e.rev += 1; e.history.push({ v: e.cv, t: new Date().toISOString() }); e.cv = e.v; touch(); }
+}
+function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
+function changeUnit(id, u) {
+  const e = entry(id); e.u = u;
+  if (Number.isFinite(e.v)) e.text = String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
+}
+let pt = null;
+function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
+async function persist() {
+  const ok = await store.set('job:' + ws(), S.job); S.saved = ok;
+  await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
+}
+
+/* ---------- field renderer ---------- */
+function field(id, label, o) {
+  o = o || {}; const e = entry(id), sp = FIELDS[id], list = Object.keys(UNITS[sp.q].u);
+  const unit = list.length > 1
+    ? '<select class="unit" data-unit="' + id + '" aria-label="Unit for ' + esc(sp.name) + '">' + list.map((u) => '<option' + (u === e.u ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select>'
+    : '<div class="unit fixed">' + esc(e.u) + '</div>';
+  return '<div class="fld"><label class="lab" for="f_' + id + '">' + esc(label || sp.name) + ' <span class="b b-' + e.label + '" data-badge="' + id + '">' + e.label + '</span></label>' +
+    '<div class="row"><input class="inp" id="f_' + id + '" inputmode="decimal" autocomplete="off" data-reg="' + id + '" value="' + esc(e.text) + '" placeholder="' + esc(o.ph || 'Enter value') + '">' + unit + '</div>' +
+    (o.note ? '<div class="note">' + o.note + '</div>' : '') + '</div>';
+}
+window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+})();
