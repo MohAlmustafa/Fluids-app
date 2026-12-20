@@ -136,6 +136,7 @@ function useSample(id) {
 /* ---------- saved calculations ---------- */
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
+  if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
   if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }

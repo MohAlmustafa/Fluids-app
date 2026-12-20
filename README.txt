@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.2.0 (Versions 1 and 2: mud math, solids, well volumes and displacement)
+DRILLING FLUIDS APP, version 0.3.0 (Phase 0, Version 1, Version 2, Version 3)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -7,62 +7,48 @@ Open index.html in a browser to try it. To install it on a phone or laptop as an
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
 
-CHANGES IN 0.2.0
-- The bag follows the weighting agent: barite bag 1.5 MT, hematite bag 1.5 MT, calcium carbonate bag 1 MT (each editable on Job setup).
-  Results say, for example, "Bags (1 MT calcium carbonate bag), rounded up". Other solid has an Agent bag size you set yourself.
-- Result rows no longer say "barite" when another agent is chosen.
+CHANGES IN 0.3.0 (Version 3: Hydraulics and ECD)
+- Added TVD at TD input on the Well and volumes screen (validated against MD: TVD > MD stops with a clear message; volumes always use MD).
+- Added the Hydraulics and ECD screen (Power Law only, API RP 13D / M-I Mud Manual Chapter 5; no Bingham):
+  - Hydrostatic gradient (0.052 x MW) and hydrostatic pressure (0.052 x MW x TVD).
+  - Power Law rheology from Fann dial readings R600/R300 (pipe) and optional R100/R3 (low-shear annular fit), plus one-tap fill from latest sample (MW and derived PV/YP).
+  - Annular and drill-string pressure losses per segment/component with laminar, transitional and turbulent regime indicators.
+  - Equivalent circulating density (ECD) and circulating bottomhole pressure.
+  - Optional bit hydraulics: TFA (nozzles in 1/32 in., e.g. "3x12" or "12, 12, 14"), nozzle jet velocity, bit pressure drop (Cd 0.95 default, 12,031 constant), HHP, HSI, jet impact force, %HHP at bit, and required TFA for a target bit pressure drop.
+  - Save to results with STALE detection (hydSnapshot tracks well, TVD and hydraulics inputs), working breakdown, and safety/quick-estimate disclaimers.
+- Updated source/build.py to use relative paths (works on Windows, macOS and Linux).
+- Bumped service worker cache to dfapp-v0.3.0.
+- Updated README to reflect oil-based solids (v0.1.5), Version 2 (v0.2.0) and Version 3 (v0.3.0).
+- Added V3-1 to V3-5 test cases and validation checks in source/tests/run.js.
 
-CHANGES IN 0.1.2
-- Weight-up has a Weighting agent drop list. Dry agents: barite (API, SG 4.2), hematite (SG 5.0), calcium carbonate (SG 2.8),
-  other solid (enter SG). Soluble salts: sodium chloride, calcium chloride, potassium chloride, ammonium chloride, potassium sulfate.
-- Weight-up with a salt works on a clear fluid from the manual's tables: the water is conserved, the volume grows, and the
-  result gives salt, bags, final volume, final concentration, crystallization point and a mass-balance check.
-- The brine tab now has the same salt list. Magnesium chloride and potassium acetate (K-52E) are not offered: their printed tables
-  are inconsistent. The manual has no tables for bromides or formates.
-- Dump and weight stays dry agents only (a salt dissolves, so its volume is not additive).
+CHANGES IN 0.2.0 (Version 2: Volumes and Displacement)
+- Well and volumes screen using M-I Mud Manual Tables 2 to 6 (casing, liner, open hole, drill pipe, HWDP, drill collars, tubing).
+- Capacities (1029.4 divisor), annular volumes, pipe displacement, trip/run operations (open/closed end, dry/wet), pill spotting, triplex pump output (4117.66 divisor, 96.5% default, 0.1194 bbl/stk reference), surface volume/rectangular pits, optional tool-joint correction (OFF by default).
+- Pack follows the weighting agent (barite 1.5 MT, hematite 1.5 MT, calcium carbonate 1 MT, user bag size for Other solid).
 
-CHANGES IN 0.1.1
-- Bentonite volume follows the low-gravity solids density (lb/bbl divided by density x 0.42) instead of a fixed 9.1.
-- Bentonite and drill solids are guarded: a drill-solids CEC at or above the bentonite CEC, zero or negative bentonite, and a
-  zero ratio no longer divide by zero; each shows a warning.
-- The SHA-256 checksum falls back to built-in code when Web Crypto is missing (plain http on a network address).
-- A content security policy limits the page to its own files. The offline cache refreshes in the background.
-- Hosting guide, _headers and .nojekyll added.
+CHANGES IN 0.1.5 and earlier (Version 1)
+- Oil-based and synthetic solids analysis (M-I Chapter 11, CaCl2 single-salt method; whole-mud chloride).
+- Water-based solids analysis (M-I Chapter 9, NaCl saltwater curve; filtrate chloride, bentonite/drill solids with guards).
+- Weight-up (4 dry agents and 5 salts from Tables 10, 11, 13, 15, 16), dump and weight, dilution, mixing two muds, brine tables.
+- SHA-256 checksum over RFC 8785 canonical JSON with pure-JS fallback (sha256Js).
+- Content security policy (connect-src 'self') and stale-while-revalidate offline cache.
 
 PRIVACY
 All calculations run on the device. Nothing you enter is sent anywhere, and the page makes no requests to other addresses
 (no analytics, fonts, CDN or third-party scripts). A content security policy (connect-src 'self') enforces this. The host only
 serves the files. Data moves only when you export a file and send it yourself.
 
-WHAT IS IN THIS VERSION
-- Job setup: job label (with the no-identifiers reminder), mud system, active volume, pit capacity, sample age limits,
-  pack sizes (1.5 MT barite bag, 1.5 MT hematite bag, 1 MT calcium carbonate bag, 25 kg sack, 55 US gal drum, 1 MT salt bag), per-field unit selectors.
-- Mud samples: time, temperature, mud weight, rheology, MBT, retort, chloride (filtrate or whole mud), retort balance warning.
-- Mud math: weight-up (dry agents or salts), dump and weight, dilution, mixing two muds (final weight or volume needed), brine (five salts).
-- Solids analysis, water-based mud (M-I Mud Manual method): HGS, LGS, salt correction, retort solids comparison,
-  bentonite and drill solids. Oil-based and synthetic is a DRAFT state with no results yet.
-- Results and export: saved calculations with CURRENT/STALE status, recompute preview, PDF calculation sheet (print dialog,
-  "Save as PDF"), Excel export, job file (.dfjob.json with SHA-256 checksum over RFC 8785 canonical JSON).
-- Field mode and Learning mode (separate PRACTICE workspace, PRACTICE watermark and file prefix, practice problems).
-- Every value carries a label (F, L, C, STANDARD, TYPICAL, TARGET, USER); the working can be shown for each calculation.
-
 LIMITS OF THIS BUILD (read before relying on it)
 - Engineering calculations for review, not an approved procedure. Check against the approved program.
-- The solids method is the M-I Mud Manual method, not yet API RP 13B-1/13B-2. Oil-based solids are not available.
+- Hydraulics are Power Law quick estimates (API RP 13D / M-I Ch. 5). They exclude cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure, surface equipment losses, and tool-joint/MWD/motor pressure drops.
+- Bingham Plastic is not included (no Bingham source in the manual).
+- Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
+- Well and Hydraulics screens use fixed oilfield units (in, ft, bbl, ppg, gpm, psi). Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
 - One job per workspace (job and practice). Export the job file to keep a copy; browser storage can be cleared by the device.
-- English only. FR and ES buttons are placeholders. No server, no sync: files move by email or USB.
-- Excel export holds values, not formulas. PDF uses the browser print dialog.
-- Version 2 (volumes and displacement) and Version 3 (hydraulics) are specified but not built.
-
-CHECKS RUN
-- node source/tests/run.js : 125 checks of the calculation engine: verified test cases 1 to 6, unit conversions, bentonite
-  guards, and the built-in SHA-256 against Node's crypto.
-- node source/tests/ui.js  : 80 browser checks (needs Playwright), run from file:// and from an http server: screens, saving,
-  stale detection and recompute, exports, checksum with and without Web Crypto, import guards, reload persistence, phone
-  layout, and no requests outside the app's own files.
-- Offline test over http with the service worker: reload with the network off works and keeps the data.
+- English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF uses the browser print dialog.
 
 SOURCES
 Salt tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 10, 11, 13, 15 and 16, 20 C, 100% purity.
-Dry agent specific gravities: manual, Appendix A product cross-references (barite 4.2, hematite 5.0, sized calcium carbonate 2.8).
-Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb.
+Pipe/casing/hole tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 2 to 6.
+Hydraulics: API RP 13D / M-I Mud Manual Chapter 5 (Power Law; Cd 0.95, bit constant 12,031, hydrostatic constant 0.052).
+Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb, 0.158987294928 m3/bbl, 1029.4, 4117.66, 5.6146 ft3/bbl.

@@ -9,7 +9,7 @@ const KINDS = { dp: ['Drill pipe', 'drillPipe'], hwdp: ['Heavy-weight pipe', 'hw
 const HTYPES = { casing: 'Casing', liner: 'Liner', open: 'Open hole' };
 
 function defaultWell() {
-  return { holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false,
+  return { tvd: '', holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false,
     ops: { pipe: 's:0', od: '', id: '', len: '1000', kind: '', from: '', to: '', excess: '0' } };
 }
 function W() { const j = S.job; if (!j.well) j.well = defaultWell(); const w = j.well; if (!w.ops) w.ops = defaultWell().ops; return w; }
@@ -57,6 +57,11 @@ function compute() {
     if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
     if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + (w.pump.output || '') + ' bbl/stk is used as entered. The 0.1194 reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
+    const tvd = num(w.tvd);
+    if (Number.isFinite(tvd)) {
+      if (!(tvd > 0)) res.warnings.push('TVD must be greater than 0.');
+      else if (tvd > res.r.TD + 1e-6) res.warnings.push('TVD (' + fmt(tvd, 0) + ' ft) is greater than measured depth MD (' + fmt(res.r.TD, 0) + ' ft). Check the depths before running hydrostatic pressure or ECD.');
+    }
   }
   return { res, input };
 }
@@ -75,7 +80,9 @@ function holeCard() {
       (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, in.', { ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
   return '<div class="card"><h2>Hole intervals</h2><div class="note">Enter casing, liner and open hole from surface down, in measured depth (MD).</div>' + rows +
-    '<div class="btns"><button class="btn btn-2" data-wact="addhole">Add hole interval</button></div></div>';
+    '<div class="btns"><button class="btn btn-2" data-wact="addhole">Add hole interval</button></div>' +
+    inp('tvd', w.tvd || '', 'True vertical depth at TD, ft TVD (for hydrostatic & ECD)', { badge: badge('F'), ph: 'optional for volumes' }) +
+    '<div class="cap">Volumes always use MD. TVD is used only on the Hydraulics and ECD screen (Version 3).</div></div>';
 }
 function stringCard() {
   const w = W();
@@ -196,6 +203,7 @@ function saveWell() {
   add('w.pump', 'Pump', x.pumpSource + ', output ' + fmt(x.vstk, 5) + ' bbl/stk' + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
   add('w.surface', 'Surface system', fmt(x.surfaceVolume, 1) + ' bbl', 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
+  if (w.tvd) add('w.tvd', 'TVD at TD', w.tvd + ' ft', 'F');
   const rec = { id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'well', title: 'Well volumes and circulation', type: 'volumes', formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6' }, flaggedRows: [], results: x, display: { head: null, rows: summaryRows(x) }, warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     wellSnapshot: JSON.parse(JSON.stringify(w)) };

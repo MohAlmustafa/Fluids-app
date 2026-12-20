@@ -1,10 +1,21 @@
-import re,sys
-d='/home/claude/dfapp/'
-css=open(d+'src/style.css').read()
-tables=open(d+'src/tables.js').read().replace("if (typeof module !== 'undefined') module.exports = SALT_TABLES;","")+'\n'+open(d+'src/pipes.js').read().replace("if (typeof module !== 'undefined') module.exports = PIPE_TABLES;","")
-core=open(d+'src/core.js').read()
-app=open(d+'src/app1.js').read()+'\n'+open(d+'src/app2.js').read()+'\n'+open(d+'src/app4.js').read()+'\n'+open(d+'src/app3.js').read()
-t=open(d+'src/index.template.html').read()
-out=t.replace('/*CSS*/',css).replace('/*TABLES*/',tables).replace('/*CORE*/',core).replace('/*APP*/',app)
-open(d+'dist/index.html','w').write(out)
-print(len(out),'bytes')
+import os
+
+d = os.path.dirname(os.path.abspath(__file__))
+src = os.path.join(d, 'src')
+dist = os.path.dirname(d)
+
+read = lambda name: open(os.path.join(src, name), encoding='utf-8').read()
+
+css = read('style.css')
+tables = (
+    read('tables.js').replace("if (typeof module !== 'undefined') module.exports = SALT_TABLES;", "")
+    + '\n'
+    + read('pipes.js').replace("if (typeof module !== 'undefined') module.exports = PIPE_TABLES;", "")
+)
+core = read('core.js')
+app = read('app1.js') + '\n' + read('app2.js') + '\n' + read('app4.js') + '\n' + read('app5.js') + '\n' + read('app3.js')
+t = read('index.template.html')
+out = t.replace('/*CSS*/', css).replace('/*TABLES*/', tables).replace('/*CORE*/', core).replace('/*APP*/', app)
+out_path = os.path.join(dist, 'index.html')
+open(out_path, 'w', encoding='utf-8').write(out)
+print(len(out), 'bytes ->', out_path)

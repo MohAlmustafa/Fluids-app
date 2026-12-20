@@ -137,6 +137,79 @@ const lgsLb = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 19.5, cecBen
 r = D.solidsWBM(Object.assign({}, base, { MBT: (19.5 / 65) * lgsLb, cecDS: 19.5, cecBent: 65 })); near('zero bentonite', r.r.bentonite_lbPerBbl, 0, 1e-6); eq('ratio null', r.r.dsBentRatio, null); eq('zero warns', r.warnings.some((x) => /not defined/.test(x)), true);
 const a1 = D.solidsWBM(Object.assign({}, base, { MBT: 25, cecDS: 19.5, cecBent: 65 })).r, a2 = D.solidsWBM(Object.assign({}, base, { rhoLGS: 23.4, MBT: 25, cecDS: 19.5, cecBent: 65 })).r;
 near('Vbent follows LGS density', a2.bentonite_pct * 23.4 * 0.42, a2.bentonite_lbPerBbl, 1e-9); near('Vbent base', a1.bentonite_pct * 21.7 * 0.42, a1.bentonite_lbPerBbl, 1e-9);
+// Version 3: exact spec test cases V3-1 to V3-5 (docs/V3_TEST_CASES.md, M-I Ch. 5 / API RP 13D 3rd Ed.)
+// V3-1 Hydrostatic pressure
+r = D.hydrostaticPressure({ MW: 16.3, TVD: 17800, MD: 17800 });
+eq('v3-1a ok', r.ok, true); near('v3-1a 17800@16.3', r.r.hydrostatic_psi, 15087, 0.5);
+r = D.hydrostaticPressure({ MW: 12.8, TVD: 12031, MD: 12031 });
+eq('v3-1b ok', r.ok, true); near('v3-1b 12031@12.8', r.r.hydrostatic_psi, 8008, 0.5);
+eq('v3-1 tvd>md blocked', D.hydrostaticPressure({ MW: 12.8, TVD: 12500, MD: 12031 }).ok, false);
+eq('v3-1 tvd missing', D.hydrostaticPressure({ MW: 12.8, TVD: 0 }).ok, false);
+
+// V3-2 Manual hydraulics problem (Col A = manual rounding, Col B = full precision)
+const v32Segs = [
+  { from: 0, to: 10786, holeId: 8.835, od: 4.5, pipe: '4.5 in. DP in csg' },
+  { from: 10786, to: 11641, holeId: 8.625, od: 4.5, pipe: '4.5 in. DP in OH' },
+  { from: 11641, to: 12031, holeId: 8.625, od: 7.0, pipe: '7 in. DC in OH' }
+];
+const v32Comps = [
+  { name: '4.5 in. DP', id: 3.826, od: 4.5, len: 11641, kind: 'dp' },
+  { name: '7 in. DC', id: 2.25, od: 7.0, len: 390, kind: 'dc' }
+];
+// Col A (Theta100 = 21 rounded)
+r = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 21, R3: 8, surfaceCase: 3, segments: v32Segs, components: v32Comps, nozzles: '3x11', bitDia: 8.625, Cd: 0.95, spp: 3000, targetDp: 1950 });
+eq('v3-2a ok', r.ok, true);
+near('v3-2a surf', r.r.surfaceLoss_psi, 41.54, 41.54 * 0.005);
+near('v3-2a dp', r.r.pipeComponents[0].dP_psi, 792.66, 792.66 * 0.005);
+near('v3-2a dc', r.r.pipeComponents[1].dP_psi, 277.84, 277.84 * 0.005);
+near('v3-2a ds tot', r.r.totalPipe_psi, 1070.50, 1070.50 * 0.005);
+near('v3-2a a1', r.r.annSegments[0].dP_psi, 178.44, 178.44 * 0.005);
+near('v3-2a a2', r.r.annSegments[1].dP_psi, 15.34, 15.34 * 0.005);
+near('v3-2a a3', r.r.annSegments[2].dP_psi, 16.67, 16.67 * 0.005);
+eq('v3-2a a3 turb', r.r.annSegments[2].regime, 'turbulent');
+near('v3-2a a tot', r.r.totalAnn_psi, 210.45, 210.45 * 0.005);
+// Col B (Theta100 = 34 - 2/3*19 = 21.3333...)
+r = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 34 - (2/3) * 19, R3: 8, surfaceCase: 3, segments: v32Segs, components: v32Comps, nozzles: '3x11', bitDia: 8.625, Cd: 0.95, spp: 3000, targetDp: 1950 });
+eq('v3-2b ok', r.ok, true);
+near('v3-2b np', r.r.rheology.np, 0.640, 0.002); near('v3-2b Kp', r.r.rheology.Kp_poise, 3.209, 0.01);
+near('v3-2b na', r.r.rheology.na, 0.280, 0.002); near('v3-2b Ka', r.r.rheology.Ka_poise, 25.9, 0.2);
+near('v3-2b surf', r.r.surfaceLoss_psi, 41.54, 41.54 * 0.005);
+near('v3-2b ds tot', r.r.totalPipe_psi, 1070.67, 1070.67 * 0.005);
+near('v3-2b a1', r.r.annSegments[0].dP_psi, 180.83, 180.83 * 0.02);
+near('v3-2b a2', r.r.annSegments[1].dP_psi, 15.56, 15.56 * 0.02);
+near('v3-2b a3', r.r.annSegments[2].dP_psi, 16.98, 16.98 * 0.02);
+near('v3-2b a tot', r.r.totalAnn_psi, 213.36, 213.36 * 0.02);
+
+// V3-3 Bit hydraulics (3x11, 335 gpm, 12.8 ppg, 8 5/8 in. bit, Cd 0.95)
+near('v3-3 TFA', r.r.bit.TFA_in2, 0.2784, 0.0005);
+near('v3-3 dPbit', r.r.bit.dPbit_psi, 1707, 2);
+near('v3-3 Vn', r.r.bit.jetVelocity_fps, 386.0, 0.5);
+near('v3-3 HHP', r.r.bit.HHP_bit, 333.5, 0.5);
+near('v3-3 HSI', r.r.bit.HSI, 5.71, 0.03);
+near('v3-3 Fj', r.r.bit.impactForce_lbf, 857.4, 1.5);
+near('v3-3 sys tot', r.r.totalEstLoss_psi, 3032.3, 5);
+near('v3-3 pct bit', r.r.pctHHP_ofEst, 56.3, 0.3);
+eq('v3-3 advisory HSI>5', r.warnings.some((x) => /above 5\.0/.test(x)), true);
+eq('v3-3 advisory <65%', r.warnings.some((x) => /below 65%/.test(x)), true);
+
+// V3-4 Required TFA & nozzle options
+near('v3-4 TFAreq', r.r.bit.TFA_req_in2, 0.2605, 0.0005);
+const b111110 = D.bitHydraulics({ nozzles: '11, 11, 10', Q_gpm: 335, MW: 12.8, Cd: 0.95, spp: 3000 });
+near('v3-4 11-11-10 TFA', b111110.r.TFA_in2, 0.2623, 0.0005); near('v3-4 11-11-10 dP', b111110.r.dPbit_psi, 1923, 3);
+const b121010 = D.bitHydraulics({ nozzles: '12, 10, 10', Q_gpm: 335, MW: 12.8, Cd: 0.95, spp: 3000 });
+near('v3-4 12-10-10 TFA', b121010.r.TFA_in2, 0.2638, 0.0005); near('v3-4 12-10-10 dP', b121010.r.dPbit_psi, 1900, 3);
+eq('v3-4 Cd>1 blocked', D.bitHydraulics({ nozzles: '3x11', Q_gpm: 335, MW: 12.8, Cd: 1.2 }).ok, false);
+eq('v3-4 parse bad', D.parseNozzles('12, -4'), null);
+
+// V3-5 ECD and cost of using MD instead of TVD
+near('v3-5 ECD 12031', r.r.ECD_ppg, 13.141, 0.005);
+const rDev = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 10500, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 34 - (2/3) * 19, R3: 8, segments: v32Segs, components: v32Comps });
+near('v3-5 ECD dev 10500', rDev.r.ECD_ppg, 13.19, 0.01);
+near('v3-5 MD understate', rDev.r.ECD_ppg - r.r.ECD_ppg, 0.05, 0.005);
+eq('v3-2 r600<=r300', D.powerLawParams({ R600: 30, R300: 35 }).ok, false);
+eq('v3-2 partial r100', D.powerLawParams({ R600: 53, R300: 34, R100: 21 }).ok, false);
+eq('v3-2 fallback', D.powerLawParams({ R600: 53, R300: 34 }).r.annSource, 'R600/R300 fallback');
+
 // pure JS SHA-256 against Node crypto
 const nodeCrypto = require('crypto');
 for (const str of ['', 'abc', 'The quick brown fox', 'é ü 漢字 🧪', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000)]) {
