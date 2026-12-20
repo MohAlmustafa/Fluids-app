@@ -9,7 +9,7 @@ const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : unde
 const row = (a, b, lab) => '<div class="res"><span>' + esc(a) + '</span><span><b>' + esc(b) + '</b> ' + badge(lab || 'C') + '</span></div>';
 
 function defaultHyd() {
-  return { mw: '', q: '', r600: '', r300: '', r100: '', r3: '', nozzles: '', bitDia: '', cd: '0.95', spp: '', targetDp: '', srcNote: '' };
+  return { mw: '', q: '', r600: '', r300: '', r100: '', r3: '', surfaceCase: '0', nozzles: '', bitDia: '', cd: '0.95', spp: '', targetDp: '', srcNote: '' };
 }
 function H() {
   const j = S.job;
@@ -56,6 +56,7 @@ function computeHyd() {
   const res = DF.hydraulicsPowerLaw({
     MW: mw, TVD: tvd, MD: well && !well.error ? well.TD : undefined,
     Q_gpm: q, R600: num(h.r600), R300: num(h.r300), R100: num(h.r100), R3: num(h.r3),
+    surfaceCase: Number(h.surfaceCase || 0),
     segments: well && !well.error ? well.segments : [],
     components: well && !well.error ? well.components : [],
     nozzles: h.nozzles, bitDia, Cd: Number.isFinite(cd) ? cd : 0.95,
@@ -83,14 +84,19 @@ function inputsCard() {
     '<div class="res"><span>Measured depth (from Well screen)</span><b>' + esc(mdText) + '</b></div>' +
     hydInp('q', h.q, 'Flow rate override, gpm', { badge: num(h.q) ? badge('USER') : badge('C'), ph: wellQ }) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
-    '<div class="card"><h2>Rheology (Power Law — API RP 13D)</h2>' +
-      '<div class="note">Power Law only (per M-I Mud Manual Ch. 5). Enter Fann dial readings R600 and R300; optionally add R100 and R3 for the low-shear annular fit.</div>' +
+    '<div class="card"><h2>Rheology (Power Law — M-I Ch. 5 / API RP 13D)</h2>' +
+      '<div class="note">Power Law only (no Bingham). Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
       '<div class="two">' +
-        hydInp('r600', h.r600, 'R600 dial', { badge: badge('L'), ph: 'e.g. 58' }) +
-        hydInp('r300', h.r300, 'R300 dial', { badge: badge('L'), ph: 'e.g. 36' }) +
-        hydInp('r100', h.r100, 'R100 dial (optional)', { badge: badge('L'), ph: 'e.g. 18' }) +
-        hydInp('r3', h.r3, 'R3 dial (optional)', { badge: badge('L'), ph: 'e.g. 6' }) +
+        hydInp('r600', h.r600, 'R600 dial', { badge: badge('L'), ph: 'e.g. 53' }) +
+        hydInp('r300', h.r300, 'R300 dial', { badge: badge('L'), ph: 'e.g. 34' }) +
+        hydInp('r100', h.r100, 'R100 dial (optional)', { badge: badge('L'), ph: 'e.g. 21' }) +
+        hydInp('r3', h.r3, 'R3 or initial gel (optional)', { badge: badge('L'), ph: 'e.g. 8' }) +
       '</div></div>' +
+    '<div class="card"><h2>Surface equipment (optional)</h2>' +
+      '<div class="fld"><label class="lab" for="surfCase">Surface connection case ' + badge('STANDARD') + '</label>' +
+      '<select class="sel-lg" id="surfCase" data-hsel="surfaceCase">' +
+        [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (2,600 ft eq. of 3.826 in.)'], ['2', 'Case 2 (946 ft eq. of 3.826 in.)'], ['3', 'Case 3 (610 ft eq. of 3.826 in.)'], ['4', 'Case 4 (424 ft eq. of 3.826 in.)']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+      '</select></div><div class="cap">Equivalent lengths from M-I manual p. 5.24 (pending page-image check).</div></div>' +
     '<div class="card"><h2>Bit hydraulics (optional)</h2>' +
       hydInp('nozzles', h.nozzles, 'Nozzles, 1/32 in.', { badge: badge('F'), text: true, ph: 'e.g. 12, 12, 12 or 3x12' }) +
       '<div class="two">' +
@@ -104,35 +110,37 @@ function inputsCard() {
 function summaryRows(x) {
   const rows = [
     ['Hydrostatic gradient', fmt(x.gradient_psiFt, 4) + ' psi/ft'],
-    ['Hydrostatic pressure (at TVD)', fmt(x.hydrostatic_psi, 1) + ' psi'],
-    ['Annular pressure loss (Power Law)', fmt(x.totalAnn_psi, 1) + ' psi'],
+    ['Hydrostatic pressure (at TVD)', fmt(x.hydrostatic_psi, 0) + ' psi'],
+    ['Surface equipment loss', fmt(x.surfaceLoss_psi, 2) + ' psi'],
+    ['Drill-string pipe loss (Power Law)', fmt(x.totalPipe_psi, 2) + ' psi'],
+    ['Annular pressure loss (Power Law)', fmt(x.totalAnn_psi, 2) + ' psi'],
     ['ECD (at TD)', fmt(x.ECD_ppg, 3) + ' ppg'],
-    ['Circulating bottomhole pressure', fmt(x.BHP_circ_psi, 1) + ' psi'],
-    ['Drill-string pipe loss (Power Law)', fmt(x.totalPipe_psi, 1) + ' psi']
+    ['Circulating bottomhole pressure', fmt(x.BHP_circ_psi, 1) + ' psi']
   ];
   if (x.bit) {
     rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', fmt(x.bit.TFA_in2, 4) + ' in²']);
     rows.push(['Nozzle jet velocity', fmt(x.bit.jetVelocity_fps, 1) + ' ft/s']);
     rows.push(['Bit pressure drop (Cd ' + fmt(x.bit.Cd, 2) + ')', fmt(x.bit.dPbit_psi, 1) + ' psi']);
-    rows.push(['Bit hydraulic horsepower', fmt(x.bit.HHP_bit, 1) + ' HHP']);
+    rows.push(['Bit hydraulic horsepower', fmt(x.bit.HHP_bit, 1) + ' hp']);
     if (x.bit.HSI != null) rows.push(['HSI (bit ' + fmt(x.bit.bitDia_in, 3) + ' in.)', fmt(x.bit.HSI, 2) + ' hp/in²']);
-    rows.push(['Jet impact force', fmt(x.bit.impactForce_lbf, 1) + ' lbf']);
-    if (x.bit.pctHHP_bit != null) rows.push(['%HHP at bit (of SPP)', fmt(x.bit.pctHHP_bit, 1) + ' %']);
+    rows.push(['Jet impact force', fmt(x.bit.impactForce_lbf, 0) + ' lb' + (x.bit.impactForce_psi != null ? ' (' + fmt(x.bit.impactForce_psi, 1) + ' psi)' : '')]);
+    if (x.pctHHP_ofEst != null) rows.push(['% of estimated total at bit', fmt(x.pctHHP_ofEst, 1) + ' %']);
+    if (x.bit.pctHHP_bit != null) rows.push(['% of entered SPP at bit', fmt(x.bit.pctHHP_bit, 1) + ' %']);
     if (x.bit.TFA_req_in2 != null) rows.push(['Required TFA (for ' + fmt(x.bit.targetDp_psi, 0) + ' psi)', fmt(x.bit.TFA_req_in2, 4) + ' in²']);
   }
-  rows.push(['Estimated downhole total (ann + pipe' + (x.bit ? ' + bit' : '') + ')', fmt(x.totalEstLoss_psi, 1) + ' psi']);
+  rows.push(['Estimated total system pressure', fmt(x.totalEstLoss_psi, 1) + ' psi']);
   return rows;
 }
 function workingText(x) {
   const r = x.rheology;
-  let s = 'Hydrostatic = 0.052 × ' + fmt(x.MW, 2) + ' ppg × ' + fmt(x.TVD, 0) + ' ft TVD = ' + fmt(x.hydrostatic_psi, 1) + ' psi\n' +
-    'Pipe Power Law: n_p = 3.322·log10(' + fmt(r.R600, 1) + '/' + fmt(r.R300, 1) + ') = ' + fmt(r.np, 4) + ', K_p = ' + fmt(r.Kp_cP, 1) + ' eq.cP (' + fmt(r.Kp_lb, 4) + ' lb·sⁿ/100 ft²)\n' +
-    'Annular Power Law (' + r.annSource + '): n_a = ' + fmt(r.na, 4) + ', K_a = ' + fmt(r.Ka_cP, 1) + ' eq.cP (' + fmt(r.Ka_lb, 4) + ' lb·sⁿ/100 ft²)\n' +
-    'ECD = ' + fmt(x.MW, 2) + ' + ' + fmt(x.totalAnn_psi, 1) + ' ÷ (0.052 × ' + fmt(x.TVD, 0) + ') = ' + fmt(x.ECD_ppg, 3) + ' ppg\n' +
-    'BHP circ = ' + fmt(x.hydrostatic_psi, 1) + ' + ' + fmt(x.totalAnn_psi, 1) + ' = ' + fmt(x.BHP_circ_psi, 1) + ' psi';
+  let s = 'Hydrostatic = 0.052 × ' + fmt(x.MW, 2) + ' ppg × ' + fmt(x.TVD, 0) + ' ft TVD = ' + fmt(x.hydrostatic_psi, 0) + ' psi\n' +
+    'Pipe Power Law: np = 3.32·log10(' + fmt(r.R600, 1) + '/' + fmt(r.R300, 1) + ') = ' + fmt(r.np, 3) + ', Kp = ' + fmt(r.Kp_poise, 3) + ' poise (' + fmt(r.Kp_cP, 1) + ' eq.cP)\n' +
+    'Annular Power Law (' + r.annSource + '): na = ' + fmt(r.na, 3) + ', Ka = ' + fmt(r.Ka_poise, 2) + ' poise (' + fmt(r.Ka_cP, 1) + ' eq.cP)\n' +
+    'Losses: surface ' + fmt(x.surfaceLoss_psi, 2) + ' + drillstring ' + fmt(x.totalPipe_psi, 2) + ' + annulus ' + fmt(x.totalAnn_psi, 2) + (x.bit ? ' + bit ' + fmt(x.bit.dPbit_psi, 1) : '') + ' = ' + fmt(x.totalEstLoss_psi, 1) + ' psi\n' +
+    'ECD = ' + fmt(x.MW, 2) + ' + ' + fmt(x.totalAnn_psi, 2) + ' ÷ (0.052 × ' + fmt(x.TVD, 0) + ') = ' + fmt(x.ECD_ppg, 3) + ' ppg';
   if (x.bit) {
-    s += '\nBit: dP_bit = ' + fmt(x.MW, 2) + ' × ' + fmt(x.Q_gpm, 1) + '² ÷ (12,031 × ' + fmt(x.bit.Cd, 2) + '² × ' + fmt(x.bit.TFA_in2, 4) + '²) = ' + fmt(x.bit.dPbit_psi, 1) + ' psi\n' +
-      'HHP = ' + fmt(x.bit.dPbit_psi, 1) + ' × ' + fmt(x.Q_gpm, 1) + ' ÷ 1,714 = ' + fmt(x.bit.HHP_bit, 1) + ' HHP';
+    s += '\nBit: Pbit = ' + fmt(x.MW, 2) + ' × ' + fmt(x.Q_gpm, 1) + '² ÷ (12,031 × ' + fmt(x.bit.Cd, 2) + '² × ' + fmt(x.bit.TFA_in2, 4) + '²) = ' + fmt(x.bit.dPbit_psi, 1) + ' psi\n' +
+      'hp = ' + fmt(x.Q_gpm, 1) + ' × ' + fmt(x.bit.dPbit_psi, 1) + ' ÷ 1,714.3 = ' + fmt(x.bit.HHP_bit, 1) + ' hp';
   }
   return s;
 }
@@ -215,10 +223,12 @@ function fillFromSample() {
   const f = s.fields || {};
   if (f.MW && Number.isFinite(f.MW.v)) h.mw = String(parseFloat(f.MW.v.toPrecision(6)));
   if (f.PV && Number.isFinite(f.PV.v) && f.YP && Number.isFinite(f.YP.v)) {
-    const pv = f.PV.v, yp = f.YP.v;
-    h.r300 = String(parseFloat((pv + yp).toPrecision(6)));
-    h.r600 = String(parseFloat((2 * pv + yp).toPrecision(6)));
-    h.srcNote = 'Loaded MW, R600 (= 2·PV + YP) and R300 (= PV + YP) from Sample ' + s.n + '. Confirm against the Fann dial readings and add R100/R3 if available.';
+    const pv = f.PV.v, yp = f.YP.v, t300 = pv + yp, t600 = t300 + pv, t100 = t300 - (2 / 3) * pv;
+    h.r300 = String(parseFloat(t300.toPrecision(6)));
+    h.r600 = String(parseFloat(t600.toPrecision(6)));
+    h.r100 = t100 > 0 ? String(parseFloat(t100.toPrecision(6))) : '';
+    if (f.g10s && Number.isFinite(f.g10s.v)) h.r3 = String(parseFloat(f.g10s.v.toPrecision(6)));
+    h.srcNote = 'Loaded MW, Θ300 (PV+YP), Θ600 (Θ300+PV), estimated Θ100 (Θ300−⅔·PV)' + (f.g10s ? ' and initial gel as Θ3' : '') + ' from Sample ' + s.n + '. Replace with measured dial readings when available.';
   } else {
     h.srcNote = 'Loaded MW from Sample ' + s.n + '. Enter R600 and R300 manually (sample had no PV/YP).';
   }
@@ -239,7 +249,12 @@ function onClick(ev) {
   else if (a === 'working') { S.showWorking = !S.showWorking; A.render(); }
   else if (a === 'fillsample') fillFromSample();
 }
+function onChange(ev) {
+  const t = ev.target; if (!t.dataset || t.dataset.hsel === undefined) return;
+  H()[t.dataset.hsel] = t.value; touch(); refresh();
+}
 document.addEventListener('input', onInput);
+document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
 A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd;
 })();

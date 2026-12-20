@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.3.0 (Phase 0, Version 1, Version 2, Version 3)
+DRILLING FLUIDS APP, version 0.3.1 (Phase 0, Version 1, Version 2, Version 3)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.3.1 (Aligned to docs/V3_TEST_CASES.md)
+- Hydraulics aligned to M-I Mud Manual Chapter 5 / API RP 13D 3rd Ed. formulas:
+  - Constants: 24.48 (velocity), 15.467 (Re), 92,916 (pressure loss), 0.3208 (jet velocity), 1,714.3 (hp for bit and system), 1,930.4 (impact force), 1.273 (4/pi), 0.052 (hydrostatic), 12,031 (bit), Cd 0.95 default.
+  - Rheology: Kp = 5.11 x R600 / 1022^np and Ka = 5.11 x R3 / 5.11^na (poise); laminar/turbulent cutoff at Re = 2,100 with warning within 10% (1,890 to 2,310).
+  - Added optional surface equipment connection cases 1 to 4 (2,600 / 946 / 610 / 424 ft eq. of 3.826 in. pipe, manual p. 5.24; pending page-image check).
+  - Added impact force per in2, % of total pressure at bit, HSI > 5.0 hp/in2 advisory, and bit pressure < 65% advisory.
+  - "Fill from latest sample" now also estimates R100 (= R300 - 2/3 PV) and uses initial gel as R3 when available.
+- Replaced draft V3 tests in source/tests/run.js with exact V3-1 to V3-5 spec tests (Col A and Col B tolerances).
+- Bumped service worker cache to dfapp-v0.3.1.
+- Noted M-I Table 7a cross-check finding: 14 of 17 values in the 9.5 in. stroke column are ~2.6% low and match 9.25 in. stroke (likely manual misprint).
 
 CHANGES IN 0.3.0 (Version 3: Hydraulics and ECD)
 - Added TVD at TD input on the Well and volumes screen (validated against MD: TVD > MD stops with a clear message; volumes always use MD).
@@ -50,5 +61,6 @@ LIMITS OF THIS BUILD (read before relying on it)
 SOURCES
 Salt tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 10, 11, 13, 15 and 16, 20 C, 100% purity.
 Pipe/casing/hole tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 2 to 6.
-Hydraulics: API RP 13D / M-I Mud Manual Chapter 5 (Power Law; Cd 0.95, bit constant 12,031, hydrostatic constant 0.052).
+Hydraulics: M-I Mud Manual Chapter 5 (API RP 13D 3rd Ed., Power Law; Cd 0.95, 12,031, 1,714.3, 0.052, Re 2,100 cutoff).
+Table 7a cross-check: M-I Mud Manual Rev. A-0, p. 9.13 (PDF p. 280); 9.5 in. stroke column matches 9.25 in. stroke (14 of 17 rows flagged).
 Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb, 0.158987294928 m3/bbl, 1029.4, 4117.66, 5.6146 ft3/bbl.
