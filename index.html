@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Drilling Fluids App</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>body{margin:0}
+.app{display:flex;flex-direction:column;background:#EEF1F5;color:#14202E;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.4;min-height:100%}
+.app-laptop{flex-direction:row}
+.rail{width:200px;flex:none;background:#14202E;color:#E8EDF3;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:700;font-size:15px;padding:8px 10px 16px;color:#fff}
+.nav-i{padding:10px 12px;border-radius:8px;font-size:14px;color:#C9D4E0}
+.nav-i.on{background:#fff;color:#14202E;font-weight:600}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;background:#fff;border-bottom:1px solid #C9D1DB}
+.title{font-size:18px;font-weight:700;margin:0;flex:1 1 160px}
+.seg{display:inline-flex;border:1px solid #14202E;border-radius:8px;overflow:hidden}
+.seg span{padding:8px 12px;font-size:13px;font-weight:600}
+.seg .on{background:#14202E;color:#fff}
+.practice{background:#FFE08A;color:#2E2100;padding:10px 16px;font-weight:700;font-size:13px;border-bottom:2px solid #B88700}
+.status{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#F7F9FB;border-bottom:1px solid #C9D1DB}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#fff;border:1px solid #C9D1DB;color:#2B3846}
+.dot{width:8px;height:8px;border-radius:50%;background:#1B7F43;flex:none}
+.chip-warn{background:#FFF1D6;border-color:#C98A00;color:#5E3A00}
+.body{padding:16px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.col{flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.card{background:#fff;border:1px solid #C9D1DB;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:15px;margin:0;font-weight:700}
+.fld{display:flex;flex-direction:column;gap:6px}
+.lab{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;font-weight:600;color:#2B3846}
+.row{display:flex;gap:8px;align-items:stretch}
+.inp{flex:1 1 auto;min-width:0;min-height:48px;box-sizing:border-box;border:1px solid #6C7A8A;border-radius:8px;padding:0 10px;font-size:17px;display:flex;align-items:center;background:#fff;font-variant-numeric:tabular-nums}
+.unit{flex:none;min-width:60px;min-height:48px;box-sizing:border-box;border:1px solid #14202E;border-radius:8px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;background:#F2F5F8}
+.unit:after{content:"";border:4px solid transparent;border-top-color:#14202E;margin-top:4px}
+.b{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.02em;border:1px solid transparent}
+.b-F{background:#DCEBFA;color:#0A4A8C}
+.b-L{background:#E9E0F7;color:#4B2A86}
+.b-C{background:#E6EAEE;color:#2F3B48}
+.b-STANDARD{background:#D8F0EE;color:#0B5A55}
+.b-TYPICAL{background:#FCEBCF;color:#5E3A00}
+.b-TARGET{background:#0B5CAD;color:#fff}
+.b-USER{background:#fff;color:#14202E;border:1px dashed #14202E}
+.note{font-size:13px;color:#4A5766}
+.cap{font-size:12px;color:#4A5766}
+.warn,.stop,.okb,.info,.safe{border-radius:8px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:flex-start}
+.warn{background:#FFF1D6;border:1px solid #C98A00;color:#5E3A00}
+.stop{background:#FBE4E1;border:1px solid #B3261E;color:#7A150E}
+.okb{background:#E2F3E8;border:1px solid #2E8B57;color:#0F4F28}
+.info{background:#E3EEFA;border:1px solid #7FA9D6;color:#0A3C73}
+.safe{background:#F1F3F6;border:1px solid #6C7A8A;color:#14202E;font-weight:600}
+.ic{flex:none;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:10px;font-size:15px;font-weight:700;background:#0B5CAD;color:#fff;box-sizing:border-box}
+.btn-2{background:#fff;color:#0B5CAD;border:2px solid #0B5CAD}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.res{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #E1E6EC;font-size:15px}
+.res b{font-variant-numeric:tabular-nums;text-align:right}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.tabs{display:flex;background:#fff;border-top:1px solid #C9D1DB;justify-content:space-around;padding:6px 4px}
+.tab{flex:1;text-align:center;font-size:11px;padding:8px 2px;min-height:44px;box-sizing:border-box;border-radius:8px;font-weight:600;color:#2B3846}
+.tab.on{background:#E3EEFA;color:#0A3C73}
+.pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.pill{flex:none;padding:10px 14px;border-radius:999px;border:1px solid #14202E;font-size:13px;font-weight:600;white-space:nowrap;background:#fff}
+.pill.on{background:#14202E;color:#fff}
+.why{background:#EEF5FD;border:1px solid #7FA9D6;color:#0A3C73;font-size:13px;padding:10px 12px;border-radius:8px}
+.wk{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#F1F3F6;border-radius:8px;padding:10px 12px;white-space:pre-wrap;color:#14202E}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.h3{font-size:13px;font-weight:700;color:#2B3846;text-transform:none}
+.lst{display:flex;flex-direction:column;border:1px solid #C9D1DB;border-radius:10px;overflow:hidden}
+.li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid #E1E6EC;background:#fff;font-size:14px}
+.li.sel{background:#EEF5FD}
+.st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.st-cur{background:#E2F3E8;color:#0F4F28}
+.st-old{background:#FFF1D6;color:#5E3A00;border:1px solid #C98A00}
+/* ---- app additions ---- */
+html,body{margin:0;background:#EEF1F5}
+.app{min-height:100vh}
+.rail{display:none}
+.tabs{position:sticky;bottom:0;z-index:5}
+@media (min-width:900px){.app{flex-direction:row}.rail{display:flex}.tabs{display:none}.rail{position:sticky;top:0;height:100vh;align-self:flex-start}}
+input.inp,select.inp{font-family:inherit;color:#14202E;width:100%;box-sizing:border-box}
+input.inp::placeholder{color:#5A6877}
+select.unit{font-family:inherit;color:#14202E;-webkit-appearance:menulist;appearance:auto;padding:0 6px}
+select.unit:after{display:none}
+.unit.fixed:after{display:none}
+.seg span,.pill,.tab,.nav-i,.btn,.link{cursor:pointer;user-select:none}
+.btn{border:0;font-family:inherit}
+.btn-2{border:2px solid #0B5CAD}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.link{color:#0B5CAD;text-decoration:underline;font-size:13px;font-weight:600;background:none;border:0;padding:0;font-family:inherit}
+.hidden{display:none!important}
+.sel-lg{min-height:48px;border:1px solid #6C7A8A;border-radius:8px;padding:0 10px;font-size:15px;background:#fff;font-family:inherit;color:#14202E}
+.practice{position:sticky;top:0;z-index:6}
+.wm{display:none}
+#printArea{display:none}
+@media print{
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{display:block;position:absolute;left:0;top:0;width:100%;font-family:Arial,sans-serif;color:#000;font-size:11pt}
+  #printArea h1{font-size:16pt;margin:0 0 4pt}
+  #printArea h2{font-size:12pt;margin:14pt 0 4pt}
+  #printArea .pr{display:flex;justify-content:space-between;border-bottom:1px solid #999;padding:2pt 0}
+  #printArea .wm{display:block;position:fixed;top:40%;left:5%;font-size:90pt;color:rgba(200,0,0,.18);transform:rotate(-30deg);font-weight:700}
+  #printArea .stale{color:#900;font-weight:700}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="printArea"></div>
+<script>// Built-in salt tables, copied from the M-I Mud Manual (Rev. A-0, 31 Mar 1998), Chapter 9, Tables 10 and 11.
+// Properties at 20 C and 100% purity. Columns: wt%, kg/l, lb/gal, Cl mg/l, cation mg/l, salt lb/bbl, water bbl, cryst F, water activity.
+const SALT_TABLES = {
+  source: 'M-I Mud Manual, Rev. A-0 (1998), Tables 10 and 11, 20 C, 100% purity',
+  NaCl: [[1, 1.005, 8.38, 6127, 3973, 3.5, 0.995, 30.9, 0.994], [2, 1.013, 8.44, 12254, 7946, 7.1, 0.992, 29.9, 0.989], [3, 1.02, 8.5, 18563, 12037, 10.7, 0.989, 28.8, 0.983], [4, 1.027, 8.56, 24932, 16168, 14.4, 0.986, 27.7, 0.977], [5, 1.034, 8.62, 31363, 20337, 18.1, 0.982, 26.5, 0.97], [6, 1.041, 8.68, 37914, 24586, 21.9, 0.979, 25.3, 0.964], [7, 1.049, 8.75, 44526, 28874, 25.7, 0.975, 24.1, 0.957], [8, 1.056, 8.81, 51260, 33240, 29.6, 0.971, 22.9, 0.95], [9, 1.063, 8.87, 58054, 37646, 33.5, 0.968, 21.5, 0.943], [10, 1.071, 8.93, 64970, 42130, 37.5, 0.964, 20.2, 0.935], [11, 1.078, 8.99, 71946, 46654, 41.5, 0.96, 18.8, 0.927], [12, 1.086, 9.05, 79044, 51256, 45.6, 0.955, 17.3, 0.919], [13, 1.093, 9.12, 86202, 55898, 49.7, 0.951, 15.7, 0.911], [14, 1.101, 9.18, 93481, 60619, 53.9, 0.947, 14.1, 0.902], [15, 1.109, 9.24, 100882, 65418, 58.2, 0.942, 12.4, 0.892], [16, 1.116, 9.31, 108344, 70256, 62.5, 0.938, 10.6, 0.883], [17, 1.124, 9.37, 115927, 75173, 66.9, 0.933, 8.7, 0.872], [18, 1.132, 9.44, 123570, 80130, 71.3, 0.928, 6.7, 0.862], [19, 1.14, 9.51, 131396, 85204, 75.8, 0.923, 4.6, 0.851], [20, 1.148, 9.57, 139282, 90318, 80.4, 0.918, 2.4, 0.839], [21, 1.156, 9.64, 147229, 95471, 84.9, 0.913, 0, 0.827], [22, 1.164, 9.71, 155357, 100743, 89.6, 0.908, -2.5, 0.815], [23, 1.172, 9.78, 163547, 106053, 94.4, 0.903, -5.2, 0.802], [24, 1.18, 9.84, 171858, 111442, 99.2, 0.897, 1.4, 0.788], [25, 1.189, 9.91, 180290, 116910, 104, 0.892, 14.7, 0.774], [26, 1.197, 9.98, 188843, 122457, 109, 0.886, 27.9, 0.759]],
+  CaCl2: [[1, 1.007, 8.39, 6453, 3647, 3.5, 0.996, 31.2, 0.994], [2, 1.015, 8.46, 12969, 7331, 7.1, 0.995, 30.4, 0.989], [3, 1.023, 8.53, 19613, 11087, 10.7, 0.993, 29.6, 0.985], [4, 1.032, 8.6, 26385, 14915, 14.5, 0.99, 28.7, 0.98], [5, 1.04, 8.67, 33221, 18779, 18.2, 0.988, 27.8, 0.975], [6, 1.049, 8.75, 40185, 22715, 22, 0.986, 26.7, 0.971], [7, 1.057, 8.82, 47277, 26723, 25.9, 0.983, 25.6, 0.965], [8, 1.066, 8.89, 54496, 30804, 29.9, 0.981, 24.3, 0.96], [9, 1.075, 8.96, 61779, 34921, 33.8, 0.978, 22.9, 0.954], [10, 1.084, 9.04, 69190, 39110, 37.9, 0.975, 21.5, 0.948], [11, 1.092, 9.11, 76793, 43407, 42.1, 0.972, 19.9, 0.94], [12, 1.101, 9.19, 84459, 47741, 46.3, 0.969, 18.1, 0.932], [13, 1.111, 9.26, 92253, 52147, 50.5, 0.966, 16.3, 0.924], [14, 1.12, 9.34, 100175, 56625, 54.9, 0.963, 14.3, 0.914], [15, 1.129, 9.42, 108225, 61175, 59.3, 0.96, 12.2, 0.904], [16, 1.139, 9.5, 116403, 65797, 63.8, 0.957, 9.9, 0.892], [17, 1.148, 9.58, 124708, 70492, 68.3, 0.953, 7.4, 0.88], [18, 1.158, 9.66, 133141, 75259, 72.9, 0.95, 4.8, 0.867], [19, 1.168, 9.74, 141766, 80134, 77.7, 0.946, 1.9, 0.852], [20, 1.178, 9.82, 150455, 85045, 82.4, 0.942, -0.9, 0.837], [22, 1.198, 9.99, 168343, 95157, 92.2, 0.934, -7.1, 0.804], [24, 1.218, 10.16, 186743, 105557, 102.3, 0.926, -13.5, 0.767], [26, 1.239, 10.33, 205781, 116319, 112.7, 0.917, -21.5, 0.726], [28, 1.26, 10.51, 225395, 127405, 123.5, 0.907, -31.2, 0.683], [30, 1.282, 10.69, 245647, 138853, 134.6, 0.897, -47.7, 0.637], [32, 1.304, 10.87, 266474, 150626, 146, 0.886, -19.5, 0.59], [34, 1.326, 11.06, 288004, 162796, 157.8, 0.875, 4.3, 0.541], [36, 1.349, 11.25, 310237, 175363, 170, 0.863, 24.1, 0.492], [38, 1.372, 11.44, 333109, 188291, 182.5, 0.851, 42.1, 0.443], [40, 1.396, 11.64, 356683, 201617, 195.4, 0.837, 55.9, 0.395]]
+};
+
+</script>
+<script>/* Drilling Fluids App core: units, calculations, job file helpers, XLSX writer.
+   Pure functions, no DOM. Canonical units: bbl, ft, in, ppg, lb, psi, lb/bbl, mg/l, % v/v, degrees F. */
+(function (root) {
+'use strict';
+const TABLES = (typeof SALT_TABLES !== 'undefined') ? SALT_TABLES : require('./tables.js');
+const C = { PPG_PER_SG: 8.345, GAL_PER_BBL: 42, KG_PER_LB: 0.45359237, M3_PER_BBL: 0.158987294928 };
+
+/* ---------- units ---------- */
+const KGM3_TO_LBBBL = (1 / C.KG_PER_LB) * C.M3_PER_BBL; // 1 kg/m3 in lb/bbl
+const UNITS = {
+  volume:  { canon: 'bbl', u: { bbl: 1, m3: 1 / C.M3_PER_BBL, L: 1 / (C.M3_PER_BBL * 1000), gal: 1 / 42 } },
+  density: { canon: 'ppg', u: { ppg: 1, 'kg/L': C.PPG_PER_SG, 'kg/m3': C.PPG_PER_SG / 1000, 'lb/ft3': 1 / 7.48052 } },
+  sg:      { canon: 'SG', u: { SG: 1 } },
+  mass:    { canon: 'lb', u: { lb: 1, kg: 1 / C.KG_PER_LB, MT: 1000 / C.KG_PER_LB } },
+  conc:    { canon: 'lb/bbl', u: { 'lb/bbl': 1, 'kg/m3': KGM3_TO_LBBBL } },
+  chloride:{ canon: 'mg/l', u: { 'mg/l': 1, 'g/l': 1000 } },
+  pctv:    { canon: '% v/v', u: { '% v/v': 1 } },
+  temp:    { canon: '°F', u: { '°F': 1, '°C': 1 } },
+  visc:    { canon: 'cP', u: { cP: 1 } },
+  yp:      { canon: 'lb/100 ft²', u: { 'lb/100 ft²': 1, Pa: 2.088543 } },
+  cec:     { canon: 'meq/100 g', u: { 'meq/100 g': 1 } },
+  hours:   { canon: 'hr', u: { hr: 1, min: 1 / 60 } },
+  pct:     { canon: '%', u: { '%': 1 } },
+  volt:    { canon: 'V', u: { V: 1 } },
+  none:    { canon: '', u: { '': 1 } }
+};
+function toCanon(q, v, u) {
+  if (q === 'temp') return u === '°C' ? v * 9 / 5 + 32 : v;
+  const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
+  return v * d.u[u];
+}
+function fromCanon(q, v, u) {
+  if (q === 'temp') return u === '°C' ? (v - 32) * 5 / 9 : v;
+  const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
+  return v / d.u[u];
+}
+function convert(q, v, from, to) { return fromCanon(q, toCanon(q, v, from), to); }
+function unitList(q) { return Object.keys(UNITS[q].u); }
+
+/* ---------- helpers ---------- */
+const ceilPacks = (x) => Math.ceil(x - 1e-9);
+function result(errors, warnings, extra) {
+  return Object.assign({ ok: errors.length === 0, errors, warnings }, extra || {});
+}
+const pos = (x) => typeof x === 'number' && isFinite(x) && x > 0;
+function packOf(totalKg, pack) {
+  if (!pack || !pos(pack.size)) return null;
+  const sizeKg = toCanon('mass', pack.size, pack.unit) * C.KG_PER_LB;
+  const exact = totalKg / sizeKg;
+  return { size: pack.size, unit: pack.unit, countExact: exact, count: ceilPacks(exact) };
+}
+const SOLIDS_NOTE = 'Adding weighting agent adds solids. Recheck PV, YP, gels and sag risk after the treatment.';
+const SAFETY = 'Engineering calculation for review, not an approved procedure. This changes hydrostatic pressure: check it against the approved program.';
+
+/* ---------- mud math ---------- */
+function weightUpAdd(i) {
+  const e = [], w = [];
+  if (!pos(i.V1)) e.push('Initial volume must be greater than 0.');
+  if (!pos(i.W1)) e.push('Initial mud weight must be greater than 0.');
+  if (!pos(i.W2)) e.push('Target mud weight must be greater than 0.');
+  if (!pos(i.sg)) e.push('Weighting agent specific gravity must be greater than 0.');
+  if (e.length) return result(e, w);
+  const rho = i.sg * C.PPG_PER_SG;
+  if (i.W2 < i.W1) e.push('The target is below the initial weight. Use dilution or weight reduction.');
+  else if (i.W2 === i.W1) e.push('The target equals the initial weight. Nothing to add.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg). No amount of agent can reach it.');
+  if (e.length) return result(e, w);
+  const lbPerBbl = C.GAL_PER_BBL * rho * (i.W2 - i.W1) / (rho - i.W2);
+  const totalLb = lbPerBbl * i.V1, totalKg = totalLb * C.KG_PER_LB, totalMT = totalKg / 1000;
+  const volAdded = totalLb / (C.GAL_PER_BBL * rho), finalVolume = i.V1 + volAdded;
+  const Wcalc = (i.V1 * C.GAL_PER_BBL * i.W1 + totalLb) / (finalVolume * C.GAL_PER_BBL);
+  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + finalVolume.toFixed(1) + ' bbl is above the pit capacity ' + i.pit + ' bbl. Use dump and weight.');
+  w.push(SOLIDS_NOTE);
+  return result(e, w, { type: 'weightUp.addMaterial', safety: SAFETY, r: {
+    agentDensity_ppg: rho, lbPerBbl, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalMT,
+    volumeAdded_bbl: volAdded, finalVolume_bbl: finalVolume, massBalanceResidual_ppg: Wcalc - i.W2, pack: packOf(totalKg, i.pack) } });
+}
+function dumpAndWeight(i) {
+  const e = [], w = [];
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.sg)) e.push('Volume, weights and specific gravity must all be greater than 0.');
+  if (e.length) return result(e, w);
+  const rho = i.sg * C.PPG_PER_SG;
+  if (i.W2 <= i.W1) e.push('The target must be above the initial weight.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg).');
+  if (e.length) return result(e, w);
+  const Vb = i.V1 * (i.W2 - i.W1) / (rho - i.W1), keep = i.V1 - Vb;
+  const totalLb = C.GAL_PER_BBL * rho * Vb, totalKg = totalLb * C.KG_PER_LB;
+  const Wcalc = (keep * i.W1 + Vb * rho) / i.V1;
+  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + keep.toFixed(1) + ' bbl) is below the minimum the pits must keep.');
+  w.push('The dumped mud is a cost and a disposal volume.'); w.push(SOLIDS_NOTE);
+  return result(e, w, { type: 'weightUp.dumpAndWeight', safety: SAFETY, r: {
+    agentDensity_ppg: rho, volumeDumped_bbl: Vb, volumeKept_bbl: keep, totalMass_lb: totalLb, totalMass_kg: totalKg,
+    totalMass_MT: totalKg / 1000, massBalanceResidual_ppg: Wcalc - i.W2, pack: packOf(totalKg, i.pack) } });
+}
+function dilution(i) {
+  const e = [], w = [];
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.Wd)) e.push('Volume and all weights must be greater than 0.');
+  if (e.length) return result(e, w);
+  if (!(i.W1 > i.W2)) e.push('The target must be below the initial weight. Use weight-up to raise it.');
+  if (!(i.W2 > i.Wd)) e.push('The diluent density must be below the target, otherwise the target cannot be reached.');
+  if (e.length) return result(e, w);
+  const Vd = i.V1 * (i.W1 - i.W2) / (i.W2 - i.Wd), Vf = i.V1 + Vd;
+  const Wcalc = (i.V1 * i.W1 + Vd * i.Wd) / Vf;
+  w.push('Valid only when the fluids mix without volume change. Not valid for brines or fluids of different salinity.');
+  w.push('Dilution also dilutes chemicals and solids. Restore polymer, emulsifier, lime or salt as the system requires.');
+  if (i.oilBased) w.push('Diluting oil-based or synthetic mud changes the oil/water ratio and water-phase salinity: run a retort and chloride check.');
+  return result(e, w, { type: 'dilution', safety: SAFETY, r: { diluentVolume_bbl: Vd, finalVolume_bbl: Vf, massBalanceResidual_ppg: Wcalc - i.W2 } });
+}
+function mixTwo(i) {
+  const e = [], w = [];
+  const dV = i.dV || 0;
+  if (i.mode === 'target') {
+    if (!pos(i.V1) || !pos(i.W1) || !pos(i.W2) || !pos(i.Wt)) e.push('Volume and all weights must be greater than 0.');
+    else if (!((i.Wt > Math.min(i.W1, i.W2)) && (i.Wt < Math.max(i.W1, i.W2)))) e.push('The target must lie between the two mud weights.');
+    if (e.length) return result(e, w);
+    const V2 = i.V1 * (i.Wt - i.W1) / (i.W2 - i.Wt);
+    w.push('Assumes the muds mix without volume change.');
+    return result(e, w, { type: 'mix.target', safety: SAFETY, r: { volumeOfSecond_bbl: V2, finalVolume_bbl: i.V1 + V2, finalWeight_ppg: (i.V1 * i.W1 + V2 * i.W2) / (i.V1 + V2) } });
+  }
+  if (!pos(i.V1) || !pos(i.W1) || !pos(i.V2) || !pos(i.W2)) e.push('Volumes and weights must be greater than 0.');
+  if (i.oilBasedMix) e.push('Mixing an oil-based mud with a water-based mud is blocked.');
+  if (e.length) return result(e, w);
+  const Vf = i.V1 + i.V2 - dV, Wf = (i.V1 * i.W1 + i.V2 * i.W2) / Vf;
+  if (!(Vf > 0)) return result(['The volume contraction is larger than the total volume.'], w);
+  if (dV === 0) w.push('Assumes the muds mix without volume change (contraction set to 0). Not valid for brines or muds of different salinity.');
+  if (pos(i.pit) && Vf > i.pit) w.push('Final volume is above the pit capacity.');
+  return result(e, w, { type: 'mix.two', safety: SAFETY, r: { finalVolume_bbl: Vf, finalWeight_ppg: Wf } });
+}
+
+/* ---------- NaCl brine (Table 10) ---------- */
+function tableRows(salt) { return TABLES[salt]; }
+function interpolateSalt(salt, kgL) {
+  const rows = tableRows(salt), lo = rows[0], hi = rows[rows.length - 1];
+  if (kgL < lo[1] - 1e-9 || kgL > hi[1] + 1e-9) return null;
+  for (let k = 0; k < rows.length; k++) {
+    if (Math.abs(rows[k][1] - kgL) < 1e-9) return { row: rows[k], interpolated: false, f: 0 };
+    if (k < rows.length - 1 && kgL > rows[k][1] && kgL < rows[k + 1][1]) {
+      const a = rows[k], b = rows[k + 1], f = (kgL - a[1]) / (b[1] - a[1]);
+      return { row: a.map((x, j) => x + f * (b[j] - x)), interpolated: true, f };
+    }
+  }
+  return null;
+}
+function brineNaCl(i) {
+  const e = [], w = [];
+  if (!pos(i.density_ppg)) e.push('Target density must be greater than 0.');
+  if (!pos(i.volume_bbl)) e.push('Volume required must be greater than 0.');
+  const purity = i.purity == null ? 1 : i.purity;
+  if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
+  if (e.length) return result(e, w);
+  const kgL = i.density_ppg / C.PPG_PER_SG;
+  const hit = interpolateSalt('NaCl', kgL);
+  if (!hit) {
+    const rows = tableRows('NaCl');
+    return result(['The density is outside the table range (' + rows[0][2] + ' to ' + rows[rows.length - 1][2] + ' ppg, 1 to 26 % w/w). The app does not extrapolate.'], w);
+  }
+  const r = hit.row;
+  const saltPerBbl = r[5], waterPerBbl = r[6];
+  const saltLb = i.volume_bbl * saltPerBbl / purity, saltKg = saltLb * C.KG_PER_LB;
+  if (hit.interpolated) w.push('Interpolated between two table rows (' + (hit.f * 100).toFixed(1) + '% of the way). Result is marked interpolated.');
+  if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
+  w.push('Density is not additive in volume: quantities come from the table, not from adding salt and water volumes.');
+  return result(e, w, { type: 'brine.NaCl', interpolated: hit.interpolated, safety: SAFETY, r: {
+    weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], chloride_mgL: r[3], sodium_mgL: r[4],
+    saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7],
+    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: i.volume_bbl * waterPerBbl,
+    pack: packOf(saltKg, i.pack), purity } });
+}
+
+/* ---------- solids analysis, water-based mud (M-I method, Chapter 9) ---------- */
+function solidsWBM(i) {
+  const e = [], w = [];
+  const need = ['MW', 'Cl', 'oil', 'water', 'rhoOil', 'rhoHGS', 'rhoLGS'];
+  for (const k of need) if (!(typeof i[k] === 'number' && isFinite(i[k]))) e.push('Missing input: ' + k + '.');
+  if (e.length) return result(e, w);
+  if (!(i.rhoHGS > i.rhoLGS)) e.push('The weighting agent density must be above the low-gravity solids density.');
+  if (i.Cl < 0 || i.Cl > 190000) e.push('Chloride is outside the range of the saltwater curve (0 to 190,000 mg/l).');
+  if (i.oil < 0 || i.water < 0 || i.oil + i.water >= 100) e.push('Retort oil and water must be positive and add to less than 100%.');
+  if (e.length) return result(e, w);
+  const Cl = i.Cl, rw = C.PPG_PER_SG;
+  const SGsw = 1 + 1.166e-6 * Cl - 8.375e-13 * Cl * Cl + 1.338e-18 * Cl * Cl * Cl;
+  const rhoSW = SGsw * rw, wtPct = Cl * 1.65 / (SGsw * 10000);
+  const Vsalt = i.water * (1 / (SGsw * (100 - wtPct) / 100) - 1);
+  const naclLbBbl = (i.water + Vsalt) * Cl * 1.65 / 10000 * 3.5 / 100;
+  const VHGS = (100 * i.MW - (100 - i.water - Vsalt - i.oil) * i.rhoLGS - (Vsalt + i.water) * rhoSW - i.rhoOil * i.oil) / (i.rhoHGS - i.rhoLGS);
+  const VLGS = 100 - i.water - Vsalt - i.oil - VHGS;
+  if (VLGS < -0.05 || VHGS < -0.05) w.push('A negative solids volume came out. Check mud weight, chloride, oil and water.');
+  const HGSlb = VHGS / 100 * i.rhoHGS * 42, LGSlb = VLGS / 100 * i.rhoLGS * 42;
+  const r = { saltwaterSG: SGsw, saltwaterDensity_ppg: rhoSW, naclWeightPct: wtPct, saltVol_pct: Vsalt, naclLbPerBbl: naclLbBbl,
+    HGS_pct: VHGS, HGS_lbPerBbl: HGSlb, LGS_pct: VLGS, LGS_lbPerBbl: LGSlb, suspendedSolids_pct: VHGS + VLGS,
+    impliedRetortSolids_pct: 100 - i.oil - i.water };
+  if (typeof i.retortSolids === 'number' && isFinite(i.retortSolids)) {
+    const sum = i.oil + i.water + i.retortSolids; r.retortSum_pct = sum; r.retortSolids_pct = i.retortSolids;
+    r.retortSolidsGap_pct = i.retortSolids - r.impliedRetortSolids_pct;
+    if (Math.abs(sum - 100) > 2) w.push('Retort sum is ' + sum.toFixed(0) + '% (oil ' + i.oil + ', water ' + i.water + ', solids ' + i.retortSolids + '). The tolerance is 2%. Recheck the readings: these results depend on oil and water.');
+  }
+  if (typeof i.MBT === 'number' && typeof i.cecDS === 'number' && typeof i.cecBent === 'number' && isFinite(i.MBT + i.cecDS + i.cecBent)) {
+    const F = i.cecBent > 0 ? i.cecDS / i.cecBent : NaN;
+    if (!(F >= 0 && F < 1)) {
+      w.push('Bentonite and drill solids not calculated: the CEC of the drill solids must be at least 0 and below the CEC of commercial bentonite (' + i.cecBent + ' meq/100 g).');
+    } else {
+      const bent = (i.MBT - F * LGSlb) / (1 - F);
+      if (bent < -1e-9) {
+        w.push('Bentonite came out negative (' + bent.toFixed(1) + ' lb/bbl). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
+      } else {
+        const bentPos = Math.max(bent, 0), Vb = bentPos / (i.rhoLGS * 0.42); // lb/bbl per % v/v = density (ppg) x 42 / 100
+        r.bentonite_lbPerBbl = bentPos; r.bentonite_pct = Vb; r.drillSolids_pct = VLGS - Vb; r.drillSolids_lbPerBbl = LGSlb - bentPos;
+        if (r.drillSolids_pct < -0.05) w.push('Drill solids came out negative. Check the MBT and the low-gravity solids result.');
+        if (bentPos > 1e-9) r.dsBentRatio = (VLGS - Vb) / Vb;
+        else { r.dsBentRatio = null; w.push('No bentonite (MBT equals the equivalent of the low-gravity solids): the drill solids to bentonite ratio is not defined.'); }
+      }
+    }
+  }
+  w.push('Method: M-I Mud Manual, Chapter 9 (NaCl saltwater curve). The API RP 13B-1 method is still to be added; check results against it before relying on them.');
+  return result(e, w, { type: 'solids.waterBased', safety: null, r });
+}
+function unweightedLGS(i) {
+  const e = [];
+  if (!pos(i.MW) || !pos(i.rhoLGS)) e.push('Mud weight and low-gravity solids density must be greater than 0.');
+  else if (i.MW < C.PPG_PER_SG) e.push('The mud weight is below the density of fresh water.');
+  else if (i.rhoLGS <= C.PPG_PER_SG) e.push('The solids density must be above the water density.');
+  if (e.length) return result(e, []);
+  return result(e, ['For an unweighted freshwater mud this is more accurate than a retort.'], { type: 'solids.unweighted', r: { LGS_pct: 100 * (i.MW - C.PPG_PER_SG) / (i.rhoLGS - C.PPG_PER_SG) } });
+}
+function solidsOilBased() {
+  return result(['Oil-based and synthetic solids analysis is a draft and is not available yet. The CaCl2 test case is still pending.'], []);
+}
+
+/* ---------- job file: canonical JSON (RFC 8785) and SHA-256 ---------- */
+function canonicalize(v) {
+  if (v === null || typeof v === 'boolean') return JSON.stringify(v);
+  if (typeof v === 'number') { if (!isFinite(v)) throw new Error('non-finite number'); return JSON.stringify(v); }
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canonicalize).join(',') + ']';
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalize(v[k])).join(',') + '}';
+}
+function sha256Js(bytes) {
+  const primes = []; for (let n = 2; primes.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) primes.push(n); }
+  const frac = (x) => x - Math.floor(x);
+  const K = primes.map((p) => Math.floor(frac(Math.cbrt(p)) * 4294967296) >>> 0);
+  let H = primes.slice(0, 8).map((p) => Math.floor(frac(Math.sqrt(p)) * 4294967296) >>> 0);
+  const len = bytes.length, padLen = ((len + 9 + 63) >> 6) << 6, m = new Uint8Array(padLen);
+  m.set(bytes); m[len] = 0x80;
+  const hi = Math.floor(len / 0x20000000), lo = (len << 3) >>> 0;
+  m[padLen - 8] = hi >>> 24; m[padLen - 7] = hi >>> 16; m[padLen - 6] = hi >>> 8; m[padLen - 5] = hi; m[padLen - 4] = lo >>> 24; m[padLen - 3] = lo >>> 16; m[padLen - 2] = lo >>> 8; m[padLen - 1] = lo;
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n)), w = new Uint32Array(64);
+  for (let o = 0; o < padLen; o += 64) {
+    for (let t = 0; t < 16; t++) w[t] = (m[o + 4 * t] << 24) | (m[o + 4 * t + 1] << 16) | (m[o + 4 * t + 2] << 8) | m[o + 4 * t + 3];
+    for (let t = 16; t < 64; t++) { const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3), s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10); w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H = [(H[0] + a) >>> 0, (H[1] + b) >>> 0, (H[2] + c) >>> 0, (H[3] + d) >>> 0, (H[4] + e) >>> 0, (H[5] + f) >>> 0, (H[6] + g) >>> 0, (H[7] + h) >>> 0];
+  }
+  return H.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+async function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str);
+  let subtle = null;
+  try { subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : (typeof require !== 'undefined' ? require('crypto').webcrypto.subtle : null); } catch (e) { subtle = null; }
+  if (subtle) { try { const buf = await subtle.digest('SHA-256', bytes); return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { /* fall through */ } }
+  return sha256Js(bytes); // Web Crypto is missing outside secure contexts (for example plain http on a LAN address)
+}
+async function sealJob(job) {
+  const body = JSON.parse(JSON.stringify(job)); delete body.checksum;
+  return Object.assign(body, { checksum: { alg: 'SHA-256', canon: 'RFC8785', value: await sha256Hex(canonicalize(body)) } });
+}
+async function verifyJob(obj) {
+  if (!obj || typeof obj !== 'object' || obj.schema !== 'dfjob/1') return { ok: false, error: 'Not a job file (schema dfjob/1 expected).' };
+  if (!obj.checksum || !obj.checksum.value) return { ok: false, error: 'The file has no checksum.' };
+  const body = JSON.parse(JSON.stringify(obj)); delete body.checksum;
+  const got = await sha256Hex(canonicalize(body));
+  return got === obj.checksum.value ? { ok: true } : { ok: false, error: 'The checksum does not match: the file was damaged or edited.' };
+}
+
+/* ---------- minimal XLSX writer (stored zip, inline strings) ---------- */
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStored(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = (n) => [n & 255, (n >>> 8) & 255], u32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const hdr = [0x50, 0x4b, 3, 4, 20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0, 0];
+    parts.push(new Uint8Array(hdr), name, data);
+    central.push({ name, crc, size: data.length, off }); off += hdr.length + name.length + data.length;
+  }
+  const cdStart = off; let cdSize = 0;
+  for (const c of central) {
+    const h = [0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0, ...u32(c.crc), ...u32(c.size), ...u32(c.size), ...u16(c.name.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(c.off)];
+    parts.push(new Uint8Array(h), c.name); cdSize += h.length + c.name.length;
+  }
+  parts.push(new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(central.length), ...u16(central.length), ...u32(cdSize), ...u32(cdStart), 0, 0]));
+  let total = 0; for (const p of parts) total += p.length;
+  const out = new Uint8Array(total); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function colName(n) { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function makeXlsx(sheets) {
+  const files = [
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, k) => '<Override PartName="/xl/worksheets/sheet' + (k + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheets.map((s, k) => '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, k) => '<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (k + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' }
+  ];
+  sheets.forEach((s, k) => {
+    const rowsXml = s.rows.map((row, ri) => '<row r="' + (ri + 1) + '">' + row.map((cell, ci) => {
+      if (cell === null || cell === undefined || cell === '') return '';
+      const ref = colName(ci) + (ri + 1), bold = (ri === 0 && s.boldHeader !== false) ? ' s="1"' : '';
+      if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"' + bold + '><v>' + cell + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + bold + '><is><t xml:space="preserve">' + xmlEsc(cell) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    files.push({ name: 'xl/worksheets/sheet' + (k + 1) + '.xml', data: '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rowsXml + '</sheetData></worksheet>' });
+  });
+  return zipStored(files);
+}
+
+root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineNaCl, interpolateSalt, solidsWBM, solidsOilBased, unweightedLGS,
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, SAFETY, SOLIDS_NOTE };
+if (typeof module !== 'undefined') module.exports = root.DF;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Drilling Fluids App: UI part 1 (state, storage, register, fields). */
+(function () {
+'use strict';
+const { UNITS, toCanon, fromCanon, C } = DF;
+const APP_VERSION = '0.1.1';
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
+const parseNum = (t) => { const s = String(t == null ? '' : t).replace(/,/g, '').trim(); if (s === '') return NaN; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const pad = (n, k) => String(n).padStart(k, '0');
+
+/* ---------- storage: IndexedDB with localStorage fallback ---------- */
+const store = {
+  db: null, mem: {},
+  async init() {
+    try {
+      this.db = await new Promise((res, rej) => { const r = indexedDB.open('dfapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    } catch (e) { this.db = null; }
+  },
+  get(k) {
+    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); });
+    try { const v = localStorage.getItem('df:' + k); return Promise.resolve(v ? JSON.parse(v) : undefined); } catch (e) { return Promise.resolve(this.mem[k]); }
+  },
+  set(k, v) {
+    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(JSON.parse(JSON.stringify(v)), k); t.oncomplete = () => res(true); t.onerror = () => res(false); });
+    try { localStorage.setItem('df:' + k, JSON.stringify(v)); return Promise.resolve(true); } catch (e) { this.mem[k] = v; return Promise.resolve(false); }
+  }
+};
+
+/* ---------- field definitions (register ids) ---------- */
+const FIELDS = {
+  V1: { q: 'volume', u: 'bbl', label: 'F', name: 'Initial volume' },
+  W1: { q: 'density', u: 'ppg', label: 'F', name: 'Initial mud weight' },
+  W2: { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target mud weight' },
+  sg: { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Weighting agent specific gravity', def: 4.2, std: true },
+  Wd: { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Diluent density', def: 8.345, std: true },
+  pit: { q: 'volume', u: 'bbl', label: 'F', name: 'Pit capacity' },
+  'pack.barite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Barite bag size', def: 1.5, std: true },
+  'pack.sack': { q: 'mass', u: 'kg', label: 'STANDARD', name: 'Sack size', def: 25, std: true },
+  'pack.drum': { q: 'volume', u: 'gal', label: 'STANDARD', name: 'Liquid drum size', def: 55, std: true },
+  'pack.salt': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Salt bag size', def: 1, std: true },
+  'age.warn': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age warning', def: 12 },
+  'age.strong': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age strong warning', def: 24 },
+  'mix.V1': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 1' },
+  'mix.W1': { q: 'density', u: 'ppg', label: 'F', name: 'Weight of mud 1' },
+  'mix.V2': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 2' },
+  'mix.W2': { q: 'density', u: 'ppg', label: 'F', name: 'Weight of mud 2' },
+  'mix.dV': { q: 'volume', u: 'bbl', label: 'USER', name: 'Volume contraction', def: 0 },
+  'mix.Wt': { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target weight' },
+  'brine.d': { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target brine density' },
+  'brine.V': { q: 'volume', u: 'bbl', label: 'USER', name: 'Volume required' },
+  'brine.purity': { q: 'pct', u: '%', label: 'STANDARD', name: 'Salt purity', def: 100, std: true },
+  'brine.T': { q: 'temp', u: '°F', label: 'F', name: 'Brine temperature' },
+  'sol.MW': { q: 'density', u: 'ppg', label: 'F', name: 'Mud weight' },
+  'sol.Cl': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Chloride' },
+  'sol.oil': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort oil' },
+  'sol.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  'sol.solids': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort solids' },
+  'sol.rhoOil': { q: 'density', u: 'ppg', label: 'USER', name: 'Oil density', def: 7.0 },
+  'sol.rhoHGSo': { q: 'density', u: 'ppg', label: 'USER', name: 'Barite density (override)', def: 35.0 },
+  'sol.rhoLGS': { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Low-gravity solids density', def: 21.7, std: true },
+  'sol.MBT': { q: 'conc', u: 'lb/bbl', label: 'L', name: 'MBT of mud' },
+  'sol.cecDS': { q: 'cec', u: 'meq/100 g', label: 'USER', name: 'CEC, drill solids' },
+  'sol.cecB': { q: 'cec', u: 'meq/100 g', label: 'STANDARD', name: 'CEC, commercial bentonite', def: 65, std: true },
+  's.temp': { q: 'temp', u: '°F', label: 'F', name: 'Test temperature' },
+  's.MW': { q: 'density', u: 'ppg', label: 'F', name: 'Mud weight' },
+  's.PV': { q: 'visc', u: 'cP', label: 'F', name: 'Plastic viscosity' },
+  's.YP': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Yield point' },
+  's.g10s': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Gel, 10 s' },
+  's.g10m': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Gel, 10 min' },
+  's.MBT': { q: 'conc', u: 'lb/bbl', label: 'L', name: 'Methylene blue test (MBT)' },
+  's.oil': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort oil' },
+  's.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  's.solids': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort solids' },
+  's.Cl': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Chloride' },
+  's.ES': { q: 'volt', u: 'V', label: 'F', name: 'Electrical stability' }
+};
+
+/* ---------- state ---------- */
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
+  saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'barite', solSys: 'water', hgsMode: 'registered',
+  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
+const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
+
+function newJob(w) {
+  const t = new Date().toISOString();
+  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
+    created: t, modified: t, language: 'en', constants: { ppgPerSg: C.PPG_PER_SG, galPerBbl: C.GAL_PER_BBL, kgPerLb: C.KG_PER_LB },
+    tableVersions: { salt: DF.TABLES.source }, mud: { type: 'water' }, register: {}, samples: [], calculations: [], seq: { sample: 0, calc: 0 } };
+}
+
+/* ---------- register ---------- */
+function entry(id) {
+  const j = S.job; let e = j.register[id];
+  if (!e) {
+    const sp = FIELDS[id]; if (!sp) throw new Error('unknown field ' + id);
+    e = j.register[id] = { id, q: sp.q, u: sp.u, label: sp.label, v: null, text: '', rev: 0, history: [] };
+    if (sp.def != null) { e.v = toCanon(sp.q, sp.def, sp.u); e.text = String(sp.def); }
+    e.cv = e.v;
+  }
+  return e;
+}
+const val = (id) => { const e = entry(id); return Number.isFinite(e.v) ? e.v : undefined; };
+function setValue(id, num, u) {
+  const e = entry(id), sp = FIELDS[id]; if (u) e.u = u;
+  e.v = toCanon(e.q, num, e.u); e.text = String(num);
+  e.label = sp.std ? (Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9 ? sp.label : 'USER') : sp.label; commit(id);
+}
+function onInput(id, text) {
+  const e = entry(id), sp = FIELDS[id]; e.text = text;
+  const n = parseNum(text); e.v = Number.isNaN(n) ? null : toCanon(e.q, n, e.u);
+  if (sp.std) e.label = (e.v != null && Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9) ? sp.label : 'USER';
+  const b = document.querySelector('[data-badge="' + id.replace(/"/g, '') + '"]'); if (b) { b.textContent = e.label; b.className = 'b b-' + e.label; }
+}
+function commit(id) {
+  const e = entry(id);
+  const same = (e.cv == null && e.v == null) || (e.cv != null && e.v != null && Math.abs(e.cv - e.v) < 1e-12);
+  if (!same) { e.rev += 1; e.history.push({ v: e.cv, t: new Date().toISOString() }); e.cv = e.v; touch(); }
+}
+function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
+function changeUnit(id, u) {
+  const e = entry(id); e.u = u;
+  if (Number.isFinite(e.v)) e.text = String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
+}
+let pt = null;
+function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
+async function persist() {
+  const ok = await store.set('job:' + ws(), S.job); S.saved = ok;
+  await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
+}
+
+/* ---------- field renderer ---------- */
+function field(id, label, o) {
+  o = o || {}; const e = entry(id), sp = FIELDS[id], list = Object.keys(UNITS[sp.q].u);
+  const unit = list.length > 1
+    ? '<select class="unit" data-unit="' + id + '" aria-label="Unit for ' + esc(sp.name) + '">' + list.map((u) => '<option' + (u === e.u ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select>'
+    : '<div class="unit fixed">' + esc(e.u) + '</div>';
+  return '<div class="fld"><label class="lab" for="f_' + id + '">' + esc(label || sp.name) + ' <span class="b b-' + e.label + '" data-badge="' + id + '">' + e.label + '</span></label>' +
+    '<div class="row"><input class="inp" id="f_' + id + '" inputmode="decimal" autocomplete="off" data-reg="' + id + '" value="' + esc(e.text) + '" placeholder="' + esc(o.ph || 'Enter value') + '">' + unit + '</div>' +
+    (o.note ? '<div class="note">' + o.note + '</div>' : '') + '</div>';
+}
+window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+})();
+
+/* Drilling Fluids App: UI part 2 (calculation tabs, results, saved calculations). */
+(function () {
+'use strict';
+const { S, FIELDS, esc, fmt, pad, entry, val, setValue, touch } = window.DFA;
+const C = DF.C;
+const SAMPLE_KEYS = ['temp', 'MW', 'PV', 'YP', 'g10s', 'g10m', 'MBT', 'oil', 'water', 'solids', 'Cl', 'ES'];
+const packEntry = () => (S.packChoice === 'none' ? null : entry('pack.' + S.packChoice));
+const packVal = () => { const e = packEntry(); return e && Number.isFinite(e.v) ? { size: e.v, unit: 'lb' } : null; };
+const packText = (k) => { const kind = k || S.packChoice; const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (kind === 'sack' ? 'sack' : 'bag'); };
+const bagRow = (x, kind) => (x.pack ? ['Bags (' + packText(kind) + '), rounded up', String(x.pack.count)] : null);
+const rowsClean = (a) => a.filter(Boolean);
+const mbRow = (target, resid) => ['Mass-balance check', fmt(target + resid, 2) + ' ppg'];
+
+const TABS = {
+  weightUp: {
+    name: 'Weight-up', title: 'Weight-up with a weighting agent', pack: true,
+    desc: 'Adds dry material to the active volume. If the pits are full, use dump and weight.',
+    ids: () => ['V1', 'W1', 'W2', 'sg'], req: () => ['V1', 'W1', 'W2', 'sg'],
+    run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val('sg'), pit: val('pit'), pack: packVal() }); },
+    head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: 'barite per bbl of initial mud' }),
+    rows: (r) => rowsClean([['Total barite', fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Barite volume added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    diff: [['Barite (lb/bbl)', 'lbPerBbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val('sg'), V1 = val('V1');
+      return 'Agent density = ' + fmt(sg, 2) + ' × 8.345 = ' + fmt(x.agentDensity_ppg, 3) + ' ppg\nlb/bbl = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × (' + fmt(W2, 1) + ' − ' + fmt(W1, 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(W2, 1) + ')\n       = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl\nTotal  = ' + fmt(V1, 1) + ' bbl × ' + fmt(x.lbPerBbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb = ' + fmt(x.totalMass_MT, 2) + ' MT' +
+        (x.pack ? '\nBags   = ' + fmt(x.pack.countExact, 2) + ', rounded up to ' + x.pack.count : '') + '\nAdded  = ' + fmt(x.totalMass_lb, 0) + ' ÷ (42 × ' + fmt(x.agentDensity_ppg, 3) + ') = ' + fmt(x.volumeAdded_bbl, 1) + ' bbl\nFinal  = ' + fmt(V1, 1) + ' + ' + fmt(x.volumeAdded_bbl, 1) + ' = ' + fmt(x.finalVolume_bbl, 1) + ' bbl'; }
+  },
+  dump: {
+    name: 'Dump and weight', title: 'Weight-up at fixed volume (dump and weight)', pack: true,
+    desc: 'Use when the pits are full. Mud is dumped and replaced by agent so the final volume stays the same.',
+    ids: () => ['V1', 'W1', 'W2', 'sg'], req: () => ['V1', 'W1', 'W2', 'sg'],
+    run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val('sg'), pack: packVal() }); },
+    head: (r) => ({ big: fmt(r.r.volumeDumped_bbl, 1) + ' bbl', note: 'to dump and replace with agent' }),
+    rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total barite', fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
+    work(r) { const x = r.r; return 'V agent = V1 × (W2 − W1) ÷ (agent density − W1)\n       = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W2'), 1) + ' − ' + fmt(val('W1'), 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(val('W1'), 1) + ') = ' + fmt(x.volumeDumped_bbl, 2) + ' bbl\nMass   = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × ' + fmt(x.volumeDumped_bbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb'; }
+  },
+  dilution: {
+    name: 'Dilution', title: 'Dilution and mud weight reduction',
+    desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
+    ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
+    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd') }); },
+    head: (r) => ({ big: fmt(r.r.diluentVolume_bbl, 1) + ' bbl', note: 'diluent to add' }),
+    rows: (r) => [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
+    diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { return 'Vd = V1 × (W1 − W2) ÷ (W2 − Wd)\n   = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W1'), 1) + ' − ' + fmt(val('W2'), 1) + ') ÷ (' + fmt(val('W2'), 1) + ' − ' + fmt(val('Wd'), 3) + ') = ' + fmt(r.r.diluentVolume_bbl, 2) + ' bbl'; }
+  },
+  mix: {
+    name: 'Mix two muds', title: 'Mixing two muds',
+    desc: 'Mass and volume balance. The contraction defaults to 0 and is flagged as an assumption.',
+    ids: () => (S.mixMode === 'target' ? ['mix.V1', 'mix.W1', 'mix.W2', 'mix.Wt'] : ['mix.V1', 'mix.W1', 'mix.V2', 'mix.W2', 'mix.dV']),
+    req() { return this.ids().filter((i) => i !== 'mix.dV'); },
+    run() { return S.mixMode === 'target' ? DF.mixTwo({ mode: 'target', V1: val('mix.V1'), W1: val('mix.W1'), W2: val('mix.W2'), Wt: val('mix.Wt') })
+      : DF.mixTwo({ V1: val('mix.V1'), W1: val('mix.W1'), V2: val('mix.V2'), W2: val('mix.W2'), dV: val('mix.dV') || 0, pit: val('pit') }); },
+    head: (r) => (S.mixMode === 'target' ? { big: fmt(r.r.volumeOfSecond_bbl, 1) + ' bbl', note: 'of mud 2 needed' } : { big: fmt(r.r.finalWeight_ppg, 2) + ' ppg', note: 'final mud weight' }),
+    rows: (r) => (S.mixMode === 'target' ? [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], ['Final weight', fmt(r.r.finalWeight_ppg, 2) + ' ppg']] : [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl']]),
+    diff: [['Final weight (ppg)', 'finalWeight_ppg', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1], ['Mud 2 needed (bbl)', 'volumeOfSecond_bbl', 1]],
+    work(r) { return S.mixMode === 'target' ? 'V2 = V1 × (Wt − W1) ÷ (W2 − Wt)\n   = ' + fmt(val('mix.V1'), 1) + ' × (' + fmt(val('mix.Wt'), 2) + ' − ' + fmt(val('mix.W1'), 2) + ') ÷ (' + fmt(val('mix.W2'), 2) + ' − ' + fmt(val('mix.Wt'), 2) + ') = ' + fmt(r.r.volumeOfSecond_bbl, 2) + ' bbl'
+      : 'Wf = (V1 × W1 + V2 × W2) ÷ (V1 + V2 − ΔV)\n   = (' + fmt(val('mix.V1'), 1) + ' × ' + fmt(val('mix.W1'), 2) + ' + ' + fmt(val('mix.V2'), 1) + ' × ' + fmt(val('mix.W2'), 2) + ') ÷ ' + fmt(r.r.finalVolume_bbl, 1) + ' = ' + fmt(r.r.finalWeight_ppg, 3) + ' ppg'; }
+  },
+  brine: {
+    name: 'NaCl brine', title: 'NaCl brine', pack: 'salt', table: true,
+    desc: 'Quantities come from Table 10 of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.',
+    ids: () => ['brine.d', 'brine.V', 'brine.purity', 'pack.salt'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
+    run() { return DF.brineNaCl({ density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
+    head: (r) => ({ big: fmt(r.r.saltPerBbl_lb, 1) + ' lb/bbl', note: 'NaCl per bbl of brine' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r; return [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per bbl of brine', fmt(x.waterPerBbl_bbl, 4) + ' bbl'], ['Chloride', fmt(x.chloride_mgL, 0) + ' mg/l'],
+      ['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', fmt(x.totalWater_bbl, 1) + ' bbl'], ['Crystallization point', fmt(x.crystallization_F, 1) + ' °F']]; },
+    diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
+    work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
+  },
+  solids: {
+    name: 'Solids analysis', title: 'Solids analysis', table: false,
+    ids: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.solids', 'sol.rhoOil', 'sol.rhoLGS', S.hgsMode === 'override' ? 'sol.rhoHGSo' : 'sg', 'sol.MBT', 'sol.cecDS', 'sol.cecB'],
+    req: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.rhoOil', 'sol.rhoLGS'],
+    run() {
+      if (S.solSys !== 'water') return DF.solidsOilBased();
+      const hgs = S.hgsMode === 'override' ? val('sol.rhoHGSo') : (val('sg') || 4.2) * C.PPG_PER_SG;
+      return DF.solidsWBM({ MW: val('sol.MW'), Cl: val('sol.Cl'), oil: val('sol.oil'), water: val('sol.water'), rhoOil: val('sol.rhoOil'), rhoHGS: hgs, rhoLGS: val('sol.rhoLGS'),
+        retortSolids: val('sol.solids'), MBT: val('sol.MBT'), cecDS: val('sol.cecDS'), cecBent: val('sol.cecB') });
+    },
+    head: null,
+    rows(r) { const x = r.r; const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + fmt(x.naclLbPerBbl, 2) + ' lb/bbl)'],
+      ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      if (x.bentonite_lbPerBbl != null) a.push(['Bentonite', fmt(x.bentonite_lbPerBbl, 1) + ' lb/bbl (' + fmt(x.bentonite_pct, 2) + ' % v/v)'], ['Drill solids', fmt(x.drillSolids_pct, 2) + ' % v/v (' + fmt(x.drillSolids_lbPerBbl, 1) + ' lb/bbl)'], ...(Number.isFinite(x.dsBentRatio) ? [['Drill solids to bentonite ratio', fmt(x.dsBentRatio, 2)]] : []));
+      return a; },
+    diff: [['HGS (% v/v)', 'HGS_pct', 2], ['LGS (% v/v)', 'LGS_pct', 2], ['Salt (% v/v)', 'saltVol_pct', 2]],
+    work(r) { const x = r.r; return 'Saltwater SG from the chloride curve = ' + fmt(x.saltwaterSG, 4) + ' (' + fmt(x.saltwaterDensity_ppg, 3) + ' ppg)\nNaCl = Cl × 1.65 ÷ (SG × 10,000) = ' + fmt(x.naclWeightPct, 2) + ' % w/w\nSalt volume = retort water × (1 ÷ (SG × (100 − wt%) ÷ 100) − 1) = ' + fmt(x.saltVol_pct, 2) + ' % v/v\nHGS from the mud, oil, water and salt balance = ' + fmt(x.HGS_pct, 2) + ' % v/v; LGS = 100 − water − salt − oil − HGS = ' + fmt(x.LGS_pct, 2) + ' % v/v'; }
+  }
+};
+
+/* ---------- samples ---------- */
+function sampleAge(s) { return (Date.now() - new Date(s.time).getTime()) / 3.6e6; }
+function ageText(s) {
+  const h = sampleAge(s), w = val('age.warn') || 12, st = val('age.strong') || 24;
+  const txt = 'Sample ' + s.n + ', ' + (h < 1 ? 'under 1' : fmt(h, 0)) + ' hr old';
+  return { txt, cls: h >= st ? 'stop' : h >= w ? 'warn' : '', h };
+}
+function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
+function useSample(id) {
+  const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
+  const map = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
+  Object.keys(map).forEach((k) => { const f = s.fields[k]; const e = entry(map[k]); if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); e.label = f.label; window.DFA.commit(map[k]); } });
+  S.solSample = { id: s.id, rev: s.rev }; S.basis = s.basis || 'filtrate'; touch();
+}
+
+/* ---------- saved calculations ---------- */
+function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
+function isStale(rec) {
+  for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
+  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
+  return false;
+}
+function build(tab, res) {
+  const T = TABS[tab];
+  const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? S.packChoice : T.pack)].filter((x) => x !== 'pack.none') : []);
+  return { tab, title: T.title, type: res.type, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? S.packChoice : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+    solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
+    inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.TABLES.source } : {}, flaggedRows: [],
+    results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
+}
+function saveCalc(tab) {
+  const T = TABS[tab]; const res = T.run(); if (!res.ok) return null;
+  const rec = Object.assign({ id: 'calc_' + pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [] }, build(tab, res));
+  S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
+}
+function withContext(rec, fn) {
+  const keep = { m: S.mixMode, p: S.packChoice, h: S.hgsMode, s: S.solSys };
+  if (rec.mode) S.mixMode = rec.mode; if (rec.packKind) S.packChoice = rec.packKind; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
+  try { return fn(); } finally { S.mixMode = keep.m; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; }
+}
+function previewRecompute(rec) {
+  const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
+  const flat = (o) => { const f = {}; Object.keys(o || {}).forEach((k) => { if (o[k] && typeof o[k] === 'object') Object.keys(o[k]).forEach((j) => { f[k + '.' + j] = o[k][j]; }); else f[k] = o[k]; }); return f; };
+  const a = flat(rec.results), b = res.ok ? flat(res.r) : {};
+  const rows = T.diff.filter((d) => d[1] in a || d[1] in b).map((d) => ({ label: d[0], dp: d[2], before: a[d[1]], after: b[d[1]] }));
+  const changed = Object.keys(rec.inputs).map((id) => { const e = entry(id), i = rec.inputs[id]; return (e.v !== i.v) ? { name: FIELDS[id].name, before: i.text + ' ' + i.u, after: e.text + ' ' + e.u } : null; }).filter(Boolean);
+  return { id: rec.id, res, rows, changed };
+}
+function confirmRecompute(id) {
+  const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
+  const T = TABS[rec.tab]; const res = withContext(rec, () => T.run()); if (!res.ok) return;
+  rec.history.push({ t: rec.t, results: rec.results, inputs: rec.inputs });
+  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); touch();
+}
+
+/* ---------- results panel ---------- */
+const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+function resultsHTML(tab) {
+  const T = TABS[tab];
+  if (tab === 'solids' && S.solSys !== 'water') return '<div class="card"><h2>Result</h2><span class="st st-old" style="align-self:flex-start">DRAFT</span><div class="note">Oil-based and synthetic solids analysis is a draft. Results appear once the CaCl2 test case is checked. Nothing can be saved for this state yet.</div></div>';
+  const ids = T.req(); const missing = ids.filter((id) => val(id) === undefined).map((id) => FIELDS[id].name.toLowerCase());
+  if (missing.length) return '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+  const res = T.run();
+  if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map(stopBox).join('') + '</div>';
+  const learning = S.mode === 'learning';
+  let h = '<div class="card"><h2>Result</h2>';
+  if (T.head) { const hd = T.head(res); h += '<div><div class="big">' + esc(hd.big) + '</div><div class="note">' + esc(hd.note) + ' <span class="b b-C">C</span></div></div>'; }
+  h += '<div>' + T.rows(res).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+  res.warnings.forEach((w) => { h += warnBox(w); });
+  if (res.safety) h += '<div class="safe"><span class="ic">i</span><span>' + esc(res.safety) + '</span></div>';
+  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
+  if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
+  h += '</div>';
+  if (tab === 'solids') h += solidsExtra(res);
+  if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
+  return h;
+}
+function solidsExtra(res) {
+  const x = res.r; if (x.retortSolids_pct == null) return '';
+  return '<div class="card"><h2>Why HGS + LGS is not the retort solids</h2><div><div class="res"><span>Retort solids, as read</span><b>' + fmt(x.retortSolids_pct, 2) + ' % v/v</b></div>' +
+    '<div class="res"><span>Solids implied by oil and water (100 − oil − water)</span><b>' + fmt(x.impliedRetortSolids_pct, 2) + ' % v/v</b></div>' +
+    '<div class="res"><span>Suspended solids ' + fmt(x.suspendedSolids_pct, 2) + ' + salt ' + fmt(x.saltVol_pct, 2) + '</span><b>' + fmt(x.suspendedSolids_pct + x.saltVol_pct, 2) + ' % v/v</b></div></div>' +
+    '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
+}
+
+Object.assign(window.DFA, { TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+})();
+
+/* Drilling Fluids App: UI part 3 (screens, events, exports, start-up). */
+(function () {
+'use strict';
+const A = window.DFA;
+const { S, FIELDS, store, esc, fmt, pad, entry, val, setValue, onInput, commit, changeUnit, touch, persist, newJob, field, ws, TABS } = A;
+const C = DF.C;
+
+const PRACTICE = [
+  { id: 'p1', name: 'Weight-up: 500 bbl from 12.0 to 14.0 ppg with barite', tab: 'weightUp', set: { V1: 500, W1: 12, W2: 14 }, ans: { label: 'Barite per bbl of initial mud', unit: 'lb/bbl', get: (r) => r.r.lbPerBbl, tol: 0.5 } },
+  { id: 'p2', name: 'Dilution: 500 bbl from 14.0 to 13.0 ppg with fresh water', tab: 'dilution', set: { V1: 500, W1: 14, W2: 13 }, ans: { label: 'Water to add', unit: 'bbl', get: (r) => r.r.diluentVolume_bbl, tol: 0.5 } },
+  { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
+];
+const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['mud', 'Mud math', 'Mud math'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
+const TITLES = { job: 'Job setup', sample: 'Mud sample', mud: 'Mud math', solids: 'Solids analysis', results: 'Results and export' };
+const learning = () => S.mode === 'learning';
+const why = (t) => (learning() ? '<div class="why">' + t + '</div>' : '');
+const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const infoBox = (t) => '<div class="info"><span class="ic">i</span><span>' + t + '</span></div>';
+const card = (h, b) => '<div class="card"><h2>' + h + '</h2>' + b + '</div>';
+
+function savedChip() { return S.saved === false ? '<span class="chip chip-warn">Not saved: storage unavailable</span>' : '<span class="chip">Saved on this device</span>'; }
+function backupChip() {
+  const t = S.prefs.lastExport[ws()]; if (!t) return '<span class="chip chip-warn">Backup due: no export yet</span>';
+  const d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5);
+  return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
+}
+function shell(body) {
+  const rail = NAV.map((n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>').join('');
+  const tabs = NAV.map((n) => '<div class="tab' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
+  return '<div class="app"><nav class="rail" aria-label="Screens"><div class="brand">Drilling Fluids App</div>' + rail + '</nav><div class="main"><div class="top"><h1 class="title">' + TITLES[S.screen] + '</h1>' +
+    '<div class="seg" role="group" aria-label="Mode"><span class="' + (learning() ? '' : 'on') + '" data-act="mode" data-mode="field" role="button" tabindex="0">Field</span><span class="' + (learning() ? 'on' : '') + '" data-act="mode" data-mode="learning" role="button" tabindex="0">Learning</span></div>' +
+    '<div class="seg" role="group" aria-label="Language"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div></div>' +
+    (learning() ? '<div class="practice">PRACTICE MODE: numbers here are not real well data. Exports are marked PRACTICE.</div>' : '') +
+    '<div class="status"><span class="chip"><span class="dot"></span>Offline ready</span><span id="chipSaved">' + savedChip() + '</span><span id="chipBackup">' + backupChip() + '</span></div>' +
+    '<div class="body">' + body + '</div></div><div class="tabs">' + tabs + '</div></div>';
+}
+
+/* ---------- screens ---------- */
+function jobScreen() {
+  const j = S.job, types = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic'], ['brine', 'Brine']];
+  const left = card('Job', '<div class="fld"><label class="lab" for="jobLabel">Job label <span class="b b-USER">USER</span></label><div class="row"><input class="inp" id="jobLabel" data-jl="1" value="' + esc(j.label) + '" placeholder="' + (learning() ? 'PRACTICE-1' : 'JOB-0417') + '" autocomplete="off"></div>' +
+      warnBox('Use a code, not a name. Do not enter well, rig, field or company names: the label appears on every export and job file.') + '</div>' +
+      '<div class="fld"><div class="lab">Workspace</div><div class="seg" style="align-self:flex-start"><span class="' + (learning() ? '' : 'on') + '">Job</span><span class="' + (learning() ? 'on' : '') + '">Practice</span></div>' +
+      why('Practice jobs live in a separate store. Exports carry a PRACTICE mark and the PRACTICE_ filename prefix, and cannot be imported into real jobs without a conversion step.') + '</div>') +
+    card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
+      field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
+  const right = card('Units', '<div class="note">Every field has its own unit chip. Values are stored in one canonical unit and only shown in yours, so switching units never changes a result.</div>') +
+    card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
+    card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
+    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is stored for the oil-based solids draft.</div>') +
+    (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
+    '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
+    (S.notice && S.notice.screen === 'job' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '');
+  return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
+}
+
+function sampleWarnHTML() {
+  const o = val('s.oil'), w = val('s.water'), s = val('s.solids');
+  if (o === undefined || w === undefined || s === undefined) return '';
+  const sum = o + w + s; return Math.abs(sum - 100) > 2 ? warnBox('Retort sum is ' + fmt(sum, 0) + '% (oil ' + fmt(o, 0) + ', water ' + fmt(w, 0) + ', solids ' + fmt(s, 0) + '). The tolerance is 2%. Recheck the readings before running solids analysis.') : '<div class="okb"><span class="ic">✓</span><span>Retort sum is ' + fmt(sum, 0) + '%.</span></div>';
+}
+function sampleScreen() {
+  const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
+  const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
+  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-st="1" value="' + esc(S.sampleTime) + '"></div>' +
+      '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
+      field('s.temp', 'Test temperature') + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
+    card('Mud properties', field('s.MW') + '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + '</div>' + field('s.MBT') +
+      (S.job.mud.type === 'water' ? '<div class="fld" style="opacity:.6"><div class="lab">Electrical stability</div><div class="note">Not used for water-based mud.</div></div>' : field('s.ES', 'Electrical stability', { note: 'Test at the same temperature each time. ES is a field check of emulsion stability, not a quality guarantee.' })));
+  const right = card('Retort', '<div class="two">' + field('s.oil') + field('s.water') + field('s.solids') + '<div class="fld"><div class="lab">Sum</div><div class="row"><div class="inp" id="retortSum" style="font-weight:700">' + (retortSum ? fmt(retortSum, 0) + ' %' : '—') + '</div></div></div></div><div id="sampleWarn">' + sampleWarnHTML() + '</div>' +
+      why('Oil, water and solids from one retort must add up to the sample volume. A gap usually means a misread cup or lost fluid.')) +
+    card('Chloride', '<div class="seg" style="align-self:flex-start"><span class="' + (S.basis === 'filtrate' ? 'on' : '') + '" data-act="basis" data-b="filtrate" role="button" tabindex="0">Filtrate</span><span class="' + (S.basis === 'whole' ? 'on' : '') + '" data-act="basis" data-b="whole" role="button" tabindex="0">Whole mud</span></div>' +
+      field('s.Cl', 'Chloride (basis: mg/l of ' + (S.basis === 'filtrate' ? 'filtrate' : 'whole mud') + ')') + infoBox('Water-based mud uses mg/l of filtrate. For oil-based and synthetic mud, switch to whole mud and enter the whole-mud titration. Each calculation states which one it used.')) +
+    '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update sample' : 'Save sample') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
+    (S.notice && S.notice.screen === 'sample' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '') +
+    (S.job.samples.length ? card('Saved samples', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Sample ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button></span></div>'; }).join('') + '</div>') : '');
+  return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
+}
+
+function practiceCard(tab) {
+  if (!learning() || !S.answerFor) return '';
+  const p = PRACTICE.find((x) => x.id === S.answerFor); if (!p || p.tab !== tab) return '';
+  let fb = '';
+  if (S.answer.trim() !== '') {
+    const n = A.parseNum(S.answer), res = TABS[tab].run();
+    if (Number.isNaN(n)) fb = warnBox('Enter a number.');
+    else if (res.ok) { const want = p.ans.get(res); fb = Math.abs(n - want) <= p.ans.tol ? '<div class="okb"><span class="ic">✓</span><span>Within ' + p.ans.tol + ' ' + p.ans.unit + ' of the worked result (' + fmt(want, 2) + ').</span></div>' : warnBox('Not within ' + p.ans.tol + ' ' + p.ans.unit + ' of the worked result. Check your steps and try again.'); }
+  }
+  return card('Practice check', '<div class="fld"><label class="lab" for="ans">Your answer: ' + esc(p.ans.label.toLowerCase()) + '</label><div class="row"><input class="inp" id="ans" data-ans="1" inputmode="decimal" value="' + esc(S.answer) + '" placeholder="Enter your answer"><div class="unit fixed">' + esc(p.ans.unit) + '</div></div></div><div id="ansFb">' + fb + '</div>');
+}
+function mudScreen() {
+  const T = TABS[S.tab];
+  const pills = Object.keys(TABS).filter((k) => k !== 'solids').map((k) => '<span class="pill' + (S.tab === k ? ' on' : '') + '" data-act="tab" data-tab="' + k + '" role="button" tabindex="0">' + TABS[k].name + '</span>').join('');
+  let inputs = '<div class="note">' + esc(T.desc) + '</div>';
+  if (S.tab === 'weightUp' || S.tab === 'dump') {
+    inputs += field('V1') + field('W1') + field('W2') + field('sg', 'Weighting agent specific gravity', { note: 'Barite, the API minimum for standard barite. Tap to enter the value from the product data sheet.' }) +
+      '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' + [['barite', 'Barite bag'], ['sack', 'Sack'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + p[1] + (p[0] === 'none' ? '' : ' (' + esc(entry('pack.' + p[0]).text) + ' ' + esc(entry('pack.' + p[0]).u) + ')') + '</option>').join('') + '</select></div>' +
+      why('The target must stay below the agent density (' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg). If it does not, the app stops, because no amount of agent can reach it.');
+  } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water 8.345 ppg. For oil-based mud enter the base oil density.' });
+  else if (S.tab === 'mix') {
+    inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.mixMode === 'final' ? 'on' : '') + '" data-act="mixmode" data-m="final" role="button" tabindex="0">Final weight</span><span class="' + (S.mixMode === 'target' ? 'on' : '') + '" data-act="mixmode" data-m="target" role="button" tabindex="0">Volume needed</span></div>' +
+      '<div class="two">' + field('mix.V1', 'Volume of mud 1') + field('mix.W1', 'Weight of mud 1') + (S.mixMode === 'final' ? field('mix.V2', 'Volume of mud 2') : field('mix.Wt', 'Target weight')) + field('mix.W2', 'Weight of mud 2') + '</div>' +
+      (S.mixMode === 'final' ? field('mix.dV', 'Volume contraction', { note: 'Zero for muds of the same type. Enter a value for brines or muds of different salinity.' }) : '');
+  } else if (S.tab === 'brine') {
+    inputs += field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' + '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Range 1 to 26 % w/w; no extrapolation.</div>';
+  }
+  const left = card(T.title, inputs) + practiceCard(S.tab);
+  return '<div class="pills" style="width:100%">' + pills + '</div><div class="col">' + left + '</div><div class="col" id="results">' + A.resultsHTML(S.tab) + '</div>';
+}
+
+function solidsScreen() {
+  const samples = S.job.samples, cur = A.currentSample();
+  const age = cur ? A.ageText(cur) : null;
+  const sys = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic']];
+  let inputs = '<div class="fld"><label class="lab" for="solSample">Sample</label><select class="sel-lg" id="solSample" data-solsample="1"><option value="">No sample (typed values)</option>' + samples.map((s) => '<option value="' + s.id + '"' + (cur && cur.id === s.id ? ' selected' : '') + '>Sample ' + s.n + '</option>').join('') + '</select></div>' +
+    (age ? '<div class="chip" style="align-self:flex-start">' + esc(age.txt) + ' (warning after ' + fmt(val('age.warn') || 12, 0) + ' hr)</div>' + (age.cls ? warnBox('This sample is ' + fmt(age.h, 0) + ' hours old. ' + (age.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+    '<div class="pills">' + sys.map((s) => '<span class="pill' + ((s[0] === 'water') === (S.solSys === 'water') && (s[0] === 'water' || S.solSys !== 'water') ? ' on' : '') + '" data-act="solsys" data-s="' + s[0] + '" role="button" tabindex="0">' + s[1] + '</span>').join('') + '</div>';
+  if (S.solSys !== 'water') {
+    inputs += infoBox('Draft state. Oil-based and synthetic mud use the whole-mud chloride, CaCl2 from Table 11 of the M-I Mud Manual, and electrical stability. Results are not available until the CaCl2 test case is checked.') +
+      '<div class="note">Chloride basis for this state: mg/l of whole mud.</div>';
+  } else {
+    inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox('Chloride basis: mg/l of filtrate (water-based). For oil-based and synthetic mud this must be the whole-mud titration.') +
+      '<div class="two">' + field('sol.oil') + field('sol.water') + field('sol.solids') + '</div><div class="cap">Retort solids are shown for comparison and are not used in the calculation.</div>' +
+      '<div class="fld"><div class="lab">Barite density ' + (S.hgsMode === 'override' ? '<span class="b b-USER">USER</span>' : '<span class="b b-STANDARD">STANDARD</span>') + '</div><div class="seg" style="align-self:flex-start"><span class="' + (S.hgsMode === 'registered' ? 'on' : '') + '" data-act="hgs" data-m="registered" role="button" tabindex="0">Registered product</span><span class="' + (S.hgsMode === 'override' ? 'on' : '') + '" data-act="hgs" data-m="override" role="button" tabindex="0">Override</span></div>' +
+      (S.hgsMode === 'override' ? '<div class="row"><input class="inp" data-reg="sol.rhoHGSo" value="' + esc(entry('sol.rhoHGSo').text) + '" aria-label="Barite density override" inputmode="decimal"><div class="unit fixed">ppg</div></div><div class="note">This calculation overrides the registered barite (' + fmt((val('sg') || 4.2), 2) + ' SG = ' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg) with your value. The product is unchanged; tap Registered product to switch back.</div>'
+        : '<div class="note">Registered barite: ' + fmt(val('sg') || 4.2, 2) + ' SG = ' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg (from Mud math).</div>') + '</div>' +
+      '<div class="two">' + field('sol.rhoOil') + field('sol.rhoLGS') + '</div><div class="cap">LGS density 21.7 ppg is SG 2.6, the manual\'s default unless specified.</div>';
+  }
+  const bent = S.solSys === 'water' ? card('Bentonite and drill solids', '<div class="two">' + field('sol.MBT') + field('sol.cecDS') + '</div>' + field('sol.cecB')) : '';
+  return '<div class="col">' + card('Inputs', inputs) + bent + practiceCard('solids') + '</div><div class="col" id="results">' + A.resultsHTML('solids') + '</div>';
+}
+
+function diffCard() {
+  const p = S.recompute; if (!p) return '';
+  const rows = p.rows.map((r) => '<span>' + esc(r.label) + '</span><span>' + fmt(r.before, r.dp) + '</span><b>' + fmt(r.after, r.dp) + '</b><span>' + (Number.isFinite(r.before) && Number.isFinite(r.after) ? (r.after - r.before >= 0 ? '+' : '−') + fmt(Math.abs(r.after - r.before), r.dp) : '—') + '</span>').join('');
+  return card('Recompute preview', '<div class="note">' + (p.changed.length ? p.changed.map((c) => esc(c.name) + ': ' + esc(c.before) + ' → ' + esc(c.after)).join('; ') + '. ' : '') + 'Nothing is saved until you confirm; the old result stays in the history.</div>' +
+    (p.res.ok ? '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px 8px;font-size:13px;font-variant-numeric:tabular-nums"><b class="cap">Value</b><b class="cap">Before</b><b class="cap">After</b><b class="cap">Change</b>' + rows + '</div><div class="btns"><button class="btn" data-act="confirmrecompute" data-id="' + p.id + '">Confirm recompute</button><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>' : p.res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '<div class="btns"><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>'));
+}
+function resultsScreen() {
+  const calcs = S.job.calculations;
+  const stale = calcs.filter((c) => A.isStale(c));
+  const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
+  const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title.split(' ')[0]) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  if (sel) {
+    const st = A.isStale(sel);
+    left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
+      Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b> <span class="b b-' + i.label + '">' + i.label + '</span></span></div>').join('') +
+      (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> <span class="b b-C">C</span></span></div>').join('') : '') + '</div>' +
+      (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '</div>';
+  }
+  const prefix = learning() ? 'PRACTICE_' : '', base = prefix + (S.job.label || 'JOB').replace(/[^\w\-]+/g, '-') + '_' + new Date().toISOString().slice(0, 10);
+  const right = card('Export', '<div class="safe"><span class="ic">i</span><span>Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures and responsible drilling personnel.</span></div>' +
+      '<div class="btns"><button class="btn" data-act="exportpdf">PDF calculation sheet</button><button class="btn btn-2" data-act="exportxlsx">Excel export</button><button class="btn btn-2" data-act="exportjob">Job file (.dfjob.json)</button></div>' +
+      '<div class="fld"><div class="lab">File name</div><div class="inp" style="font-size:14px;overflow-wrap:anywhere">' + esc(base) + '.dfjob.json</div>' + (learning() ? warnBox('PRACTICE watermark on every page. Practice files cannot be imported into real jobs until converted.') : '') + '</div>' +
+      infoBox('Field and Learning are separate workspaces. Switching shows only that workspace\'s job. Your live job\'s data is not changed.') + '<div class="note">Reports use a neutral layout with no company branding. Stale results are printed with their snapshot time and a STALE mark.</div>') +
+    card('Backup', '<div class="res"><span>Persistent storage</span><b>' + (S.persistent === true ? 'On' : S.persistent === false ? 'Not granted' : 'Unknown') + '</b></div><div class="res"><span>Last export</span><b>' + (S.prefs.lastExport[ws()] ? new Date(S.prefs.lastExport[ws()]).toLocaleString() : 'Never') + '</b></div>' +
+      warnBox('This device holds the only copy of the job. Export the job file after major changes.') + '<div class="btns"><button class="btn" data-act="exportjob">Export job file now</button></div>' + why('A job file moves a job between devices by email or USB. It holds your values and calculation records, not the built-in tables, and a checksum shows if it was damaged.'));
+  return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
+}
+
+/* ---------- render ---------- */
+function render() {
+  const keepScroll = window.scrollY;
+  const body = { job: jobScreen, sample: sampleScreen, mud: mudScreen, solids: solidsScreen, results: resultsScreen }[S.screen]();
+  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll);
+}
+function $(s) { return document.querySelector(s); }
+function renderResultsPanel() {
+  const el = $('#results'); if (!el) return;
+  el.innerHTML = A.resultsHTML(S.screen === 'solids' ? 'solids' : S.tab);
+}
+function setNotice(screen, text, bad, tab) { S.notice = { screen, text, bad: !!bad, tab }; }
+
+/* ---------- exports ---------- */
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function baseName() { return (learning() ? 'PRACTICE_' : '') + (S.job.label || 'JOB').replace(/[^\w\-]+/g, '-'); }
+const today = () => new Date().toISOString().slice(0, 10);
+function markExport() { S.prefs.lastExport[ws()] = new Date().toISOString(); store.set('prefs', S.prefs); const c = $('#chipBackup'); if (c) c.innerHTML = backupChip(); }
+async function exportJob() {
+  const sealed = await DF.sealJob(S.job);
+  download(baseName() + '_' + today() + '.dfjob.json', new Blob([JSON.stringify(sealed, null, 1)], { type: 'application/json' })); markExport(); if (S.screen === 'results' || S.screen === 'job') render();
+}
+function exportXlsx() {
+  const calcs = S.job.calculations;
+  const sheets = [
+    { name: 'Calculations', rows: [['Calculation ID', 'Time', 'Calculation', 'Status', 'Workspace']].concat(calcs.map((c) => [c.id, c.t, c.title, A.isStale(c) ? 'STALE' : 'CURRENT', S.job.workspace])) },
+    { name: 'Inputs', rows: [['Calculation ID', 'Input', 'Value', 'Unit', 'Label']].concat([].concat(...calcs.map((c) => Object.values(c.inputs).map((i) => [c.id, i.name, Number.isFinite(A.parseNum(i.text)) ? A.parseNum(i.text) : i.text, i.u, i.label])))) },
+    { name: 'Results', rows: [['Calculation ID', 'Item', 'Value']].concat([].concat(...calcs.map((c) => (c.display ? c.display.rows : []).map((r) => [c.id, r[0], r[1]])))) },
+    { name: 'Raw results', rows: [['Calculation ID', 'Key', 'Value']].concat([].concat(...calcs.map((c) => { const out = []; const walk = (o, p) => Object.keys(o || {}).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') walk(v, p + k + '.'); else if (typeof v === 'number') out.push([c.id, p + k, v]); }); walk(c.results, ''); return out; }))) },
+    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Tables: ' + DF.TABLES.source]] }
+  ];
+  download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
+}
+function printSheet() {
+  const calcs = S.job.calculations; const area = $('#printArea');
+  area.innerHTML = (learning() ? '<div class="wm">PRACTICE</div>' : '') + '<h1>Calculation sheet</h1><div>Job: ' + esc(S.job.label || 'JOB') + ' · ' + esc(new Date().toLocaleString()) + ' · Workspace: ' + (learning() ? 'PRACTICE' : 'Job') + '</div>' +
+    (calcs.length ? calcs.map((c) => { const st = A.isStale(c); return '<h2>' + esc(c.title) + (st ? ' <span class="stale">STALE: snapshot ' + esc(new Date(c.t).toLocaleString()) + '</span>' : ' · ' + esc(new Date(c.t).toLocaleString())) + '</h2>' +
+      Object.values(c.inputs).map((i) => '<div class="pr"><span>' + esc(i.name) + ' [' + i.label + ']</span><span>' + esc(i.text + ' ' + i.u) + '</span></div>').join('') +
+      (c.display ? c.display.rows.map((r) => '<div class="pr"><b>' + esc(r[0]) + ' [C]</b><b>' + esc(r[1]) + '</b></div>').join('') : '') +
+      (c.warnings || []).map((w) => '<div>Note: ' + esc(w) + '</div>').join('') + (c.safety ? '<div><b>' + esc(c.safety) + '</b></div>' : ''); }).join('') : '<p>No saved calculations.</p>') +
+    '<p style="margin-top:16pt;font-size:9pt">Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + esc(DF.TABLES.source) + '. Values are shown rounded; full precision is stored in the job file.</p>';
+  markExport(); window.print();
+}
+async function importJob(file) {
+  try {
+    const obj = JSON.parse(await file.text()); const v = await DF.verifyJob(obj);
+    if (!v.ok) { setNotice('job', 'Import refused: ' + v.error, true); return render(); }
+    if ((obj.workspace === 'practice') !== learning()) { setNotice('job', obj.workspace === 'practice' ? 'Practice files cannot be imported into real jobs. Switch to Learning mode to open it.' : 'This is a real job file. Switch to Field mode to open it.', true); return render(); }
+    if (!window.confirm('Replace the current ' + (learning() ? 'practice ' : '') + 'job with the imported file?')) return;
+    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length }; S.job = obj; S.jobs[ws()] = obj; S.solSample = null; S.selCalc = null; S.recompute = null;
+    setNotice('job', 'Job file imported and verified.'); await persist(); render();
+  } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
+}
+
+/* ---------- events ---------- */
+function sampleFromForm() {
+  const fields = {}; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); if (Number.isFinite(e.v)) fields[k] = { v: e.v, q: e.q, u: e.u, label: e.label }; });
+  return fields;
+}
+function saveSample() {
+  const fields = sampleFromForm();
+  if (!fields.MW) { setNotice('sample', 'Enter at least the mud weight before saving.', true); return render(); }
+  const time = S.sampleTime ? new Date(S.sampleTime).toISOString() : new Date().toISOString();
+  if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Sample ' + s.n + ' updated. Calculations that used it are now marked STALE.'); S.sampleEdit = null; }
+  else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); setNotice('sample', 'Sample ' + n + ' saved.'); }
+  touch(); persist(); render();
+}
+function loadSampleForm(id) {
+  const s = S.job.samples.find((x) => x.id === id); if (!s) return; S.sampleEdit = id; S.basis = s.basis || 'filtrate';
+  const d = new Date(s.time); S.sampleTime = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); const f = s.fields[k]; if (f) { e.v = f.v; e.u = f.u; e.label = f.label; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); } else { e.v = null; e.text = ''; } });
+}
+function clearSampleForm() { S.sampleEdit = null; S.sampleTime = ''; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
+function switchMode(m) {
+  if (m === S.mode) return; S.jobs[ws()] = S.job; persist();
+  S.mode = m; S.job = S.jobs[ws()]; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
+}
+function loadPractice(id) {
+  const p = PRACTICE.find((x) => x.id === id); if (!p) return;
+  Object.keys(p.set).forEach((k) => setValue(k, p.set[k])); if (p.hgs) { S.hgsMode = 'override'; setValue('sol.rhoHGSo', p.hgs); } else S.hgsMode = 'registered';
+  S.screen = p.tab === 'solids' ? 'solids' : 'mud'; if (p.tab !== 'solids') S.tab = p.tab; S.solSys = 'water'; S.answerFor = p.id; S.answer = '';
+}
+function onClick(ev) {
+  const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
+  if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
+  else if (a === 'mode') return switchMode(t.dataset.mode);
+  else if (a === 'tab') S.tab = t.dataset.tab;
+  else if (a === 'mixmode') S.mixMode = t.dataset.m;
+  else if (a === 'hgs') S.hgsMode = t.dataset.m;
+  else if (a === 'solsys') { S.solSys = t.dataset.s === 'water' ? 'water' : 'oil'; }
+  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : 'oil'; touch(); }
+  else if (a === 'basis') S.basis = t.dataset.b;
+  else if (a === 'working') { S.showWorking = !S.showWorking; }
+  else if (a === 'save') { const rec = A.saveCalc(t.dataset.tab); S.notice = rec ? { tab: t.dataset.tab, text: 'Saved to results as ' + rec.id + '.' } : null; }
+  else if (a === 'selcalc') S.selCalc = t.dataset.id;
+  else if (a === 'recompute') S.recompute = A.previewRecompute(S.job.calculations.find((c) => c.id === t.dataset.id));
+  else if (a === 'cancelrecompute') S.recompute = null;
+  else if (a === 'confirmrecompute') { A.confirmRecompute(t.dataset.id); S.recompute = null; S.selCalc = t.dataset.id; }
+  else if (a === 'savesample') return saveSample();
+  else if (a === 'clearsample') { clearSampleForm(); S.notice = null; }
+  else if (a === 'editsample') loadSampleForm(t.dataset.id);
+  else if (a === 'usesample') { A.useSample(t.dataset.id); S.screen = 'solids'; }
+  else if (a === 'loadpractice') loadPractice($('#practiceSel').value);
+  else if (a === 'exportjob') return exportJob();
+  else if (a === 'exportxlsx') return exportXlsx();
+  else if (a === 'exportpdf') return printSheet();
+  else if (a === 'importjob') return $('#importFile').click();
+  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { S.job = newJob(learning() ? 'practice' : 'job'); S.jobs[ws()] = S.job; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; persist(); } else return; }
+  if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
+  render();
+}
+function onInputEv(ev) {
+  const t = ev.target;
+  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  else if (t.dataset.jl) { S.job.label = t.value; touch(); }
+  else if (t.dataset.st) { S.sampleTime = t.value; }
+  else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
+}
+function onChangeEv(ev) {
+  const t = ev.target;
+  if (t.dataset.reg) { commit(t.dataset.reg); }
+  else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
+  else if (t.dataset.pack) { S.packChoice = t.value; render(); }
+  else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
+  else if (t.id === 'importFile' && t.files[0]) { importJob(t.files[0]); t.value = ''; }
+}
+
+/* ---------- start-up ---------- */
+async function init() {
+  await store.init();
+  S.prefs = (await store.get('prefs')) || { lastExport: {} }; if (!S.prefs.lastExport) S.prefs.lastExport = {};
+  S.jobs.field = (await store.get('job:field')) || newJob('job'); S.jobs.practice = (await store.get('job:practice')) || newJob('practice');
+  S.job = S.jobs.field; S.saved = store.db ? true : null;
+  if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
+  document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); }); window.addEventListener('pagehide', persist);
+  S.ready = true; render();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+window.DFA.render = render; window.DFA.PRACTICE = PRACTICE; window.DFA.savedChip = savedChip;
+init();
+})();
+</script>
+</body>
+</html>
