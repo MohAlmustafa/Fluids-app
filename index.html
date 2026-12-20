@@ -512,7 +512,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.1.2';
+const APP_VERSION = '0.1.4';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -550,6 +550,9 @@ const FIELDS = {
   Wd: { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Diluent density', def: 8.345, std: true },
   pit: { q: 'volume', u: 'bbl', label: 'F', name: 'Pit capacity' },
   'pack.barite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Barite bag size', def: 1.5, std: true },
+  'pack.hematite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Hematite bag size', def: 1.5, std: true },
+  'pack.caco3': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Calcium carbonate bag size', def: 1, std: true },
+  'pack.other': { q: 'mass', u: 'MT', label: 'USER', name: 'Other agent bag size' },
   'pack.sack': { q: 'mass', u: 'kg', label: 'STANDARD', name: 'Sack size', def: 25, std: true },
   'pack.drum': { q: 'volume', u: 'gal', label: 'STANDARD', name: 'Liquid drum size', def: 55, std: true },
   'pack.salt': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Salt bag size', def: 1, std: true },
@@ -592,7 +595,7 @@ const FIELDS = {
 
 /* ---------- state ---------- */
 const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
-  saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'barite', solSys: 'water', hgsMode: 'registered',
+  saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
@@ -674,9 +677,11 @@ const dryAgent = () => AGENTS.find((a) => a.key === S.agent) || AGENTS[0];
 const agentShort = () => (isSalt() ? DF.saltInfo(saltKey()).name.toLowerCase() : dryAgent().short);
 const agentSgId = () => dryAgent().sg;
 const curTab = () => (S.tab === 'weightUp' && isSalt() ? 'weightUpSalt' : S.tab);
-const packEntry = () => (S.packChoice === 'none' ? null : entry('pack.' + S.packChoice));
+const packKind = () => (S.packChoice === 'none' ? 'none' : S.packChoice === 'sack' ? 'sack' : dryAgent().key);
+const packEntry = () => { const k = packKind(); return k === 'none' ? null : entry('pack.' + k); };
 const packVal = () => { const e = packEntry(); return e && Number.isFinite(e.v) ? { size: e.v, unit: 'lb' } : null; };
-const packText = (k) => { const kind = k || S.packChoice; const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (kind === 'sack' ? 'sack' : 'bag'); };
+const BAG_LABEL = { barite: 'barite bag', hematite: 'hematite bag', caco3: 'calcium carbonate bag', other: 'bag', sack: 'sack', salt: 'salt bag' };
+const packText = (k) => { const kind = k || packKind(); const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (BAG_LABEL[kind] || 'bag'); };
 const bagRow = (x, kind) => (x.pack ? ['Bags (' + packText(kind) + '), rounded up', String(x.pack.count)] : null);
 const rowsClean = (a) => a.filter(Boolean);
 const mbRow = (target, resid) => ['Mass-balance check', fmt(target + resid, 2) + ' ppg'];
@@ -688,8 +693,8 @@ const TABS = {
     ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
     run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pit: val('pit'), pack: packVal() }); },
     head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: agentShort() + ' per bbl of initial mud' }),
-    rows: (r) => rowsClean([['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Barite volume added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
-    diff: [['Barite (lb/bbl)', 'lbPerBbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    rows: (r) => rowsClean([['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Volume of ' + agentShort() + ' added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    diff: [['Agent (lb/bbl)', 'lbPerBbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val(agentSgId()), V1 = val('V1');
       return 'Agent density = ' + fmt(sg, 2) + ' × 8.345 = ' + fmt(x.agentDensity_ppg, 3) + ' ppg\nlb/bbl = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × (' + fmt(W2, 1) + ' − ' + fmt(W1, 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(W2, 1) + ')\n       = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl\nTotal  = ' + fmt(V1, 1) + ' bbl × ' + fmt(x.lbPerBbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb = ' + fmt(x.totalMass_MT, 2) + ' MT' +
         (x.pack ? '\nBags   = ' + fmt(x.pack.countExact, 2) + ', rounded up to ' + x.pack.count : '') + '\nAdded  = ' + fmt(x.totalMass_lb, 0) + ' ÷ (42 × ' + fmt(x.agentDensity_ppg, 3) + ') = ' + fmt(x.volumeAdded_bbl, 1) + ' bbl\nFinal  = ' + fmt(V1, 1) + ' + ' + fmt(x.volumeAdded_bbl, 1) + ' = ' + fmt(x.finalVolume_bbl, 1) + ' bbl'; }
@@ -712,7 +717,7 @@ const TABS = {
     run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pack: packVal() }); },
     head: (r) => ({ big: fmt(r.r.volumeDumped_bbl, 1) + ' bbl', note: 'to dump and replace with agent' }),
     rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
-    diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
+    diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
     work(r) { const x = r.r; return 'V agent = V1 × (W2 − W1) ÷ (agent density − W1)\n       = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W2'), 1) + ' − ' + fmt(val('W1'), 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(val('W1'), 1) + ') = ' + fmt(x.volumeDumped_bbl, 2) + ' bbl\nMass   = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × ' + fmt(x.volumeDumped_bbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb'; }
   },
   dilution: {
@@ -794,8 +799,8 @@ function isStale(rec) {
 }
 function build(tab, res) {
   const T = TABS[tab];
-  const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? S.packChoice : T.pack)].filter((x) => x !== 'pack.none') : []);
-  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? S.packChoice : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+  const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
+  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
     inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.TABLES.source } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
@@ -807,8 +812,8 @@ function saveCalc(tab) {
 }
 function withContext(rec, fn) {
   const keep = { m: S.mixMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt };
-  if (rec.agent) S.agent = rec.agent; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
-  if (rec.mode) S.mixMode = rec.mode; if (rec.packKind) S.packChoice = rec.packKind; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
+  if (rec.agent) S.agent = rec.agent; else if (rec.packKind === 'barite') S.agent = 'barite'; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
+  if (rec.mode) S.mixMode = rec.mode; if (rec.packKind && rec.packKind !== 'salt') S.packChoice = (rec.packKind === 'sack' || rec.packKind === 'none') ? rec.packKind : 'bag'; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
   try { return fn(); } finally { S.mixMode = keep.m; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; }
 }
 function previewRecompute(rec) {
@@ -857,7 +862,7 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();
 
 /* Drilling Fluids App: UI part 3 (screens, events, exports, start-up). */
@@ -908,7 +913,7 @@ function jobScreen() {
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
   const right = card('Units', '<div class="note">Every field has its own unit chip. Values are stored in one canonical unit and only shown in yours, so switching units never changes a result.</div>') +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
-    card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
+    card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
     card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is stored for the oil-based solids draft.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
@@ -950,6 +955,13 @@ function practiceCard(tab) {
   }
   return card('Practice check', '<div class="fld"><label class="lab" for="ans">Your answer: ' + esc(p.ans.label.toLowerCase()) + '</label><div class="row"><input class="inp" id="ans" data-ans="1" inputmode="decimal" value="' + esc(S.answer) + '" placeholder="Enter your answer"><div class="unit fixed">' + esc(p.ans.unit) + '</div></div></div><div id="ansFb">' + fb + '</div>');
 }
+function packSelect() {
+  const ag = A.dryAgent(), e = entry('pack.' + ag.key), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const bagLabel = (ag.key === 'other' ? 'Agent bag' : cap(ag.short) + ' bag') + (Number.isFinite(e.v) ? ' (' + e.text + ' ' + e.u + ')' : ' (size not set: enter it below)');
+  const sk = entry('pack.sack');
+  return '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' +
+    [['bag', bagLabel], ['sack', 'Sack (' + sk.text + ' ' + sk.u + ')'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>').join('') + '</select></div>' + (ag.key === 'other' && S.packChoice === 'bag' ? field('pack.other', 'Bag size for this agent (your choice)', { note: 'Set only by you. It is kept for next time.' }) : '');
+}
 function agentSelect(dryOnly) {
   const salts = DF.TABLES.meta.filter((m) => m.available);
   return '<div class="fld"><label class="lab" for="agentSel">Weighting agent</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting agents">' +
@@ -971,7 +983,7 @@ function mudScreen() {
         why('The water in the fluid does not change when salt dissolves, so the table gives the final volume and the salt needed. The density is not found by adding salt and water volumes.');
     } else {
       inputs += field('V1') + field('W1') + field('W2') + field(A.agentSgId(), 'Specific gravity of ' + A.agentShort(), { note: A.dryAgent().note }) +
-        '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' + [['barite', 'Barite bag'], ['sack', 'Sack'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + p[1] + (p[0] === 'none' ? '' : ' (' + esc(entry('pack.' + p[0]).text) + ' ' + esc(entry('pack.' + p[0]).u) + ')') + '</option>').join('') + '</select></div>' +
+        packSelect() +
         why('The target must stay below the agent density (' + fmt((val(A.agentSgId()) || 4.2) * C.PPG_PER_SG, 3) + ' ppg). If it does not, the app stops, because no amount of agent can reach it.');
     }
   } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water 8.345 ppg. For oil-based mud enter the base oil density.' });
@@ -1151,16 +1163,21 @@ function onClick(ev) {
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
   render();
 }
+function syncOtherBag(id) {
+  if (id !== 'pack.other') return;
+  const o = document.querySelector('#packSel option'), e = entry('pack.other');
+  if (o && A.dryAgent().key === 'other') o.textContent = 'Agent bag' + (Number.isFinite(e.v) ? ' (' + e.text + ' ' + e.u + ')' : ' (size not set: enter it below)');
+}
 function onInputEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
   else if (t.dataset.st) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 }
 function onChangeEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { commit(t.dataset.reg); }
+  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
