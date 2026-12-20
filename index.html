@@ -111,12 +111,19 @@ select.unit:after{display:none}
 <body>
 <div id="root"></div>
 <div id="printArea"></div>
-<script>// Built-in salt tables, copied from the M-I Mud Manual (Rev. A-0, 31 Mar 1998), Chapter 9, Tables 10 and 11.
-// Properties at 20 C and 100% purity. Columns: wt%, kg/l, lb/gal, Cl mg/l, cation mg/l, salt lb/bbl, water bbl, cryst F, water activity.
+<script>// Built-in salt tables, copied from the M-I Mud Manual (Rev. A-0, 31 Mar 1998), Chapter 9, Tables 10, 11, 13 to 17.
+// Properties at 20 C and 100% purity. Columns: wt%, kg/l, lb/gal, anion mg/l, cation mg/l, salt lb/bbl, water bbl, cryst F, water activity (null if not printed).
+// Tables 14 and 17 are stored but not offered: see meta.
 const SALT_TABLES = {
-  source: 'M-I Mud Manual, Rev. A-0 (1998), Tables 10 and 11, 20 C, 100% purity',
+  source: 'M-I Mud Manual, Rev. A-0 (1998), Chapter 9 salt tables, 20 C, 100% purity',
+  meta: [{"key": "NaCl", "name": "Sodium chloride", "formula": "NaCl", "table": 10, "available": true}, {"key": "CaCl2", "name": "Calcium chloride", "formula": "CaCl2", "table": 11, "available": true, "note": "CaCl2 dissolves with heat. Add it slowly, and expect a lower density at higher temperature (manual, completion fluids chapter)."}, {"key": "KCl", "name": "Potassium chloride", "formula": "KCl", "table": 13, "available": true}, {"key": "NH4Cl", "name": "Ammonium chloride", "formula": "NH4Cl", "table": 15, "available": true}, {"key": "K2SO4", "name": "Potassium sulfate", "formula": "K2SO4", "table": 16, "available": true, "note": "The printed water column is about 0.002 bbl below the value implied by density (0.2%). The table stops at 10 % w/w."}, {"key": "MgCl2", "name": "Magnesium chloride", "formula": "MgCl2", "table": 14, "available": false, "reason": "The printed MgCl2 lb/bbl column does not match the table's own chloride and magnesium columns (41.03 against 37.9 lb/bbl at 10 % w/w)."}, {"key": "K52E", "name": "Potassium acetate (K-52E)", "formula": "KC2H3O2", "table": 17, "available": false, "reason": "The salt and water columns do not match density and weight percent (up to 14%), and the 21 % row density (1.086) is out of sequence."}],
   NaCl: [[1, 1.005, 8.38, 6127, 3973, 3.5, 0.995, 30.9, 0.994], [2, 1.013, 8.44, 12254, 7946, 7.1, 0.992, 29.9, 0.989], [3, 1.02, 8.5, 18563, 12037, 10.7, 0.989, 28.8, 0.983], [4, 1.027, 8.56, 24932, 16168, 14.4, 0.986, 27.7, 0.977], [5, 1.034, 8.62, 31363, 20337, 18.1, 0.982, 26.5, 0.97], [6, 1.041, 8.68, 37914, 24586, 21.9, 0.979, 25.3, 0.964], [7, 1.049, 8.75, 44526, 28874, 25.7, 0.975, 24.1, 0.957], [8, 1.056, 8.81, 51260, 33240, 29.6, 0.971, 22.9, 0.95], [9, 1.063, 8.87, 58054, 37646, 33.5, 0.968, 21.5, 0.943], [10, 1.071, 8.93, 64970, 42130, 37.5, 0.964, 20.2, 0.935], [11, 1.078, 8.99, 71946, 46654, 41.5, 0.96, 18.8, 0.927], [12, 1.086, 9.05, 79044, 51256, 45.6, 0.955, 17.3, 0.919], [13, 1.093, 9.12, 86202, 55898, 49.7, 0.951, 15.7, 0.911], [14, 1.101, 9.18, 93481, 60619, 53.9, 0.947, 14.1, 0.902], [15, 1.109, 9.24, 100882, 65418, 58.2, 0.942, 12.4, 0.892], [16, 1.116, 9.31, 108344, 70256, 62.5, 0.938, 10.6, 0.883], [17, 1.124, 9.37, 115927, 75173, 66.9, 0.933, 8.7, 0.872], [18, 1.132, 9.44, 123570, 80130, 71.3, 0.928, 6.7, 0.862], [19, 1.14, 9.51, 131396, 85204, 75.8, 0.923, 4.6, 0.851], [20, 1.148, 9.57, 139282, 90318, 80.4, 0.918, 2.4, 0.839], [21, 1.156, 9.64, 147229, 95471, 84.9, 0.913, 0, 0.827], [22, 1.164, 9.71, 155357, 100743, 89.6, 0.908, -2.5, 0.815], [23, 1.172, 9.78, 163547, 106053, 94.4, 0.903, -5.2, 0.802], [24, 1.18, 9.84, 171858, 111442, 99.2, 0.897, 1.4, 0.788], [25, 1.189, 9.91, 180290, 116910, 104, 0.892, 14.7, 0.774], [26, 1.197, 9.98, 188843, 122457, 109, 0.886, 27.9, 0.759]],
-  CaCl2: [[1, 1.007, 8.39, 6453, 3647, 3.5, 0.996, 31.2, 0.994], [2, 1.015, 8.46, 12969, 7331, 7.1, 0.995, 30.4, 0.989], [3, 1.023, 8.53, 19613, 11087, 10.7, 0.993, 29.6, 0.985], [4, 1.032, 8.6, 26385, 14915, 14.5, 0.99, 28.7, 0.98], [5, 1.04, 8.67, 33221, 18779, 18.2, 0.988, 27.8, 0.975], [6, 1.049, 8.75, 40185, 22715, 22, 0.986, 26.7, 0.971], [7, 1.057, 8.82, 47277, 26723, 25.9, 0.983, 25.6, 0.965], [8, 1.066, 8.89, 54496, 30804, 29.9, 0.981, 24.3, 0.96], [9, 1.075, 8.96, 61779, 34921, 33.8, 0.978, 22.9, 0.954], [10, 1.084, 9.04, 69190, 39110, 37.9, 0.975, 21.5, 0.948], [11, 1.092, 9.11, 76793, 43407, 42.1, 0.972, 19.9, 0.94], [12, 1.101, 9.19, 84459, 47741, 46.3, 0.969, 18.1, 0.932], [13, 1.111, 9.26, 92253, 52147, 50.5, 0.966, 16.3, 0.924], [14, 1.12, 9.34, 100175, 56625, 54.9, 0.963, 14.3, 0.914], [15, 1.129, 9.42, 108225, 61175, 59.3, 0.96, 12.2, 0.904], [16, 1.139, 9.5, 116403, 65797, 63.8, 0.957, 9.9, 0.892], [17, 1.148, 9.58, 124708, 70492, 68.3, 0.953, 7.4, 0.88], [18, 1.158, 9.66, 133141, 75259, 72.9, 0.95, 4.8, 0.867], [19, 1.168, 9.74, 141766, 80134, 77.7, 0.946, 1.9, 0.852], [20, 1.178, 9.82, 150455, 85045, 82.4, 0.942, -0.9, 0.837], [22, 1.198, 9.99, 168343, 95157, 92.2, 0.934, -7.1, 0.804], [24, 1.218, 10.16, 186743, 105557, 102.3, 0.926, -13.5, 0.767], [26, 1.239, 10.33, 205781, 116319, 112.7, 0.917, -21.5, 0.726], [28, 1.26, 10.51, 225395, 127405, 123.5, 0.907, -31.2, 0.683], [30, 1.282, 10.69, 245647, 138853, 134.6, 0.897, -47.7, 0.637], [32, 1.304, 10.87, 266474, 150626, 146, 0.886, -19.5, 0.59], [34, 1.326, 11.06, 288004, 162796, 157.8, 0.875, 4.3, 0.541], [36, 1.349, 11.25, 310237, 175363, 170, 0.863, 24.1, 0.492], [38, 1.372, 11.44, 333109, 188291, 182.5, 0.851, 42.1, 0.443], [40, 1.396, 11.64, 356683, 201617, 195.4, 0.837, 55.9, 0.395]]
+  CaCl2: [[1, 1.007, 8.39, 6453, 3647, 3.5, 0.996, 31.2, 0.994], [2, 1.015, 8.46, 12969, 7331, 7.1, 0.995, 30.4, 0.989], [3, 1.023, 8.53, 19613, 11087, 10.7, 0.993, 29.6, 0.985], [4, 1.032, 8.6, 26385, 14915, 14.5, 0.99, 28.7, 0.98], [5, 1.04, 8.67, 33221, 18779, 18.2, 0.988, 27.8, 0.975], [6, 1.049, 8.75, 40185, 22715, 22, 0.986, 26.7, 0.971], [7, 1.057, 8.82, 47277, 26723, 25.9, 0.983, 25.6, 0.965], [8, 1.066, 8.89, 54496, 30804, 29.9, 0.981, 24.3, 0.96], [9, 1.075, 8.96, 61779, 34921, 33.8, 0.978, 22.9, 0.954], [10, 1.084, 9.04, 69190, 39110, 37.9, 0.975, 21.5, 0.948], [11, 1.092, 9.11, 76793, 43407, 42.1, 0.972, 19.9, 0.94], [12, 1.101, 9.19, 84459, 47741, 46.3, 0.969, 18.1, 0.932], [13, 1.111, 9.26, 92253, 52147, 50.5, 0.966, 16.3, 0.924], [14, 1.12, 9.34, 100175, 56625, 54.9, 0.963, 14.3, 0.914], [15, 1.129, 9.42, 108225, 61175, 59.3, 0.96, 12.2, 0.904], [16, 1.139, 9.5, 116403, 65797, 63.8, 0.957, 9.9, 0.892], [17, 1.148, 9.58, 124708, 70492, 68.3, 0.953, 7.4, 0.88], [18, 1.158, 9.66, 133141, 75259, 72.9, 0.95, 4.8, 0.867], [19, 1.168, 9.74, 141766, 80134, 77.7, 0.946, 1.9, 0.852], [20, 1.178, 9.82, 150455, 85045, 82.4, 0.942, -0.9, 0.837], [22, 1.198, 9.99, 168343, 95157, 92.2, 0.934, -7.1, 0.804], [24, 1.218, 10.16, 186743, 105557, 102.3, 0.926, -13.5, 0.767], [26, 1.239, 10.33, 205781, 116319, 112.7, 0.917, -21.5, 0.726], [28, 1.26, 10.51, 225395, 127405, 123.5, 0.907, -31.2, 0.683], [30, 1.282, 10.69, 245647, 138853, 134.6, 0.897, -47.7, 0.637], [32, 1.304, 10.87, 266474, 150626, 146, 0.886, -19.5, 0.59], [34, 1.326, 11.06, 288004, 162796, 157.8, 0.875, 4.3, 0.541], [36, 1.349, 11.25, 310237, 175363, 170, 0.863, 24.1, 0.492], [38, 1.372, 11.44, 333109, 188291, 182.5, 0.851, 42.1, 0.443], [40, 1.396, 11.64, 356683, 201617, 195.4, 0.837, 55.9, 0.395]],
+  KCl: [[1.0, 1.005, 8.38, 4756.0, 5244.0, 3.5, 0.995, 31.2, 0.996], [2.0, 1.011, 8.43, 9606.0, 10594.0, 7.1, 0.991, 30.3, 0.991], [3.0, 1.017, 8.49, 14504.0, 15996.0, 10.7, 0.987, 29.5, 0.987], [4.0, 1.024, 8.54, 19498.0, 21502.0, 14.4, 0.983, 28.7, 0.982], [5.0, 1.03, 8.59, 24491.0, 27009.0, 18.0, 0.979, 27.8, 0.977], [6.0, 1.037, 8.65, 29579.0, 32621.0, 21.8, 0.975, 27.0, 0.973], [7.0, 1.043, 8.7, 34715.0, 38285.0, 25.6, 0.97, 26.1, 0.968], [8.0, 1.05, 8.76, 39947.0, 44053.0, 29.4, 0.966, 25.2, 0.963], [9.0, 1.057, 8.81, 45225.0, 49875.0, 33.3, 0.962, 24.3, 0.958], [10.0, 1.063, 8.87, 50551.0, 55749.0, 37.2, 0.957, 23.4, 0.953], [11.0, 1.07, 8.92, 55973.0, 61727.0, 41.2, 0.952, 22.4, 0.947], [12.0, 1.077, 8.98, 61442.0, 67758.0, 45.2, 0.948, 21.4, 0.942], [13.0, 1.084, 9.04, 67006.0, 73894.0, 49.3, 0.943, 20.4, 0.936], [14.0, 1.091, 9.09, 72617.0, 80083.0, 53.4, 0.938, 20.0, 0.93], [15.0, 1.097, 9.15, 78276.0, 86324.0, 57.6, 0.933, 18.5, 0.925], [16.0, 1.104, 9.21, 84030.0, 92670.0, 61.8, 0.928, 17.0, 0.918], [17.0, 1.111, 9.27, 89832.0, 99068.0, 66.1, 0.922, 16.0, 0.912], [18.0, 1.119, 9.33, 95729.0, 105571.0, 70.5, 0.917, 15.0, 0.906], [19.0, 1.126, 9.39, 101721.0, 112179.0, 74.9, 0.912, 14.0, 0.899], [20.0, 1.133, 9.45, 107760.0, 118840.0, 79.3, 0.906, 13.0, 0.892], [22.0, 1.147, 9.57, 120030.0, 132370.0, 88.3, 0.895, 34.0, 0.878], [24.0, 1.162, 9.69, 132632.0, 146268.0, 97.6, 0.883, 59.0, 0.862]],
+  MgCl2: [[1.0, 1.006, 8.39, 7492.0, 2568.0, 3.54, 0.9962, 31.1, 0.995], [2.0, 1.014, 8.46, 15106.0, 5178.0, 7.21, 0.9941, 30.1, 0.99], [3.0, 1.023, 8.52, 22842.0, 7830.0, 10.98, 0.9919, 29.0, 0.984], [4.0, 1.031, 8.59, 30703.0, 10524.0, 14.88, 0.9897, 27.9, 0.978], [5.0, 1.039, 8.66, 38696.0, 13264.0, 18.91, 0.9874, 26.6, 0.972], [6.0, 1.048, 8.74, 46814.0, 16047.0, 23.07, 0.985, 24.3, 0.964], [7.0, 1.056, 8.81, 55060.0, 18873.0, 27.35, 0.9825, 22.3, 0.957], [8.0, 1.065, 8.88, 63444.0, 21747.0, 31.77, 0.9799, 21.5, 0.948], [9.0, 1.074, 8.95, 71957.0, 24665.0, 36.33, 0.9772, 19.6, 0.939], [10.0, 1.083, 9.02, 80608.0, 27631.0, 41.03, 0.9744, 18.0, 0.929], [12.0, 1.101, 9.17, 98329.0, 33705.0, 50.88, 0.9685, 14.4, 0.906], [14.0, 1.119, 9.33, 116635.0, 39980.0, 61.36, 0.9623, 5.8, 0.879], [16.0, 1.137, 9.48, 135477.0, 46439.0, 72.44, 0.9552, -1.9, 0.848], [18.0, 1.155, 9.63, 154838.0, 53075.0, 84.11, 0.9474, -13.0, 0.812], [20.0, 1.174, 9.79, 174856.0, 59937.0, 96.54, 0.9394, -27.8, 0.772], [22.0, 1.194, 9.95, 195553.0, 67031.0, 109.77, 0.9312, -18.5, 0.727], [24.0, 1.214, 10.12, 216940.0, 74362.0, 123.84, 0.9226, -11.8, 0.677], [26.0, 1.235, 10.29, 239006.0, 81926.0, 138.75, 0.9136, -5.0, 0.624], [28.0, 1.256, 10.47, 261748.0, 89722.0, 154.52, 0.9039, 1.3, 0.567], [30.0, 1.276, 10.64, 285091.0, 97723.0, 171.09, 0.8934, 2.4, 0.507]],
+  NH4Cl: [[1.0, 1.001, 8.35, 6066.0, 3934.0, 3.5, 0.991, 30.9, null], [2.0, 1.005, 8.38, 12193.0, 7907.0, 7.0, 0.984, 29.7, null], [3.0, 1.008, 8.4, 18320.0, 11880.0, 10.6, 0.977, 28.6, null], [4.0, 1.011, 8.43, 24508.0, 15892.0, 14.1, 0.97, 27.4, null], [5.0, 1.014, 8.46, 30756.0, 19944.0, 17.7, 0.963, 26.2, null], [6.0, 1.017, 8.48, 37004.0, 23996.0, 21.4, 0.956, 24.9, null], [7.0, 1.02, 8.51, 43313.0, 28087.0, 25.0, 0.948, 23.6, null], [8.0, 1.023, 8.53, 49622.0, 32178.0, 28.6, 0.941, 22.3, null], [9.0, 1.026, 8.55, 55992.0, 36308.0, 32.3, 0.933, 20.9, null], [10.0, 1.029, 8.58, 62422.0, 40478.0, 36.0, 0.926, 19.5, null], [11.0, 1.032, 8.6, 68852.0, 44648.0, 39.7, 0.918, 18.0, null], [12.0, 1.034, 8.63, 75282.0, 48818.0, 43.4, 0.91, 16.5, null], [13.0, 1.037, 8.65, 81773.0, 53027.0, 47.2, 0.902, 15.0, null], [14.0, 1.04, 8.67, 88325.0, 57275.0, 51.0, 0.895, null, null], [15.0, 1.043, 8.7, 94877.0, 61523.0, 54.7, 0.887, 11.0, null], [16.0, 1.046, 8.72, 101489.0, 65811.0, 58.6, 0.878, null, null], [17.0, 1.049, 8.74, 108101.0, 70099.0, 62.4, 0.87, null, null], [18.0, 1.051, 8.77, 114774.0, 74426.0, 66.2, 0.862, null, null], [19.0, 1.054, 8.79, 121508.0, 78792.0, 70.1, 0.854, null, null], [20.0, 1.057, 8.81, 128180.0, 83120.0, 74.0, 0.845, null, null], [22.0, 1.062, 8.86, 141769.0, 91931.0, 81.8, 0.828, null, null], [24.0, 1.067, 8.9, 155418.0, 100782.0, 89.7, 0.811, 31.0, null]],
+  K2SO4: [[0.5, 1.004, 8.37, 2244.0, 2756.0, 1.8, 0.997, 31.8, null], [1.0, 1.008, 8.41, 4532.0, 5568.0, 3.5, 0.996, 31.5, null], [1.5, 1.012, 8.44, 6821.0, 8379.0, 5.3, 0.995, 31.9, null], [2.0, 1.016, 8.47, 9110.0, 11190.0, 7.1, 0.994, 31.1, null], [2.5, 1.02, 8.51, 11443.0, 14057.0, 8.9, 0.993, 31.9, null], [3.0, 1.024, 8.54, 13776.0, 16924.0, 10.7, 0.992, 31.9, null], [3.5, 1.028, 8.58, 16110.0, 19790.0, 12.6, 0.991, 31.8, null], [4.0, 1.032, 8.61, 18488.0, 22712.0, 14.4, 0.989, 31.8, null], [4.5, 1.037, 8.64, 20911.0, 25689.0, 16.3, 0.988, 30.1, null], [5.0, 1.041, 8.68, 23290.0, 28610.0, 18.2, 0.987, 29.9, null], [5.5, 1.045, 8.71, 25758.0, 31642.0, 20.1, 0.986, null, null], [6.0, 1.049, 8.75, 28181.0, 34619.0, 22.0, 0.984, null, null], [6.5, 1.053, 8.78, 30649.0, 37651.0, 23.9, 0.983, null, null], [7.0, 1.057, 8.82, 33162.0, 40738.0, 25.9, 0.981, null, null], [7.5, 1.061, 8.85, 35675.0, 43825.0, 27.8, 0.98, null, null], [8.0, 1.066, 8.89, 38188.0, 46912.0, 29.8, 0.979, null, null], [8.5, 1.07, 8.92, 40746.0, 50054.0, 31.8, 0.977, null, null], [9.0, 1.074, 8.96, 43304.0, 53196.0, 33.8, 0.976, null, null], [9.5, 1.078, 8.99, 45907.0, 56393.0, 35.8, 0.974, null, null], [10.0, 1.083, 9.03, 48509.0, 59591.0, 37.8, 0.973, null, null]],
+  K52E: [[1.0, 1.004, 8.37, 3984.0, 6016.0, 3.5, 0.994, 32.0, 0.99], [2.0, 1.009, 8.41, 7967.0, 12033.0, 7.0, 0.989, 31.5, 0.98], [3.0, 1.014, 8.45, 11951.0, 18049.0, 10.5, 0.984, 31.0, 0.97], [4.0, 1.019, 8.49, 15935.0, 24065.0, 14.0, 0.979, null, 0.96], [5.0, 1.024, 8.54, 19918.0, 30082.0, 17.5, 0.974, null, 0.95], [6.0, 1.029, 8.58, 25040.0, 37817.0, 22.0, 0.966, null, 0.94], [7.0, 1.034, 8.62, 29593.0, 44693.0, 26.0, 0.96, null, 0.93], [8.0, 1.04, 8.66, 34146.0, 51568.0, 30.0, 0.954, null, 0.92], [9.0, 1.045, 8.71, 39837.0, 60163.0, 35.0, 0.945, null, 0.91], [10.0, 1.05, 8.75, 44390.0, 67039.0, 39.0, 0.938, null, 0.9], [11.0, 1.055, 8.79, 48943.0, 73915.0, 43.0, 0.932, null, 0.89], [12.0, 1.06, 8.83, 54634.0, 82509.0, 48.0, 0.923, null, 0.88], [13.0, 1.065, 8.88, 59186.0, 89385.0, 52.0, 0.917, null, 0.87], [14.0, 1.07, 8.92, 64877.0, 97980.0, 57.0, 0.907, null, 0.86], [15.0, 1.076, 8.96, 70568.0, 106574.0, 62.0, 0.898, null, 0.85], [16.0, 1.081, 9.01, 76259.0, 115169.0, 67.0, 0.889, null, 0.84], [17.0, 1.086, 9.05, 81950.0, 123764.0, 72.0, 0.88, null, 0.83], [18.0, 1.091, 9.1, 87641.0, 132359.0, 77.0, 0.871, null, 0.82], [19.0, 1.097, 9.14, 93332.0, 140953.0, 82.0, 0.863, null, 0.81], [20.0, 1.102, 9.19, 100162.0, 151267.0, 88.0, 0.851, null, 0.8], [21.0, 1.086, 9.05, 105853.0, 159862.0, 93.0, 0.82, null, 0.79], [22.0, 1.113, 9.28, 112682.0, 170175.0, 99.0, 0.83, null, 0.78], [23.0, 1.119, 9.32, 119511.0, 180489.0, 105.0, 0.819, null, 0.77], [24.0, 1.124, 9.37, 126340.0, 190803.0, 111.0, 0.807, 1.0, 0.76], [25.0, 1.129, 9.41, 133169.0, 201116.0, 117.0, 0.795, null, 0.75]]
 };
 
 </script>
@@ -249,8 +256,10 @@ function mixTwo(i) {
   return result(e, w, { type: 'mix.two', safety: SAFETY, r: { finalVolume_bbl: Vf, finalWeight_ppg: Wf } });
 }
 
-/* ---------- NaCl brine (Table 10) ---------- */
+/* ---------- salts and brines (M-I Mud Manual tables, 20 C, 100% purity) ---------- */
+function saltInfo(key) { return TABLES.meta.find((m) => m.key === key) || null; }
 function tableRows(salt) { return TABLES[salt]; }
+const FRESH_WATER = [0, 1.0, C.PPG_PER_SG, 0, 0, 0, 1.0, 32, null];
 function interpolateSalt(salt, kgL) {
   const rows = tableRows(salt), lo = rows[0], hi = rows[rows.length - 1];
   if (kgL < lo[1] - 1e-9 || kgL > hi[1] + 1e-9) return null;
@@ -258,35 +267,86 @@ function interpolateSalt(salt, kgL) {
     if (Math.abs(rows[k][1] - kgL) < 1e-9) return { row: rows[k], interpolated: false, f: 0 };
     if (k < rows.length - 1 && kgL > rows[k][1] && kgL < rows[k + 1][1]) {
       const a = rows[k], b = rows[k + 1], f = (kgL - a[1]) / (b[1] - a[1]);
-      return { row: a.map((x, j) => x + f * (b[j] - x)), interpolated: true, f };
+      return { row: a.map((x, j) => (x == null || b[j] == null ? null : x + f * (b[j] - x))), interpolated: true, f };
     }
   }
   return null;
 }
-function brineNaCl(i) {
+// Like interpolateSalt, but fresh water (1.000 kg/l, no salt) is the lower end, so a start from water works.
+function saltProps(salt, kgL) {
+  const rows = tableRows(salt);
+  if (kgL < 1.0 - 1e-9) return null;
+  if (Math.abs(kgL - 1.0) < 1e-9) return { row: FRESH_WATER.slice(), interpolated: false, fromWater: true, f: 0 };
+  if (kgL < rows[0][1] - 1e-9) {
+    const f = (kgL - 1.0) / (rows[0][1] - 1.0);
+    return { row: FRESH_WATER.map((x, j) => (x == null || rows[0][j] == null ? null : x + f * (rows[0][j] - x))), interpolated: true, fromWater: true, f };
+  }
+  return interpolateSalt(salt, kgL);
+}
+const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : 'Chloride');
+function saltCheck(salt, e) {
+  const info = saltInfo(salt);
+  if (!info) e.push('Unknown salt.');
+  else if (!info.available) e.push(info.name + ' is not offered: ' + info.reason);
+  return info;
+}
+function brineSalt(i) {
   const e = [], w = [];
+  const info = saltCheck(i.salt || 'NaCl', e);
   if (!pos(i.density_ppg)) e.push('Target density must be greater than 0.');
   if (!pos(i.volume_bbl)) e.push('Volume required must be greater than 0.');
   const purity = i.purity == null ? 1 : i.purity;
   if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
   if (e.length) return result(e, w);
-  const kgL = i.density_ppg / C.PPG_PER_SG;
-  const hit = interpolateSalt('NaCl', kgL);
+  const salt = info.key, kgL = i.density_ppg / C.PPG_PER_SG;
+  const hit = interpolateSalt(salt, kgL);
   if (!hit) {
-    const rows = tableRows('NaCl');
-    return result(['The density is outside the table range (' + rows[0][2] + ' to ' + rows[rows.length - 1][2] + ' ppg, 1 to 26 % w/w). The app does not extrapolate.'], w);
+    const rows = tableRows(salt);
+    return result(['The density is outside the ' + info.name.toLowerCase() + ' table range (' + rows[0][2] + ' to ' + rows[rows.length - 1][2] + ' ppg, ' + rows[0][0] + ' to ' + rows[rows.length - 1][0] + ' % w/w). The app does not extrapolate.'], w);
   }
-  const r = hit.row;
-  const saltPerBbl = r[5], waterPerBbl = r[6];
+  const r = hit.row, saltPerBbl = r[5], waterPerBbl = r[6];
   const saltLb = i.volume_bbl * saltPerBbl / purity, saltKg = saltLb * C.KG_PER_LB;
   if (hit.interpolated) w.push('Interpolated between two table rows (' + (hit.f * 100).toFixed(1) + '% of the way). Result is marked interpolated.');
   if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
+  if (info.note) w.push(info.note);
   w.push('Density is not additive in volume: quantities come from the table, not from adding salt and water volumes.');
-  return result(e, w, { type: 'brine.NaCl', interpolated: hit.interpolated, safety: SAFETY, r: {
-    weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], chloride_mgL: r[3], sodium_mgL: r[4],
+  return result(e, w, { type: 'brine.' + salt, salt, interpolated: hit.interpolated, safety: SAFETY, r: {
+    weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], anion_mgL: r[3], cation_mgL: r[4], chloride_mgL: anionName(salt) === 'Chloride' ? r[3] : null,
     saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7],
     totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: i.volume_bbl * waterPerBbl,
     pack: packOf(saltKg, i.pack), purity } });
+}
+const brineNaCl = (i) => brineSalt(Object.assign({}, i, { salt: 'NaCl' }));
+// Weight-up of a clear fluid with a soluble salt: the water is conserved and the table gives salt and water per bbl at each density.
+function weightUpSalt(i) {
+  const e = [], w = [];
+  const info = saltCheck(i.salt, e);
+  if (!pos(i.V1)) e.push('Initial volume must be greater than 0.');
+  if (!pos(i.W1)) e.push('Initial density must be greater than 0.');
+  if (!pos(i.W2)) e.push('Target density must be greater than 0.');
+  const purity = i.purity == null ? 1 : i.purity;
+  if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
+  if (e.length) return result(e, w);
+  const salt = info.key, rows = tableRows(salt), top = rows[rows.length - 1];
+  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (8.345 ppg).');
+  if (i.W2 <= i.W1) e.push(i.W2 < i.W1 ? 'The target is below the initial density. Use dilution to lower it.' : 'The target equals the initial density. Nothing to add.');
+  const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG);
+  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg).');
+  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg, ' + top[0] + ' % w/w). The app does not extrapolate.');
+  if (e.length) return result(e, w);
+  const a = p1.row, b = p2.row;
+  const Vf = i.V1 * a[6] / b[6];
+  const pureLb = Vf * b[5] - i.V1 * a[5], saltLb = pureLb / purity, saltKg = saltLb * C.KG_PER_LB;
+  const KG_BBL = C.M3_PER_BBL * 1000;
+  const mFinal = Vf * b[1] * KG_BBL, mCalc = i.V1 * a[1] * KG_BBL + pureLb * C.KG_PER_LB;
+  if (p1.interpolated || p2.interpolated) w.push('Interpolated between table rows' + (p1.fromWater ? ' (including fresh water)' : '') + '. The result is marked interpolated.');
+  w.push('Valid for a clear fluid. In a mud with solids or polymers the water phase changes and the final density differs: apply it to the water phase using the retort water.');
+  w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
+  if (info.note) w.push(info.note);
+  return result(e, w, { type: 'weightUp.salt.' + salt, salt, interpolated: p1.interpolated || p2.interpolated, safety: SAFETY, r: {
+    initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7],
+    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, saltPerBblInitial_lb: saltLb / i.V1,
+    finalVolume_bbl: Vf, volumeIncrease_bbl: Vf - i.V1, massBalanceResidual_pct: (mCalc - mFinal) / mFinal * 100, pack: packOf(saltKg, i.pack), purity } });
 }
 
 /* ---------- solids analysis, water-based mud (M-I method, Chapter 9) ---------- */
@@ -443,7 +503,7 @@ function makeXlsx(sheets) {
   return zipStored(files);
 }
 
-root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineNaCl, interpolateSalt, solidsWBM, solidsOilBased, unweightedLGS,
+root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, SAFETY, SOLIDS_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -452,7 +512,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -483,6 +543,10 @@ const FIELDS = {
   W1: { q: 'density', u: 'ppg', label: 'F', name: 'Initial mud weight' },
   W2: { q: 'density', u: 'ppg', label: 'TARGET', name: 'Target mud weight' },
   sg: { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Weighting agent specific gravity', def: 4.2, std: true },
+  'sg.hematite': { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Hematite specific gravity', def: 5.0, std: true },
+  'sg.caco3': { q: 'sg', u: 'SG', label: 'STANDARD', name: 'Calcium carbonate specific gravity', def: 2.8, std: true },
+  'sg.other': { q: 'sg', u: 'SG', label: 'USER', name: 'Specific gravity of the agent' },
+  'wu.purity': { q: 'pct', u: '%', label: 'STANDARD', name: 'Salt purity', def: 100, std: true },
   Wd: { q: 'density', u: 'ppg', label: 'TYPICAL', name: 'Diluent density', def: 8.345, std: true },
   pit: { q: 'volume', u: 'bbl', label: 'F', name: 'Pit capacity' },
   'pack.barite': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Barite bag size', def: 1.5, std: true },
@@ -527,7 +591,7 @@ const FIELDS = {
 };
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'barite', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
@@ -598,6 +662,18 @@ window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValu
 const { S, FIELDS, esc, fmt, pad, entry, val, setValue, touch } = window.DFA;
 const C = DF.C;
 const SAMPLE_KEYS = ['temp', 'MW', 'PV', 'YP', 'g10s', 'g10m', 'MBT', 'oil', 'water', 'solids', 'Cl', 'ES'];
+const AGENTS = [
+  { key: 'barite', name: 'Barite (API)', short: 'barite', sg: 'sg', note: 'The API minimum for standard barite is 4.20. Enter the product data sheet value if different.' },
+  { key: 'hematite', name: 'Hematite', short: 'hematite', sg: 'sg.hematite', note: 'The manual lists hematite at SG 5.0. Enter the product data sheet value if different.' },
+  { key: 'caco3', name: 'Calcium carbonate (sized)', short: 'calcium carbonate', sg: 'sg.caco3', note: 'The manual lists sized calcium carbonate at SG 2.8. Enter the product data sheet value if different.' },
+  { key: 'other', name: 'Other solid (enter SG)', short: 'agent', sg: 'sg.other', note: 'Enter the specific gravity from the product data sheet.' }
+];
+const isSalt = () => String(S.agent).indexOf('salt:') === 0;
+const saltKey = () => S.agent.slice(5);
+const dryAgent = () => AGENTS.find((a) => a.key === S.agent) || AGENTS[0];
+const agentShort = () => (isSalt() ? DF.saltInfo(saltKey()).name.toLowerCase() : dryAgent().short);
+const agentSgId = () => dryAgent().sg;
+const curTab = () => (S.tab === 'weightUp' && isSalt() ? 'weightUpSalt' : S.tab);
 const packEntry = () => (S.packChoice === 'none' ? null : entry('pack.' + S.packChoice));
 const packVal = () => { const e = packEntry(); return e && Number.isFinite(e.v) ? { size: e.v, unit: 'lb' } : null; };
 const packText = (k) => { const kind = k || S.packChoice; const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (kind === 'sack' ? 'sack' : 'bag'); };
@@ -607,24 +683,35 @@ const mbRow = (target, resid) => ['Mass-balance check', fmt(target + resid, 2) +
 
 const TABS = {
   weightUp: {
-    name: 'Weight-up', title: 'Weight-up with a weighting agent', pack: true,
+    name: 'Weight-up', get title() { return 'Weight-up with ' + agentShort(); }, pack: true,
     desc: 'Adds dry material to the active volume. If the pits are full, use dump and weight.',
-    ids: () => ['V1', 'W1', 'W2', 'sg'], req: () => ['V1', 'W1', 'W2', 'sg'],
-    run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val('sg'), pit: val('pit'), pack: packVal() }); },
-    head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: 'barite per bbl of initial mud' }),
-    rows: (r) => rowsClean([['Total barite', fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Barite volume added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
+    run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pit: val('pit'), pack: packVal() }); },
+    head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: agentShort() + ' per bbl of initial mud' }),
+    rows: (r) => rowsClean([['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Barite volume added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
     diff: [['Barite (lb/bbl)', 'lbPerBbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
-    work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val('sg'), V1 = val('V1');
+    work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val(agentSgId()), V1 = val('V1');
       return 'Agent density = ' + fmt(sg, 2) + ' × 8.345 = ' + fmt(x.agentDensity_ppg, 3) + ' ppg\nlb/bbl = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × (' + fmt(W2, 1) + ' − ' + fmt(W1, 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(W2, 1) + ')\n       = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl\nTotal  = ' + fmt(V1, 1) + ' bbl × ' + fmt(x.lbPerBbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb = ' + fmt(x.totalMass_MT, 2) + ' MT' +
         (x.pack ? '\nBags   = ' + fmt(x.pack.countExact, 2) + ', rounded up to ' + x.pack.count : '') + '\nAdded  = ' + fmt(x.totalMass_lb, 0) + ' ÷ (42 × ' + fmt(x.agentDensity_ppg, 3) + ') = ' + fmt(x.volumeAdded_bbl, 1) + ' bbl\nFinal  = ' + fmt(V1, 1) + ' + ' + fmt(x.volumeAdded_bbl, 1) + ' = ' + fmt(x.finalVolume_bbl, 1) + ' bbl'; }
+  },
+  weightUpSalt: {
+    name: 'Weight-up', get title() { return 'Weight-up with ' + DF.saltInfo(saltKey()).name.toLowerCase() + ' (' + DF.saltInfo(saltKey()).formula + ')'; }, pack: 'salt', table: true,
+    desc: 'Raises the density of a clear fluid with a soluble salt. Salt and water per bbl come from the manual\'s table (20 °C, 100% purity); the water is conserved and the volume grows.',
+    ids: () => ['V1', 'W1', 'W2', 'wu.purity'], req: () => ['V1', 'W1', 'W2', 'wu.purity'],
+    run() { return DF.weightUpSalt({ salt: saltKey(), V1: val('V1'), W1: val('W1'), W2: val('W2'), purity: val('wu.purity') / 100, pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
+    head: (r) => ({ big: fmt(r.r.saltPerBblInitial_lb, 1) + ' lb/bbl', note: DF.saltInfo(saltKey()).formula + ' per bbl of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r; return [['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', fmt(x.volumeIncrease_bbl, 1) + ' bbl'], ['Final volume', fmt(x.finalVolume_bbl, 1) + ' bbl'],
+      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point', x.finalCrystallization_F == null ? 'not printed' : fmt(x.finalCrystallization_F, 1) + ' °F'], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
+    diff: [['Salt (lb/bbl)', 'saltPerBblInitial_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
+    work(r) { const x = r.r; return 'The water in the fluid is conserved, so Vf = V1 × water per bbl (start) ÷ water per bbl (target)\n   = ' + fmt(val('V1'), 1) + ' × ... = ' + fmt(x.finalVolume_bbl, 2) + ' bbl\nSalt = Vf × salt per bbl (target) − V1 × salt per bbl (start)\n     = ' + fmt(x.totalSalt_lb * x.purity, 0) + ' lb at 100% purity\nDivided by the purity ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb = ' + fmt(x.totalSalt_MT, 2) + ' MT'; }
   },
   dump: {
     name: 'Dump and weight', title: 'Weight-up at fixed volume (dump and weight)', pack: true,
     desc: 'Use when the pits are full. Mud is dumped and replaced by agent so the final volume stays the same.',
-    ids: () => ['V1', 'W1', 'W2', 'sg'], req: () => ['V1', 'W1', 'W2', 'sg'],
-    run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val('sg'), pack: packVal() }); },
+    ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
+    run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pack: packVal() }); },
     head: (r) => ({ big: fmt(r.r.volumeDumped_bbl, 1) + ' bbl', note: 'to dump and replace with agent' }),
-    rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total barite', fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
     diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total barite (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
     work(r) { const x = r.r; return 'V agent = V1 × (W2 − W1) ÷ (agent density − W1)\n       = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W2'), 1) + ' − ' + fmt(val('W1'), 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(val('W1'), 1) + ') = ' + fmt(x.volumeDumped_bbl, 2) + ' bbl\nMass   = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × ' + fmt(x.volumeDumped_bbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb'; }
   },
@@ -652,13 +739,14 @@ const TABS = {
       : 'Wf = (V1 × W1 + V2 × W2) ÷ (V1 + V2 − ΔV)\n   = (' + fmt(val('mix.V1'), 1) + ' × ' + fmt(val('mix.W1'), 2) + ' + ' + fmt(val('mix.V2'), 1) + ' × ' + fmt(val('mix.W2'), 2) + ') ÷ ' + fmt(r.r.finalVolume_bbl, 1) + ' = ' + fmt(r.r.finalWeight_ppg, 3) + ' ppg'; }
   },
   brine: {
-    name: 'NaCl brine', title: 'NaCl brine', pack: 'salt', table: true,
-    desc: 'Quantities come from Table 10 of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.',
-    ids: () => ['brine.d', 'brine.V', 'brine.purity', 'pack.salt'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
-    run() { return DF.brineNaCl({ density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
-    head: (r) => ({ big: fmt(r.r.saltPerBbl_lb, 1) + ' lb/bbl', note: 'NaCl per bbl of brine' + (r.interpolated ? ' (interpolated)' : '') }),
-    rows: (r) => { const x = r.r; return [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per bbl of brine', fmt(x.waterPerBbl_bbl, 4) + ' bbl'], ['Chloride', fmt(x.chloride_mgL, 0) + ' mg/l'],
-      ['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', fmt(x.totalWater_bbl, 1) + ' bbl'], ['Crystallization point', fmt(x.crystallization_F, 1) + ' °F']]; },
+    name: 'Brine', get title() { return DF.saltInfo(S.brineSalt).name + ' brine'; }, pack: 'salt', table: true,
+    get desc() { const m = DF.saltInfo(S.brineSalt); return 'Quantities come from Table ' + m.table + ' of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.'; },
+    ids: () => ['brine.d', 'brine.V', 'brine.purity'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
+    run() { return DF.brineSalt({ salt: S.brineSalt, density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
+    head: (r) => ({ big: fmt(r.r.saltPerBbl_lb, 1) + ' lb/bbl', note: DF.saltInfo(S.brineSalt).formula + ' per bbl of brine' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per bbl of brine', fmt(x.waterPerBbl_bbl, 4) + ' bbl'], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
+      ['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', fmt(x.totalWater_bbl, 1) + ' bbl']];
+      if (x.crystallization_F != null) rows.push(['Crystallization point', fmt(x.crystallization_F, 1) + ' °F']); return rows; },
     diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
   },
@@ -707,7 +795,7 @@ function isStale(rec) {
 function build(tab, res) {
   const T = TABS[tab];
   const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? S.packChoice : T.pack)].filter((x) => x !== 'pack.none') : []);
-  return { tab, title: T.title, type: res.type, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? S.packChoice : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : undefined, packKind: T.pack ? (T.pack === true ? S.packChoice : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
     inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.TABLES.source } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
@@ -718,9 +806,10 @@ function saveCalc(tab) {
   S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
 }
 function withContext(rec, fn) {
-  const keep = { m: S.mixMode, p: S.packChoice, h: S.hgsMode, s: S.solSys };
+  const keep = { m: S.mixMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt };
+  if (rec.agent) S.agent = rec.agent; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
   if (rec.mode) S.mixMode = rec.mode; if (rec.packKind) S.packChoice = rec.packKind; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
-  try { return fn(); } finally { S.mixMode = keep.m; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; }
+  try { return fn(); } finally { S.mixMode = keep.m; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; }
 }
 function previewRecompute(rec) {
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
@@ -768,7 +857,7 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();
 
 /* Drilling Fluids App: UI part 3 (screens, events, exports, start-up). */
@@ -861,24 +950,43 @@ function practiceCard(tab) {
   }
   return card('Practice check', '<div class="fld"><label class="lab" for="ans">Your answer: ' + esc(p.ans.label.toLowerCase()) + '</label><div class="row"><input class="inp" id="ans" data-ans="1" inputmode="decimal" value="' + esc(S.answer) + '" placeholder="Enter your answer"><div class="unit fixed">' + esc(p.ans.unit) + '</div></div></div><div id="ansFb">' + fb + '</div>');
 }
+function agentSelect(dryOnly) {
+  const salts = DF.TABLES.meta.filter((m) => m.available);
+  return '<div class="fld"><label class="lab" for="agentSel">Weighting agent</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting agents">' +
+    A.AGENTS.map((a) => '<option value="' + a.key + '"' + (S.agent === a.key ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</optgroup>' +
+    (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, from tables)">' + salts.map((m) => '<option value="salt:' + m.key + '"' + (S.agent === 'salt:' + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>').join('') + '</optgroup>') + '</select>' +
+    (dryOnly ? '<div class="cap">Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.</div>' : '<div class="cap">Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.</div>') + '</div>';
+}
 function mudScreen() {
-  const T = TABS[S.tab];
-  const pills = Object.keys(TABS).filter((k) => k !== 'solids').map((k) => '<span class="pill' + (S.tab === k ? ' on' : '') + '" data-act="tab" data-tab="' + k + '" role="button" tabindex="0">' + TABS[k].name + '</span>').join('');
+  const T = TABS[A.curTab()];
+  const pills = Object.keys(TABS).filter((k) => k !== 'solids' && k !== 'weightUpSalt').map((k) => '<span class="pill' + (S.tab === k ? ' on' : '') + '" data-act="tab" data-tab="' + k + '" role="button" tabindex="0">' + TABS[k].name + '</span>').join('');
   let inputs = '<div class="note">' + esc(T.desc) + '</div>';
   if (S.tab === 'weightUp' || S.tab === 'dump') {
-    inputs += field('V1') + field('W1') + field('W2') + field('sg', 'Weighting agent specific gravity', { note: 'Barite, the API minimum for standard barite. Tap to enter the value from the product data sheet.' }) +
-      '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' + [['barite', 'Barite bag'], ['sack', 'Sack'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + p[1] + (p[0] === 'none' ? '' : ' (' + esc(entry('pack.' + p[0]).text) + ' ' + esc(entry('pack.' + p[0]).u) + ')') + '</option>').join('') + '</select></div>' +
-      why('The target must stay below the agent density (' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg). If it does not, the app stops, because no amount of agent can reach it.');
+    inputs += agentSelect(S.tab === 'dump');
+    if (A.isSalt()) {
+      const m = DF.saltInfo(A.saltKey());
+      inputs += field('V1', 'Initial volume of fluid') + field('W1', 'Initial density', { note: 'Fresh water is 8.345 ppg. A brine of the same salt that is on the table also works.' }) + field('W2', 'Target density') +
+        field('wu.purity', 'Salt purity', { note: 'The table is at 100% purity. A lower purity raises the quantity.' }) +
+        '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', ' + esc(m.name) + '.</div>' +
+        why('The water in the fluid does not change when salt dissolves, so the table gives the final volume and the salt needed. The density is not found by adding salt and water volumes.');
+    } else {
+      inputs += field('V1') + field('W1') + field('W2') + field(A.agentSgId(), 'Specific gravity of ' + A.agentShort(), { note: A.dryAgent().note }) +
+        '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' + [['barite', 'Barite bag'], ['sack', 'Sack'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + p[1] + (p[0] === 'none' ? '' : ' (' + esc(entry('pack.' + p[0]).text) + ' ' + esc(entry('pack.' + p[0]).u) + ')') + '</option>').join('') + '</select></div>' +
+        why('The target must stay below the agent density (' + fmt((val(A.agentSgId()) || 4.2) * C.PPG_PER_SG, 3) + ' ppg). If it does not, the app stops, because no amount of agent can reach it.');
+    }
   } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water 8.345 ppg. For oil-based mud enter the base oil density.' });
   else if (S.tab === 'mix') {
     inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.mixMode === 'final' ? 'on' : '') + '" data-act="mixmode" data-m="final" role="button" tabindex="0">Final weight</span><span class="' + (S.mixMode === 'target' ? 'on' : '') + '" data-act="mixmode" data-m="target" role="button" tabindex="0">Volume needed</span></div>' +
       '<div class="two">' + field('mix.V1', 'Volume of mud 1') + field('mix.W1', 'Weight of mud 1') + (S.mixMode === 'final' ? field('mix.V2', 'Volume of mud 2') : field('mix.Wt', 'Target weight')) + field('mix.W2', 'Weight of mud 2') + '</div>' +
       (S.mixMode === 'final' ? field('mix.dV', 'Volume contraction', { note: 'Zero for muds of the same type. Enter a value for brines or muds of different salinity.' }) : '');
   } else if (S.tab === 'brine') {
-    inputs += field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' + '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Range 1 to 26 % w/w; no extrapolation.</div>';
+    const m = DF.saltInfo(S.brineSalt);
+    inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1">' + DF.TABLES.meta.filter((x) => x.available).map((x) => '<option value="' + x.key + '"' + (S.brineSalt === x.key ? ' selected' : '') + '>' + esc(x.name + ' (' + x.formula + ')') + '</option>').join('') + '</select></div>' +
+      field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' +
+      '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', range ' + DF.TABLES[m.key][0][0] + ' to ' + DF.TABLES[m.key][DF.TABLES[m.key].length - 1][0] + ' % w/w; no extrapolation.</div>';
   }
-  const left = card(T.title, inputs) + practiceCard(S.tab);
-  return '<div class="pills" style="width:100%">' + pills + '</div><div class="col">' + left + '</div><div class="col" id="results">' + A.resultsHTML(S.tab) + '</div>';
+  const left = card(T.title, inputs) + (A.isSalt() ? '' : practiceCard(S.tab));
+  return '<div class="pills" style="width:100%">' + pills + '</div><div class="col">' + left + '</div><div class="col" id="results">' + A.resultsHTML(A.curTab()) + '</div>';
 }
 
 function solidsScreen() {
@@ -914,7 +1022,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title.split(' ')[0]) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
@@ -941,7 +1049,7 @@ function render() {
 function $(s) { return document.querySelector(s); }
 function renderResultsPanel() {
   const el = $('#results'); if (!el) return;
-  el.innerHTML = A.resultsHTML(S.screen === 'solids' ? 'solids' : S.tab);
+  el.innerHTML = A.resultsHTML(S.screen === 'solids' ? 'solids' : A.curTab());
 }
 function setNotice(screen, text, bad, tab) { S.notice = { screen, text, bad: !!bad, tab }; }
 
@@ -1018,7 +1126,7 @@ function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
-  else if (a === 'tab') S.tab = t.dataset.tab;
+  else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = t.dataset.s === 'water' ? 'water' : 'oil'; }
@@ -1055,6 +1163,8 @@ function onChangeEv(ev) {
   if (t.dataset.reg) { commit(t.dataset.reg); }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
+  else if (t.dataset.agent) { S.agent = t.value; render(); }
+  else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
   else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
   else if (t.id === 'importFile' && t.files[0]) { importJob(t.files[0]); t.value = ''; }
 }
