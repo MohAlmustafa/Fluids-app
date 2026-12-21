@@ -119,7 +119,30 @@ eq('v id>od', D.wellVolumes(Object.assign({}, W1, { string: [{ kind: 'dp', od: 5
 eq('v bad eff', D.wellVolumes(Object.assign({}, W1, { pump: { mode: 'calc', liner: 6.5, stroke: 12, eff: 0 } })).ok, false);
 { const wo = JSON.parse(JSON.stringify(W1)); wo.holes[2].washout = 20; const a = D.wellVolumes(wo); near('v washout', a.r.holeVolumeStringOut - x.holeVolumeStringOut, 0.2 * (6.125 * 6.125 / 1029.4) * 3300, 1e-6); eq('v washout no gauge warn', a.warnings.some((s) => /gauge/.test(s)), false); }
 { const off = JSON.parse(JSON.stringify(W1)); off.string[2].len = 500; const o = D.wellVolumes(off).r; near('v off-bottom residual', o.residual, 0, 1e-9); eq('v off bottom flag', o.onBottom, false); }
-near('v pump table', D.PIPE.miCounts.casing, 29, 0); near('v casing rows >= MI', D.PIPE.casing.length >= 29 ? 1 : 0, 1, 0);
+near('v pump table mi', D.PIPE.miCounts.casing, 29, 0);
+near('v pump table total', D.PIPE.casing.length, 56, 0);
+eq('v api drillPipe counts', D.PIPE.miCounts.drillPipe === 16 && D.PIPE.drillPipe.length === 25, true);
+eq('v api collar counts', D.PIPE.miCounts.collar === 12 && D.PIPE.collar.length === 19, true);
+eq('v api openHole counts', D.PIPE.miCounts.openHole === 35 && D.PIPE.openHole.length === 43, true);
+eq('v bhaOds count', D.PIPE.bhaOds.length, 13);
+eq('v api 7in 29#', D.PIPE.casing.some((r) => r[0] === 7 && r[1] === 29 && r[2] === 6.184), true);
+eq('v api 13.375in 72#', D.PIPE.casing.some((r) => r[0] === 13.375 && r[1] === 72 && r[2] === 12.347), true);
+// Table 7a triplex cross-check (9.5 in. stroke misprint flag)
+{ const t12 = D.pumpTable7aCheck(6.5, 12, 95);
+  eq('t7a 12in ok', t12.ok, true); near('t7a 12in v100', t12.r.v100, 0.12313, 0.00001); near('t7a 12in vstk', t12.r.vstk, 0.11697, 0.00001); eq('t7a 12in no flag', t12.r.isStroke95Flag, false); eq('t7a 12in no warn', t12.warnings.length, 0);
+  const t95 = D.pumpTable7aCheck(6.5, 9.5, 95);
+  eq('t7a 9.5in ok', t95.ok, true); eq('t7a 9.5in flag', t95.r.isStroke95Flag, true); near('t7a 9.5in v100', t95.r.v100, 0.09748, 0.00001); near('t7a 9.25in eq', t95.r.v100_925, 0.09491, 0.00001); near('t7a pct diff', t95.r.pctDiff925, -2.6316, 0.001); eq('t7a 9.5in warn', t95.warnings.some((s) => /9\.25 in\./.test(s)), true);
+  const w95 = D.wellVolumes(Object.assign({}, W1, { pump: { mode: 'calc', liner: 6.5, stroke: 9.5, eff: 95 } }));
+  eq('v well 9.5in ok', w95.ok, true); eq('v well 9.5in warn', w95.warnings.some((s) => /Table 7a/.test(s)), true); }
+// BHA tool components (mwd, motor, bha) through wellVolumes & hydraulicsPowerLaw
+{ const wBha = D.wellVolumes({
+    holes: [{ type: 'casing', top: 0, bottom: 5000, id: 8.835 }, { type: 'open', top: 5000, bottom: 6000, id: 8.5 }],
+    string: [{ kind: 'dp', od: 5, id: 4.276, len: 5700 }, { kind: 'mwd', od: 6.75, id: 2.813, len: 100, name: 'MWD + LWD (6 3/4 in.)' }, { kind: 'motor', od: 6.75, id: 3.0, len: 100, name: '6.75 PDM' }, { kind: 'bha', od: 6.75, id: 2.813, len: 100, name: 'Jar + Stab' }],
+    pump: { mode: 'direct', output: 0.1194 }, spm: 60
+  });
+  eq('v bha ok', wBha.ok, true); near('v bha residual', wBha.r.residual, 0, 1e-9); eq('v bha comps', wBha.r.components.length, 4);
+  const hBha = D.hydraulicsPowerLaw({ MW: 12, TVD: 6000, MD: 6000, Q_gpm: 350, R600: 50, R300: 32, R100: 20, R3: 7, segments: wBha.r.segments, components: wBha.r.components });
+  eq('v3 bha hyd ok', hBha.ok, true); eq('v3 bha hyd comps', hBha.r.pipeComponents.length, 4); }
 // Units
 near('u bbl-m3', D.convert('volume', 1, 'bbl', 'm3'), 0.158987294928, 1e-12);
 near('u ppg-SG', D.convert('density', 14, 'ppg', 'kg/L'), 14 / 8.345, 1e-9);
@@ -168,6 +191,14 @@ near('v3-2a a2', r.r.annSegments[1].dP_psi, 15.34, 15.34 * 0.005);
 near('v3-2a a3', r.r.annSegments[2].dP_psi, 16.67, 16.67 * 0.005);
 eq('v3-2a a3 turb', r.r.annSegments[2].regime, 'turbulent');
 near('v3-2a a tot', r.r.totalAnn_psi, 210.45, 210.45 * 0.005);
+// Critical velocity & flow rate (exact inversion of Re = 2,100)
+near('v3-2a dp Vc', r.r.pipeComponents[0].vc_fpm, 197.6, 0.2);
+near('v3-2a dp Qc', r.r.pipeComponents[0].qc_gpm, 118.2, 0.2);
+near('v3-2a a1 Qc', r.r.annSegments[0].qc_gpm, 538.3, 0.5);
+near('v3-2a a3 Qc', r.r.annSegments[2].qc_gpm, 276.5, 0.5);
+{ const qCrit = r.r.annSegments[2].qc_gpm;
+  const rAtCrit = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: qCrit, R600: 53, R300: 34, R100: 21, R3: 8, segments: v32Segs, components: v32Comps });
+  near('v3 crit Re=2100', rAtCrit.r.annSegments[2].Re, 2100, 1e-6); }
 // Col B (Theta100 = 34 - 2/3*19 = 21.3333...)
 r = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 34 - (2/3) * 19, R3: 8, surfaceCase: 3, segments: v32Segs, components: v32Comps, nozzles: '3x11', bitDia: 8.625, Cd: 0.95, spp: 3000, targetDp: 1950 });
 eq('v3-2b ok', r.ok, true);
@@ -210,6 +241,36 @@ eq('v3-2 r600<=r300', D.powerLawParams({ R600: 30, R300: 35 }).ok, false);
 eq('v3-2 partial r100', D.powerLawParams({ R600: 53, R300: 34, R100: 21 }).ok, false);
 eq('v3-2 fallback', D.powerLawParams({ R600: 53, R300: 34 }).r.annSource, 'R600/R300 fallback');
 
+// Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31)
+{ const opt = D.optimizeNozzles({ Q_gpm: 335, MW: 12.8, targetDp_psi: 1950, numNozzles: 3, Cd: 0.95, bitDia: 8.625, spp: 3000 });
+  eq('v4 noz ok', opt.ok, true); near('v4 noz TFAreq', opt.r.TFA_req_in2, 0.2605, 0.0005);
+  eq('v4 noz #1', opt.r.options[0].text, '11, 11, 10'); near('v4 noz #1 TFA', opt.r.options[0].TFA_in2, 0.2623, 0.0005); near('v4 noz #1 dP', opt.r.options[0].dPbit_psi, 1923, 3);
+  eq('v4 noz #2', opt.r.options[1].text, '12, 10, 10'); near('v4 noz #2 TFA', opt.r.options[1].TFA_in2, 0.2638, 0.0005);
+  const opt4 = D.optimizeNozzles({ Q_gpm: 335, MW: 12.8, targetDp_psi: 1950, numNozzles: 4, Cd: 0.95 });
+  eq('v4 noz 4-jet', opt4.ok && opt4.r.options[0].nozzles.length === 4, true);
+  eq('v4 noz small LCM warn', opt4.warnings.some((s) => /10\/32/.test(s)), true);
+  eq('v4 noz bad count', D.optimizeNozzles({ Q_gpm: 335, MW: 12.8, targetDp_psi: 1950, numNozzles: 1 }).ok, false); }
+{ const v32Well = D.wellVolumes({
+    holes: [{ type: 'casing', top: 0, bottom: 10786, id: 8.835 }, { type: 'open', top: 10786, bottom: 12031, id: 8.625 }],
+    string: [{ kind: 'dp', od: 4.5, id: 3.826, len: 11641 }, { kind: 'dc', od: 7.0, id: 2.25, len: 390 }],
+    pump: { mode: 'direct', output: 0.1194 }
+  });
+  const baseSS = { MW: 12.8, TVD: 12031, MD: 12031, R600: 53, R300: 34, R100: 21, R3: 8, segments: v32Well.r.segments, standLen_ft: 90, secPerStand: 45 };
+  eq('v4 ss requires pipeEnd', D.swabSurge(baseSS).ok, false);
+  const ssOpen = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'open' }));
+  eq('v4 ss open ok', ssOpen.ok, true); near('v4 ss vMax', ssOpen.r.vMax_fpm, 180, 1e-6);
+  near('v4 ss open dP', ssOpen.r.swabSurge_psi, 124.83, 0.5); near('v4 ss open dEMW', ssOpen.r.dEMW_ppg, 0.200, 0.002);
+  near('v4 ss open swab', ssOpen.r.swabEMW_ppg, 12.600, 0.002); near('v4 ss open surge', ssOpen.r.surgeEMW_ppg, 13.000, 0.002);
+  const ssClosed = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'closed', porePressure_ppg: 12.55, fracGrad_ppg: 13.10 }));
+  eq('v4 ss closed ok', ssClosed.ok, true); near('v4 ss closed dP', ssClosed.r.swabSurge_psi, 173.70, 0.5);
+  near('v4 ss closed swab', ssClosed.r.swabEMW_ppg, 12.522, 0.002); near('v4 ss closed surge', ssClosed.r.surgeEMW_ppg, 13.078, 0.002);
+  eq('v4 ss closed > open', ssClosed.r.swabSurge_psi > ssOpen.r.swabSurge_psi, true);
+  eq('v4 ss swab warn', ssClosed.warnings.some((s) => /risk of swabbing/.test(s)), true);
+  eq('v4 ss safe sec > 45', ssClosed.r.minSafeSecPerStand > 45, true);
+  const ssSafe = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'closed', secPerStand: ssClosed.r.minSafeSecPerStand, porePressure_ppg: 12.55, fracGrad_ppg: 13.10 }));
+  eq('v4 ss at safe sec ok', ssSafe.r.swabEMW_ppg > 12.55 && ssSafe.r.surgeEMW_ppg < 13.10, true);
+  eq('v4 ss tvd>md blocked', D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'open', TVD: 13000 })).ok, false); }
+
 // pure JS SHA-256 against Node crypto
 const nodeCrypto = require('crypto');
 for (const str of ['', 'abc', 'The quick brown fox', 'é ü 漢字 🧪', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000)]) {
@@ -223,6 +284,7 @@ eq('jcs', D.canonicalize({ b: 2, a: [1, { d: 1, c: 2 }], e: 'x' }), '{"a":[1,{"c
   eq('seal ok', (await D.verifyJob(job)).ok, true);
   job.n = 2; eq('seal tamper', (await D.verifyJob(job)).ok, false);
   const x = D.makeXlsx([{ name: 'T', rows: [['a', 'b'], ['x', 1.5]] }]); eq('xlsx zip sig', x[0] === 0x50 && x[1] === 0x4b, true);
-  require('fs').writeFileSync('/tmp/test.xlsx', Buffer.from(x));
+  const outXlsx = require('path').join(require('os').tmpdir(), 'test.xlsx');
+  require('fs').writeFileSync(outXlsx, Buffer.from(x));
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

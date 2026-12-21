@@ -17,7 +17,7 @@ Units: Q gpm, diameters in., velocity ft/min (V) or ft/s (jet), density ppg, len
 - Reynolds: `NRe,p = 15.467·Vp·D·ρ/μep`; `NRe,a = 15.467·Va·(D2−D1)·ρ/μea`. Laminar if ≤ 2,100, turbulent above. Warn within 10 % of 2,100.
 - Friction factor: laminar pipe `16/NRe`, laminar annulus `24/NRe`; turbulent `f = ((log10 n + 3.93)/50) / NRe^((1.75 − log10 n)/7)`.
 - Loss: `Ppipe = f·Vp²·ρ·L / (92,916·D)`; `Pann = f·Va²·ρ·L / (92,916·(D2−D1))`. Each interval of different diameter separately, then summed.
-- Surface equipment: equivalent length of 3.826 in. pipe: case 1 = 2,600 ft, case 2 = 946 ft, case 3 = 610 ft, case 4 = 424 ft (manual p. 5.24; extraction still to be checked against the page image).
+- Surface equipment: equivalent length of 3.826 in. pipe: case 1 = 2,600 ft, case 2 = 946 ft, case 3 = 610 ft, case 4 = 424 ft (**verified against M-I manual Rev. A-0, p. 5.24 / PDF p. 190**; top drives have no standard case).
 - Bit: `TFA = Σ π/4·(dn/32)²`; `Pbit = ρ·Q² / (12,031·Cd²·TFA²)`, Cd 0.95 (STANDARD, editable); jet velocity `0.3208·Q/TFA` ft/s; hydraulic hp `Q·P/1,714.3` (the same constant for bit and system); hp/in² `1.273·bit hp / bit size²`; impact force `ρ·Q·Vj/1,930.4` lb, per in² `1.273·force/bit size²`; % at bit = bit loss / total.
 - Required TFA: `TFAreq = Q·sqrt(ρ / (12,031·Cd²·Ptarget))`.
 - ECD: `ECD = ρ + Pann / (0.052 × TVD)`, TVD of the point of interest (bit by default).
@@ -89,4 +89,6 @@ With the annulus total of 213.36 psi (column B): ECD = 12.8 + 213.36 ÷ (0.052 �
 - Manual jet velocity constant 417.2; the exact value is 418.3 for 32nds, 0.26 % higher.
 - The manual's two bit pressure equations (156 nozzle form and the 10,858 TFA form) differ by 0.36 %. The app uses the TFA form with Cd shown.
 - The manual's hydraulics chapter gives no Bingham plastic pressure-loss equations. Bingham is excluded until you name a source.
-- Still to extract: surface equipment table (page 190, manual 5.24) and critical velocity equations (page 5.23).
+- Verified against PDF page images (`references/MI Mud Manual.pdf`, PDF p. 188–190 / manual p. 5.22–5.24):
+  - Surface equipment table (p. 5.24): Cases 1–4 (`2,600 / 946 / 610 / 424 ft` eq. of `3.826 in.` ID) confirmed verbatim.
+  - Critical velocity equations (p. 5.22–5.24): the two equation blocks for `Vcp` and `Vca` are misplaced onto p. 5.22 right column and print constants `38,727` (pipe) and `25,818` (annulus) — legacy `lb_f·s^n/100 ft²` (`Re ≈ 2,000`) constants that give `Re = 9,584` when used with Chapter 5's poise `K`. The app computes `Vc` and `Qc` by exact inversion of `NRe = 2,100` (`8,485.8` pipe / `5,657.2` annulus for poise `K`), and p. 5.23–5.24 prints `24.51` in `Qcp`/`Qca` while p. 5.22 prints `24.48` in `Vp`/`Va`.

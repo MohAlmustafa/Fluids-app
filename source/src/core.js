@@ -327,6 +327,21 @@ function pumpOutput(p) {
   const v100 = p.liner * p.liner * p.stroke / PUMP_K;
   return { ok: true, vstk: v100 * p.eff / 100, v100, source: 'calculated, triplex, ' + p.eff + ' % efficiency' };
 }
+function pumpTable7aCheck(liner, stroke, eff) {
+  if (!pos(liner) || !pos(stroke)) return result(['Enter the liner ID and stroke length.'], []);
+  const v100 = liner * liner * stroke / PUMP_K;
+  const v100ManualDiv = liner * liner * stroke / 4116;
+  const isStroke95Flag = Math.abs(stroke - 9.5) < 1e-6;
+  const v100_925 = isStroke95Flag ? liner * liner * 9.25 / PUMP_K : null;
+  const pctDiff925 = isStroke95Flag ? (v100_925 - v100) / v100 * 100 : 0;
+  const effOk = pos(eff) && eff <= 100;
+  const vstk = effOk ? v100 * eff / 100 : null;
+  const w = [];
+  if (isStroke95Flag) {
+    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + v100_925.toFixed(4) + ' bbl/stk at 100% vs ' + v100.toFixed(4) + ' bbl/stk for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
+  }
+  return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
+}
 function pitVolume(pits) {
   return (pits || []).reduce((s, p) => s + (pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
 }
@@ -409,10 +424,14 @@ function wellVolumes(i) {
   if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
   else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
   if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
+  if (i.pump && i.pump.mode === 'calc') {
+    const t7 = pumpTable7aCheck(i.pump.liner, i.pump.stroke, i.pump.eff);
+    if (t7.ok && t7.warnings.length) w.push(...t7.warnings);
+  }
   const r = { TD, bitDepth: bit, onBottom: Math.abs(bit - TD) < 1e-6, holeVolumeStringOut: holeTotal, stringCapacity: stringCap, annularVolume: annVol, belowBitVolume: below,
     holeVolumeStringIn: holeIn, displacement: disp, residual, surfaceVolume: surface, totalCirculating: tcv, vstk, pumpSource: pump.source, flow_bblmin: hasRate ? Q : null, gpm: hasRate ? Q * 42 : null,
     totalCirc: circ(tcv), holeCycle: circ(holeIn), bottomsUp: circ(annVol), surfaceToBit: circ(stringCap), gauge, tjOn: !!i.tjOn,
-    segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
+    segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, id: x.comp.id, disp: x.comp.disp, cap: x.comp.cap, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
     components: S.map((c) => ({ name: c.name || (c.od + ' in. ' + c.kind), kind: c.kind, od: c.od, id: c.id, len: c.len, cap: c.cap, disp: c.disp, capVol: c.cap * c.len, dispVol: c.disp * c.len, corrected: c.corrected, source: c.source || 'table' })),
     notes };
   return result(e, w, { type: 'volumes', r });
@@ -537,7 +556,7 @@ function makeXlsx(sheets) {
 
 /* ---------- Version 3: hydrostatic pressure, ECD, bit hydraulics, Power Law pressure losses (M-I Ch. 5 / API RP 13D 3rd Ed.) ---------- */
 const HYDRO_K = 0.052, BIT_K = 12031, HHP_K = 1714.3, NOZ_V_K = 0.3208, JET_IMP_K = 1 / 1930.4, V_K = 24.48, RE_FPM_K = 15.467, DP_FPM_K = 92916, AREA_INV = 1.273;
-const SURF_CASES = { 0: 0, 1: 2600, 2: 946, 3: 610, 4: 424 }; // eq. ft of 3.826 in. ID pipe (M-I manual p. 5.24; to verify vs page image)
+const SURF_CASES = { 0: 0, 1: 2600, 2: 946, 3: 610, 4: 424 }; // eq. ft of 3.826 in. ID pipe (verified M-I manual Rev. A-0, p. 5.24 / PDF p. 190)
 const HYD_NOTE = 'Quick estimate (Power Law, M-I Ch. 5 / API RP 13D 3rd Ed.). Excludes cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure and tool-joint/MWD/motor pressure losses. Review before use.';
 function parseNozzles(input) {
   if (Array.isArray(input)) return input.map(Number).filter((x) => pos(x));
@@ -650,7 +669,9 @@ function pipeLossPL(Q, MW, D, L, np, Kp_poise) {
   const Re = RE_FPM_K * vp_fpm * D * MW / mu_ep;
   const fr = plFriction(Re, np, 16);
   const dP = fr.f * vp_fpm * vp_fpm * MW * L / (DP_FPM_K * D);
-  return { vel_fpm: vp_fpm, mu_cP: mu_ep, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
+  const vc_fpm = Math.pow((2100 * 100 * Kp_poise) / (RE_FPM_K * 1.6 * MW), 1 / (2 - np)) * Math.pow((1.6 / D) * (3 * np + 1) / (4 * np), np / (2 - np));
+  const qc_gpm = vc_fpm * D * D / V_K;
+  return { vel_fpm: vp_fpm, vc_fpm, qc_gpm, mu_cP: mu_ep, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
 }
 function hydraulicsPowerLaw(i) {
   const e = [], w = [];
@@ -674,7 +695,9 @@ function hydraulicsPowerLaw(i) {
     const Re = RE_FPM_K * va_fpm * gap * MW / mu_ea;
     const fr = plFriction(Re, na, 24);
     const dP = fr.f * va_fpm * va_fpm * MW * len / (DP_FPM_K * gap);
-    return { from: s.from, to: s.to, len, label: s.pipe || (dp_in + ' in.'), holeId: dh_in, od: dp_in, vel_fpm: va_fpm, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
+    const vc_fpm = Math.pow((2100 * 100 * Ka_poise) / (RE_FPM_K * 2.4 * MW), 1 / (2 - na)) * Math.pow((2.4 / gap) * (2 * na + 1) / (3 * na), na / (2 - na));
+    const qc_gpm = vc_fpm * (dh_in * dh_in - dp_in * dp_in) / V_K;
+    return { from: s.from, to: s.to, len, label: s.pipe || (dp_in + ' in.'), holeId: dh_in, od: dp_in, vel_fpm: va_fpm, vc_fpm, qc_gpm, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
   });
   const totalAnn_psi = annSegs.reduce((sum, x) => sum + x.dP_psi, 0);
   const comps = (i.components || []).map((c) => Object.assign({ name: c.name || (c.od + ' in. ' + c.kind), len: c.len, id: c.id }, pipeLossPL(Q, MW, c.id, c.len, np, Kp_poise)));
@@ -695,7 +718,6 @@ function hydraulicsPowerLaw(i) {
     w.push('One or more intervals have a Reynolds number within 10% of 2,100 (transitional zone).');
   }
   if (annSegs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals are turbulent. Check hole-cleaning erosion and ECD sensitivity.');
-  if (surfLen > 0) w.push('Surface connection case ' + surfCase + ' (' + surfLen + ' ft eq. of 3.826 in. pipe) is from manual p. 5.24 (extraction pending page-image verification).');
   w.push(HYD_NOTE);
   return result(e, w, { type: 'hydraulics.powerLaw', safety: SAFETY, r: {
     MW, TVD, MD: i.MD || null, Q_gpm: Q, gradient_psiFt: hydro.r.gradient_psiFt, hydrostatic_psi: ph,
@@ -704,8 +726,139 @@ function hydraulicsPowerLaw(i) {
     bit, totalEstLoss_psi, pctHHP_ofEst: pctBitOfTotal } });
 }
 
+/* ---------- Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31) ---------- */
+function optimizeNozzles(i) {
+  const e = [], w = [];
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
+  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0 (ppg).');
+  if (!pos(i.targetDp_psi)) e.push('Enter a target bit pressure drop greater than 0 (psi).');
+  const nJets = i.numNozzles == null ? 3 : Math.round(Number(i.numNozzles));
+  if (!(Number.isInteger(nJets) && nJets >= 2 && nJets <= 8)) e.push('Number of nozzles must be between 2 and 8.');
+  const Cd = i.Cd == null ? 0.95 : i.Cd;
+  if (!(pos(Cd) && Cd <= 1)) e.push('Nozzle discharge coefficient (Cd) must be above 0 and at most 1.');
+  if (e.length) return result(e, w);
+  const tfaReq = i.Q_gpm * Math.sqrt(i.MW / (BIT_K * Cd * Cd * i.targetDp_psi));
+  const minSz = i.minSize || 7, maxSz = i.maxSize || 24, topN = i.topN || 5;
+  const seen = new Set(), cands = [];
+  // Generate unique non-increasing combinations with spread <= 2 (field practice, e.g. 11, 11, 10 or 12, 10, 10)
+  function gen(cur, minV, maxV) {
+    if (cur.length === nJets) {
+      const key = cur.join(',');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const b = bitHydraulics({ nozzles: cur, Q_gpm: i.Q_gpm, MW: i.MW, bitDia: i.bitDia, Cd, spp: i.spp });
+      if (!b.ok) return;
+      const r = b.r, tfaErr = (r.TFA_in2 - tfaReq) / tfaReq * 100;
+      cands.push({
+        nozzles: cur.slice(), text: cur.join(', '), spread: cur[0] - cur[cur.length - 1],
+        TFA_in2: r.TFA_in2, tfaDiff: Math.abs(r.TFA_in2 - tfaReq), tfaErr_pct: tfaErr,
+        dPbit_psi: r.dPbit_psi, dpErr_psi: r.dPbit_psi - i.targetDp_psi,
+        jetVelocity_fps: r.jetVelocity_fps, HHP_bit: r.HHP_bit, HSI: r.HSI,
+        impactForce_lbf: r.impactForce_lbf, impactForce_psi: r.impactForce_psi, pctSPP: r.pctHHP_bit
+      });
+      return;
+    }
+    const start = cur.length ? cur[cur.length - 1] : maxV;
+    for (let s = start; s >= minV; s--) { cur.push(s); gen(cur, minV, maxV); cur.pop(); }
+  }
+  for (let lo = minSz; lo <= maxSz; lo++) gen([], lo, Math.min(maxSz, lo + 2));
+  cands.sort((a, b) => (Math.abs(a.tfaDiff - b.tfaDiff) > 1e-9 ? a.tfaDiff - b.tfaDiff : a.spread - b.spread));
+  const options = cands.slice(0, topN);
+  if (!options.length) return result(['No valid nozzle combination found in range ' + minSz + '–' + maxSz + '/32 in.'], w);
+  const best = options[0];
+  if (best.nozzles[best.nozzles.length - 1] < 10) w.push('Closest nozzle size is under 10/32 in.: small nozzles may plug if LCM is pumped (M-I p. 5.28–5.29 — consider blanking one jet to use larger nozzles).');
+  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) exceeds 450 ft/s: risk of bit cutting-structure erosion (M-I p. 5.27 recommends 250–450 ft/s).');
+  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) is below 250 ft/s (M-I p. 5.27 recommends 250–450 ft/s).');
+  return result(e, w, { type: 'hydraulics.nozzleOpt', safety: SAFETY, r: {
+    Q_gpm: i.Q_gpm, MW: i.MW, targetDp_psi: i.targetDp_psi, numNozzles: nJets, Cd,
+    TFA_req_in2: tfaReq, options } });
+}
+const SWAB_NOTE = 'Method: M-I Mud Manual Ch. 5 (pp. 5.30–5.31, peak trip velocity 1.5× average, Power Law annular loss). Excludes pipe-wall clinging factor and gel-breaking inertia; verify against well margins before tripping.';
+function swabSurge(i) {
+  const e = [], w = [];
+  const hydro = hydrostaticPressure({ MW: i.MW, TVD: i.TVD, MD: i.MD });
+  if (!hydro.ok) e.push(...hydro.errors); else w.push(...hydro.warnings);
+  const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
+  if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
+  if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
+  if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0 (ft).');
+  if (!pos(i.secPerStand)) e.push('Enter a tripping time greater than 0 (seconds per stand).');
+  if (i.pipeEnd !== 'open' && i.pipeEnd !== 'closed') e.push('Choose open end or closed end for swab and surge. The app does not assume one.');
+  if (e.length) return result(e, w);
+
+  const MW = i.MW, TVD = i.TVD, ph = hydro.r.hydrostatic_psi, { na, Ka_poise } = rheo.r;
+  const closed = i.pipeEnd === 'closed';
+  const normSegs = [];
+  for (const s of i.segments) {
+    const dh = s.holeId, dp = s.od, len = s.to - s.from, gap = dh - dp;
+    const annCap = pos(s.annCap) ? s.annCap : (dh * dh - dp * dp) / K1029;
+    let disp = finite(s.disp) ? s.disp : null, cap = finite(s.cap) ? s.cap : null;
+    if (disp == null && pos(dp) && pos(s.id)) disp = (dp * dp - s.id * s.id) / K1029;
+    if (cap == null && pos(s.id)) cap = s.id * s.id / K1029;
+    if (closed && disp == null && pos(dp)) { disp = dp * dp / K1029; cap = 0; }
+    const dispUsed = closed ? (disp + (cap || 0)) : disp;
+    if (!(pos(dispUsed) && pos(annCap) && pos(gap) && pos(len))) {
+      return result(['Segment pipe displacement/capacity data is incomplete for swab and surge.'], w);
+    }
+    normSegs.push({ from: s.from, to: s.to, len, label: s.pipe || (dp + ' in.'), holeId: dh, od: dp, gap, annCap, dispUsed });
+  }
+  function evalAtPipeSpeed(vMax_fpm) {
+    let totalDp = 0;
+    const segs = normSegs.map((s) => {
+      const va = vMax_fpm * s.dispUsed / s.annCap; // M-I p. 5.30: V_MaxDrillstring * disp / annCap
+      const mu_ea = 100 * Ka_poise * Math.pow(2.4 * va / s.gap, na - 1) * Math.pow((2 * na + 1) / (3 * na), na);
+      const Re = RE_FPM_K * va * s.gap * MW / mu_ea;
+      const fr = plFriction(Re, na, 24);
+      const dP = fr.f * va * va * MW * s.len / (DP_FPM_K * s.gap);
+      totalDp += dP;
+      return { from: s.from, to: s.to, len: s.len, label: s.label, holeId: s.holeId, od: s.od, vel_fpm: va, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
+    });
+    const dEMW = totalDp / (HYDRO_K * TVD);
+    return { segs, totalDp, dEMW };
+  }
+  const vAvg_fpm = (i.standLen_ft / i.secPerStand) * 60;
+  const vMax_fpm = 1.5 * vAvg_fpm; // M-I p. 5.31
+  const ev = evalAtPipeSpeed(vMax_fpm);
+  const swabEMW = MW - ev.dEMW, surgeEMW = MW + ev.dEMW;
+  const swabBHP = ph - ev.totalDp, surgeBHP = ph + ev.totalDp;
+
+  const pp = pos(i.porePressure_ppg) ? i.porePressure_ppg : null;
+  const fg = pos(i.fracGrad_ppg) ? i.fracGrad_ppg : null;
+  const swabMargin = pp != null ? swabEMW - pp : null;
+  const surgeMargin = fg != null ? fg - surgeEMW : null;
+  let minSafeSecPerStand = null;
+  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + swabEMW.toFixed(3) + ' ppg) is at or below pore pressure (' + pp.toFixed(2) + ' ppg): risk of swabbing formation fluids. Increase seconds per stand.');
+  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + surgeEMW.toFixed(3) + ' ppg) reaches or exceeds fracture gradient (' + fg.toFixed(2) + ' ppg): risk of lost circulation. Increase seconds per stand.');
+  if (pp != null || fg != null) {
+    const allow = Math.min(pp != null ? MW - pp : Infinity, fg != null ? fg - MW : Infinity);
+    if (allow <= 0) {
+      w.push('Static mud weight (' + MW.toFixed(2) + ' ppg) is already outside the entered pore pressure / fracture gradient window.');
+    } else {
+      // Binary search for minimum whole seconds/stand keeping dEMW < allow
+      let lo = 1, hi = 3600;
+      if (evalAtPipeSpeed(1.5 * (i.standLen_ft / hi) * 60).dEMW < allow) {
+        for (let k = 0; k < 32; k++) {
+          const mid = (lo + hi) / 2;
+          if (evalAtPipeSpeed(1.5 * (i.standLen_ft / mid) * 60).dEMW >= allow) lo = mid; else hi = mid;
+        }
+        minSafeSecPerStand = Math.ceil(hi);
+      }
+    }
+  }
+  if (ev.segs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals reach turbulent flow during tripping.');
+  if (ev.segs.some((s) => s.nearCrit)) w.push('One or more annular intervals are within 10% of Re = 2,100 during tripping.');
+  w.push('Pipe end: ' + (closed ? 'closed end (float valve / plugged bit — metal displacement plus internal capacity).' : 'open end (free flow through pipe — metal displacement only).'));
+  w.push(SWAB_NOTE);
+  return result(e, w, { type: 'hydraulics.swabSurge', safety: SAFETY, r: {
+    MW, TVD, MD: i.MD || null, standLen_ft: i.standLen_ft, secPerStand: i.secPerStand, pipeEnd: i.pipeEnd,
+    vAvg_fpm, vMax_fpm, hydrostatic_psi: ph, swabSurge_psi: ev.totalDp, dEMW_ppg: ev.dEMW,
+    swabEMW_ppg: swabEMW, surgeEMW_ppg: surgeEMW, swabBHP_psi: swabBHP, surgeBHP_psi: surgeBHP,
+    porePressure_ppg: pp, fracGrad_ppg: fg, swabMargin_ppg: swabMargin, surgeMargin_ppg: surgeMargin,
+    minSafeSecPerStand, annSegments: ev.segs, rheology: rheo.r } });
+}
+
 root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
-  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE };
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
+  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

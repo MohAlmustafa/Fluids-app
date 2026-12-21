@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.3.2 (Phase 0, Version 1, Version 2, Version 3)
+DRILLING FLUIDS APP, version 0.4.0 (Phase 0, Version 1, Version 2, Version 3, Version 4.0)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -7,12 +7,25 @@ Open index.html in a browser to try it. To install it on a phone or laptop as an
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
 
-CHANGES IN 0.3.2 (BHA tools and more sizes)
-- Well and volumes: MWD/LWD, mud motor/RSS and stabilizer/jar/sub components with user-entered OD, ID and an optional tool label. Their internal pressure drop is NOT modelled; the Hydraulics screen warns to add the vendor value.
-- Size lists now keep the M-I Mud Manual rows first (unchanged, 29 casing, 16 drill pipe, 7 HWDP, 12 collar, 6 tubing, 35 hole sizes) and add extra common API sizes below, labelled [API] and saved as source "API table". These added rows are TYPICAL values: verify against the API tables or the manufacturer sheet before relying on them.
-- Hydraulics: clearer messages when the Well screen is incomplete, and a flow-rate override no longer needs a pump entered.
-- Test: casing row-count check now reads the M-I count (239 engine checks, 106 screen checks).
-- Service worker cache dfapp-v0.3.2.
+CHANGES IN 0.4.0 (Bit Nozzle Optimizer + Swab & Surge — M-I Ch. 5 pp. 5.27–5.31)
+- Added Bit Nozzle Optimizer (DF.optimizeNozzles) on the Hydraulics and ECD screen: supports 2–8 jets and four goals (Target ΔP bit, 65% of SPP for Max HHP, 50% of SPP for Max Impact Force, or Available = SPP − parasitic losses), lists top 5 closest 1/32 in. nozzle combinations with TFA, ΔP, %SPP, jet velocity and HSI, one-tap "Use" button to apply a combination, and M-I p. 5.27–5.29 advisories (jet velocity 250–450 ft/s, small nozzle < 10/32 in. LCM plugging risk).
+- Added Swab and Surge tripping pressure module (DF.swabSurge, M-I Mud Manual Rev. A-0 pp. 5.30–5.31): peak pipe speed 1.5x average, explicit open-end vs. closed-end choice (never assumed), per-interval Power Law annular velocity and pressure drop, Swab/Surge EMW and BHP, optional pore-pressure / fracture-gradient margin warnings, minimum safe trip time (sec/stand) solver, independent Save to results with STALE tracking, and works even when mud pumps are off.
+- Expanded source/tests/run.js and source/tests/ui.js for Bit Nozzle Optimizer and Swab/Surge.
+- Bumped service worker cache to dfapp-v0.4.0.
+
+CHANGES IN 0.3.3 (Table 7a cross-check, verified p. 5.24 surface cases & critical velocity, Hydraulics live refresh, expanded tests)
+- Verified M-I Mud Manual Rev. A-0 p. 5.24 surface equipment table (Cases 1–4: 2,600 / 946 / 610 / 424 ft eq. of 3.826 in. ID pipe) against PDF page image; removed the pending-verification flag and noted top drives have no standard case.
+- Verified M-I p. 5.22–5.24 critical velocity equations against PDF page images (documenting the manual's misplaced equation blocks and old lb·s^n/100 ft² constants 38,727 / 25,818 vs poise constants 8,485.8 / 5,657.2) and added exact Re = 2,100 critical velocity (Vc, ft/min) and critical flow rate (Qc, gpm) to every annular and drill-string interval on Hydraulics and ECD.
+- Added Table 7a triplex pump output cross-check (DF.pumpTable7aCheck) in the Pump card on Well and volumes: displays live 100% formula output and efficiency-adjusted output, and explicitly warns when stroke = 9.5 in. that the M-I Manual p. 9.13 printed 9.5 in. column is ~2.6% low and matches a 9.25 in. stroke (likely manual misprint).
+- Fixed Hydraulics and ECD live input-card refresh: "Measured depth (from Well screen)" now displays MD immediately even when the Well pump is blank, and live-updates along with flow-rate override, bit-diameter and Cd badges/placeholders during typing.
+- Expanded source/tests/ui.js with Hydraulics and ECD (app5.js, V3-2 to V3-5, critical velocity, blank pump + override, TVD > MD guard, sample fill, working, STALE, mobile layout), BHA tools, [API] pipe/casing sizes, and Table 7a cross-check coverage, plus matching engine tests in source/tests/run.js; switched test temp/file paths to cross-platform os.tmpdir() and pathToFileURL().
+- Bumped service worker cache to dfapp-v0.3.3.
+
+CHANGES IN 0.3.2 (Expanded pipe/casing/BHA tables + Hydraulics custom-entry fix)
+- Added 27 common API Spec 5CT casing/liner sizes (including 7 in. 29 lb/ft ID 6.184 in., 7 in. 20 lb/ft ID 6.456 in., 9 5/8 in. 32.3 lb/ft ID 9.001 in., etc.), 9 common API Spec 5DP drill pipe sizes, 7 drill collar sizes, and 8 open-hole sizes (including 26, 28, 36 in.). Original M-I Mud Manual rows remain first in exact order; added rows are grouped and marked [API].
+- Added MWD / LWD tool, Mud motor / RSS, and Stabilizer / Jar / Sub to the Drill string type dropdown with OD presets, optional tool label, and vendor ΔP warning (both on the Well screen and automatically on Hydraulics and ECD).
+- Fixed Hydraulics and ECD UX when Well data is incomplete or custom entries are used: shows exact missing-field error + "Go to Well and volumes" button instead of the generic "supply annular segments" message, and allows Flow rate override (gpm) to run even if pump liner/stroke on Well setup is incomplete.
+- Bumped service worker cache to dfapp-v0.3.2.
 
 CHANGES IN 0.3.1 (Aligned to docs/V3_TEST_CASES.md)
 - Hydraulics aligned to M-I Mud Manual Chapter 5 / API RP 13D 3rd Ed. formulas:

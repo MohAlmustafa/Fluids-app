@@ -1,7 +1,10 @@
 const { chromium } = require('playwright');
-const fs = require('fs'); const path = require('path');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const { pathToFileURL } = require('url');
 const D = require('../src/core.js');
-const URL = process.env.APP_URL || ('file://' + path.resolve(__dirname, '../dist/index.html'));
+const TMP = os.tmpdir();
+const rootIndex = path.resolve(__dirname, '../../index.html');
+const distIndex = path.resolve(__dirname, '../dist/index.html');
+const URL = process.env.APP_URL || pathToFileURL(fs.existsSync(rootIndex) ? rootIndex : distIndex).href;
 const ORIGIN = URL.startsWith('http') ? new (require('url').URL)(URL).origin : null;
 const outside = [];
 let pass = 0, fail = 0;
@@ -142,6 +145,38 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   // table selection fills OD and ID
   await page.click('[data-wact="addcomp"]'); const nn = (await page.$$('[data-wsel^="string."]')).length - 1; await page.selectOption('[data-wsel="string.' + nn + '"]', 't' + D.PIPE.drillPipe.findIndex((r) => r[0] === 5 && r[1] === 19.5)); ok('table fills id', (await page.inputValue('[data-w="string.' + nn + '.id"]')) === '4.276');
   await page.click('[data-wact="delcomp"][data-i="' + nn + '"]');
+  // Table 7a triplex pump cross-check (normal 12 in. vs flagged 9.5 in. stroke misprint)
+  let pc = await text('#pumpCheck');
+  ok('pump table7a 100%', pc.includes('0.1231 bbl/stk') && pc.includes('0.11697 bbl/stk') && !pc.includes('likely a manual misprint'), pc);
+  await page.fill('[data-w="pump.stroke"]', '9.5');
+  pc = await text('#pumpCheck'); wr = await text('#wellResults');
+  ok('pump table7a 9.5 warn', pc.includes('9.25 in. stroke') && pc.includes('0.0949 bbl/stk') && pc.includes('0.0975 bbl/stk') && wr.includes('Table 7a'), pc);
+  await page.fill('[data-w="pump.stroke"]', '12');
+  // [API] casing and open-hole additions
+  const csgOpts = await page.$$eval('[data-wsel="holes.0"] option', (os) => os.map((o) => o.textContent));
+  ok('api casing opts', csgOpts.some((x) => x.includes('7 in., 29 lb/ft, ID 6.184 [API]')), csgOpts.slice(-5).join('|'));
+  const ohOpts = await page.$$eval('[data-wsel="holes.2"] option', (os) => os.map((o) => o.textContent));
+  ok('api openhole opts', ohOpts.some((x) => x.includes('26 in. (26) [API]')), ohOpts.slice(-5).join('|'));
+  await page.click('[data-wact="addhole"]'); const nh = (await page.$$('[data-wsel^="holes."]')).length - 1;
+  await page.selectOption('[data-wopt="holes.' + nh + '.type"]', 'casing');
+  await page.selectOption('[data-wsel="holes.' + nh + '"]', 't' + D.PIPE.casing.findIndex((r) => r[0] === 7 && r[1] === 29));
+  ok('api casing fills id', (await page.inputValue('[data-w="holes.' + nh + '.id"]')) === '6.184');
+  await page.click('[data-wact="delhole"][data-i="' + nh + '"]');
+  // BHA tool components (MWD/LWD, Mud motor/RSS, Stabilizer/Jar/Sub)
+  const kindOpts = await page.$$eval('[data-wopt="string.0.kind"] option', (os) => os.map((o) => o.textContent));
+  ok('bha kind opts', ['MWD / LWD tool', 'Mud motor / RSS', 'Stabilizer / Jar / Sub'].every((x) => kindOpts.includes(x)), kindOpts.join('|'));
+  await page.click('[data-wact="addcomp"]'); const nb = (await page.$$('[data-wsel^="string."]')).length - 1;
+  await page.selectOption('[data-wopt="string.' + nb + '.kind"]', 'mwd');
+  await page.selectOption('[data-wsel="string.' + nb + '"]', 't' + D.PIPE.bhaOds.indexOf(4.75));
+  ok('bha od preset fills', (await page.inputValue('[data-w="string.' + nb + '.od"]')) === '4.75');
+  await page.fill('[data-w="string.' + nb + '.id"]', '2.25');
+  await page.fill('[data-w="string.' + nb + '.toolName"]', 'MWD + LWD');
+  await page.fill('[data-w="string.' + nb + '.len"]', '100');
+  await page.fill('[data-w="string.2.len"]', '900');
+  wr = await text('#wellResults');
+  ok('bha well note & name', (await text('.main')).includes('Internal ΔP across MWD/LWD sensors') && wr.includes('MWD + LWD (4 3/4 in.)'), wr.slice(-300));
+  await page.click('[data-wact="delcomp"][data-i="' + nb + '"]');
+  await page.fill('[data-w="string.2.len"]', '1000');
   await page.click('.rail [data-screen="mud"]');
   // Results: stale flow
   await page.click('.rail [data-screen="results"]');
@@ -152,15 +187,94 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.click('[data-act="recompute"]'); r = await text('.main');
   ok('preview', r.includes('Recompute preview') && r.includes('118.9') && r.includes('139.9') && r.includes('26.96'), r.slice(0, 600));
   await page.click('[data-act="confirmrecompute"]'); r = await text('.main'); ok('recomputed', r.includes('118.9') && r.includes('1 calculation changed') && r.includes('Weight-up with barite'), r.slice(0,700));
-  await page.screenshot({ path: '/tmp/ui_results.png' });
+  await page.screenshot({ path: path.join(TMP, 'ui_results.png') });
+  // Version 3: Hydraulics and ECD screen (blank pump + override + MD label refresh + MWD warning + V3-2..V3-5)
+  await page.click('.rail [data-screen="well"]');
+  await page.click('[data-wact="addcomp"]'); const nb2 = (await page.$$('[data-wsel^="string."]')).length - 1;
+  await page.selectOption('[data-wopt="string.' + nb2 + '.kind"]', 'mwd');
+  await page.selectOption('[data-wsel="string.' + nb2 + '"]', 't' + D.PIPE.bhaOds.indexOf(4.75));
+  await page.fill('[data-w="string.' + nb2 + '.id"]', '2.25');
+  await page.fill('[data-w="string.' + nb2 + '.toolName"]', 'MWD + LWD');
+  await page.fill('[data-w="string.' + nb2 + '.len"]', '100');
+  await page.fill('[data-w="string.2.len"]', '900');
+  await page.fill('[data-w="pump.liner"]', '');
+  await page.click('.rail [data-screen="hyd"]');
+  ok('hyd title', (await text('h1')).includes('Hydraulics and ECD'));
+  ok('hyd md shown with blank pump', (await text('#hydMdText')).includes('17,800 ft MD'), await text('#hydMdText'));
+  let hr = await text('#hydResults');
+  ok('hyd blank pump error + nav btn', hr.includes('Enter the liner ID and stroke length') && (await page.$('#hydResults [data-act="nav"][data-screen="well"]')) !== null, hr.slice(0, 300));
+  await page.fill('[data-h="q"]', '335'); await page.fill('[data-h="mw"]', '12.8'); await page.fill('[data-h="tvd"]', '17800');
+  await page.fill('[data-h="r600"]', '53'); await page.fill('[data-h="r300"]', '34');
+  hr = await text('#hydResults');
+  ok('hyd override runs + md live', (await text('#hydMdText')).includes('17,800 ft MD') && (await text('[data-hbadge="q"]')) === 'USER' && hr.includes('Equivalent circulating density'), hr.slice(0, 300));
+  ok('hyd mwd vendor dp warn', hr.includes('String includes MWD/LWD or mud motor/RSS'), hr.slice(0, 500));
+  await page.fill('[data-h="tvd"]', '19000'); hr = await text('#hydResults');
+  ok('hyd tvd>md blocked', hr.includes('cannot be greater than measured depth MD'), hr.slice(0, 300));
+  await page.click('[data-hact="fillsample"]');
+  ok('hyd fill from sample', (await page.inputValue('[data-h="mw"]')) === '16');
+  // Set up exact V3-2 well using M-I + [API] table sizes
+  await page.click('.rail [data-screen="well"]');
+  while ((await page.$$('[data-wact="delhole"]')).length) await page.click('[data-wact="delhole"]');
+  while ((await page.$$('[data-wact="delcomp"]')).length) await page.click('[data-wact="delcomp"]');
+  await addH('t' + D.PIPE.casing.findIndex((r) => r[0] === 9.625 && r[1] === 40), null, '0', '10786', { type: 'casing' });
+  await addH('t' + D.PIPE.openHole.indexOf(8.625), null, '10786', '12031', { type: 'open' });
+  await page.click('[data-wact="addcomp"]');
+  await page.selectOption('[data-wsel="string.0"]', 't' + D.PIPE.drillPipe.findIndex((r) => r[0] === 4.5 && r[1] === 16.6));
+  await page.fill('[data-w="string.0.len"]', '11641');
+  await page.click('[data-wact="addcomp"]');
+  await page.selectOption('[data-wopt="string.1.kind"]', 'dc');
+  await page.selectOption('[data-wsel="string.1"]', 't' + D.PIPE.collar.findIndex((r) => r[0] === 7 && r[1] === 117));
+  await page.fill('[data-w="string.1.len"]', '390');
+  await page.fill('[data-w="pump.liner"]', '6.5');
+  await page.click('.rail [data-screen="hyd"]');
+  ok('hyd v3-2 md', (await text('#hydMdText')).includes('12,031 ft MD'));
+  await page.fill('[data-h="mw"]', '12.8'); await page.fill('[data-h="tvd"]', '12031'); await page.fill('[data-h="q"]', '335');
+  await page.fill('[data-h="r600"]', '53'); await page.fill('[data-h="r300"]', '34'); await page.fill('[data-h="r100"]', '21'); await page.fill('[data-h="r3"]', '8');
+  await page.selectOption('#surfCase', '3');
+  await page.fill('[data-h="nozzles"]', '3x11'); await page.fill('[data-h="bitDia"]', '');
+  await page.fill('[data-h="spp"]', '3000'); await page.fill('[data-h="targetDp"]', '1950');
+  hr = await text('#hydResults');
+  ok('hyd v3-2 hydro & losses', hr.includes('8,008 psi') && hr.includes('41.54 psi') && hr.includes('1,070.67 psi') && hr.includes('210.69 psi'), hr.slice(0, 700));
+  ok('hyd v3-2 crit vel', hr.includes('Vc 228.0') && hr.includes('Qc 538 gpm') && hr.includes('Vc 266.6') && hr.includes('Qc 277 gpm'), hr);
+  ok('hyd v3-5 ecd', hr.includes('13.137 ppg'), hr.slice(0, 300));
+  ok('hyd v3-3 bit', hr.includes('0.2784 in²') && hr.includes('1,706.7 psi') && hr.includes('386.0 ft/s') && hr.includes('333.5 hp') && hr.includes('5.71 hp/in²') && hr.includes('857 lb'), hr.slice(0, 900));
+  ok('hyd v3-4 tfareq', hr.includes('0.2605 in²'), hr.slice(0, 900));
+  ok('hyd v4 nozzle opt list', hr.includes('Bit nozzle suggestions (3 jets)') && hr.includes('11, 11, 10') && hr.includes('0.2623 in²') && hr.includes('12, 10, 10'), hr);
+  await page.click('[data-hact="usenozzles"][data-noz="11, 11, 10"]');
+  ok('hyd v4 use nozzles', (await page.inputValue('[data-h="nozzles"]')) === '11, 11, 10' && (await text('#hydResults')).includes('1,922.7 psi'), (await text('#hydResults')).slice(0, 500));
+  await page.selectOption('#nozGoal', 'imp50');
+  ok('hyd v4 imp50 goal', (await text('#hydResults')).includes('50% of SPP (Max Impact)') && (await text('#hydResults')).includes('1,500 psi'));
+  await page.selectOption('#nozGoal', 'target'); await page.fill('[data-h="nozzles"]', '3x11'); hr = await text('#hydResults');
+  ok('hyd v3 advisories', hr.includes('above 5.0') && hr.includes('below 65%') && hr.includes('turbulent') && hr.includes('QUICK ESTIMATE') && hr.includes('not an approved procedure'), hr);
+  await page.click('[data-hact="working"]'); hr = await text('#hydResults');
+  ok('hyd working shown', hr.includes('The working') && hr.includes('Hydrostatic = 0.052'));
+  await page.click('[data-hact="working"]');
+  await page.click('[data-hact="save"]'); hr = await text('#hydResults');
+  ok('hyd saved', hr.includes('Saved to results as calc_0005'), hr.slice(0, 400));
+  // Version 4.0: Swab and surge UI (open vs closed, margins, save, STALE)
+  await page.fill('[data-h="ssSec"]', '45');
+  ok('hyd v4 ss asks end', (await text('#hydResults')).includes('Choose open end or closed end'));
+  await page.selectOption('#ssEnd', 'open'); hr = await text('#hydResults');
+  ok('hyd v4 ss open', hr.includes('180.0 ft/min') && hr.includes('±124.8 psi') && hr.includes('±0.200 ppg') && hr.includes('12.600 ppg') && hr.includes('13.000 ppg'), hr.slice(-800));
+  await page.selectOption('#ssEnd', 'closed'); await page.fill('[data-h="ssPP"]', '12.55'); await page.fill('[data-h="ssFG"]', '13.10');
+  hr = await text('#hydResults');
+  ok('hyd v4 ss closed + warn + safe', hr.includes('±173.7 psi') && hr.includes('12.522 ppg') && hr.includes('risk of swabbing') && hr.includes('Minimum safe trip time'), hr.slice(-900));
+  await page.click('[data-hact="saveswab"]');
+  ok('hyd v4 ss saved', (await text('#hydResults')).includes('Saved to results as calc_0006'));
+  await page.fill('[data-h="q"]', '350');
+  await page.click('.rail [data-screen="results"]'); rs = await text('#root');
+  ok('hyd stale', rs.includes('STALE') && rs.includes('Hydraulics and ECD (Power Law)') && rs.includes('Swab and surge (M-I Ch. 5)') && !rs.includes('Recompute Hydraulics'));
+  await page.click('.rail [data-screen="hyd"]'); await page.fill('[data-h="q"]', '335');
+  await page.click('.rail [data-screen="results"]');
   // Export job file
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportjob"]')]);
   const f = await dl.path(); const obj = JSON.parse(fs.readFileSync(f, 'utf8'));
   ok('job file name', /^JOB-0417_\d{4}-\d\d-\d\d\.dfjob\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
-  ok('job checksum', (await D.verifyJob(obj)).ok === true); ok('job calcs', obj.calculations.length === 4 && obj.schema === 'dfjob/1');
+  ok('job checksum', (await D.verifyJob(obj)).ok === true); ok('job calcs', obj.calculations.length === 6 && obj.schema === 'dfjob/1');
+  ok('job has hyd + swab calcs', obj.calculations.some((c) => c.type === 'hydraulics.powerLaw') && obj.calculations.some((c) => c.type === 'hydraulics.swabSurge'));
   ok('job history', obj.calculations[0].history.length === 1);
   // XLSX
-  const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportxlsx"]')]); fs.copyFileSync(await dx.path(), '/tmp/ui_export.xlsx'); ok('xlsx name', dx.suggestedFilename().endsWith('.xlsx'));
+  const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportxlsx"]')]); fs.copyFileSync(await dx.path(), path.join(TMP, 'ui_export.xlsx')); ok('xlsx name', dx.suggestedFilename().endsWith('.xlsx'));
   // PDF sheet content
   await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-act="exportpdf"]');
   const pa = await page.innerHTML('#printArea'); ok('print area', pa.includes('Calculation sheet') && pa.includes('JOB-0417') && pa.includes('not an approved procedure'));
@@ -178,20 +292,23 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   const [dp] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportjob"]')]); const pobj = JSON.parse(fs.readFileSync(await dp.path(), 'utf8'));
   ok('practice file', pobj.workspace === 'practice' && dp.suggestedFilename().startsWith('PRACTICE_'));
   // Import guards
-  fs.writeFileSync('/tmp/real.dfjob.json', JSON.stringify(obj)); page.on('dialog', (d) => d.accept());
-  await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', '/tmp/real.dfjob.json'); await page.waitForTimeout(300);
+  const realPath = path.join(TMP, 'real.dfjob.json'), tamPath = path.join(TMP, 'tam.dfjob.json'), pracPath = path.join(TMP, 'practice.dfjob.json');
+  fs.writeFileSync(realPath, JSON.stringify(obj)); page.on('dialog', (d) => d.accept());
+  await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', realPath); await page.waitForTimeout(300);
   ok('import guard real->practice', (await text('.main')).includes('real job file'));
-  await page.click('[data-act="mode"][data-mode="field"]'); const tam = JSON.parse(JSON.stringify(obj)); tam.label = 'TAMPERED'; fs.writeFileSync('/tmp/tam.dfjob.json', JSON.stringify(tam));
-  await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', '/tmp/tam.dfjob.json'); await page.waitForTimeout(300); ok('import tamper', (await text('.main')).includes('checksum does not match'));
-  fs.writeFileSync('/tmp/practice.dfjob.json', JSON.stringify(pobj)); await page.setInputFiles('#importFile', '/tmp/practice.dfjob.json'); await page.waitForTimeout(300); ok('import guard practice->real', (await text('.main')).includes('Practice files cannot be imported'));
-  await page.setInputFiles('#importFile', '/tmp/real.dfjob.json'); await page.waitForTimeout(400); ok('import ok', (await text('.main')).includes('imported and verified'));
+  await page.click('[data-act="mode"][data-mode="field"]'); const tam = JSON.parse(JSON.stringify(obj)); tam.label = 'TAMPERED'; fs.writeFileSync(tamPath, JSON.stringify(tam));
+  await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', tamPath); await page.waitForTimeout(300); ok('import tamper', (await text('.main')).includes('checksum does not match'));
+  fs.writeFileSync(pracPath, JSON.stringify(pobj)); await page.setInputFiles('#importFile', pracPath); await page.waitForTimeout(300); ok('import guard practice->real', (await text('.main')).includes('Practice files cannot be imported'));
+  await page.setInputFiles('#importFile', realPath); await page.waitForTimeout(400); ok('import ok', (await text('.main')).includes('imported and verified'));
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no requests outside the app origin', outside.length === 0, outside.join(' | '));
   // layouts
-  await page.setViewportSize({ width: 390, height: 844 }); await page.click('.tabs [data-screen="mud"]'); await page.screenshot({ path: '/tmp/ui_phone_mud.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.click('.tabs [data-screen="mud"]'); await page.screenshot({ path: path.join(TMP, 'ui_phone_mud.png'), fullPage: true });
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone no horizontal scroll', !hscroll);
-  await page.click('.tabs [data-screen="solids"]'); await page.screenshot({ path: '/tmp/ui_phone_solids.png', fullPage: true });
-  await page.setViewportSize({ width: 1280, height: 900 }); await page.click('.rail [data-screen="solids"]'); await page.screenshot({ path: '/tmp/ui_laptop_solids.png', fullPage: true });
+  await page.click('.tabs [data-screen="hyd"]');
+  const hscrollHyd = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone hyd no horizontal scroll', !hscrollHyd);
+  await page.click('.tabs [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_phone_solids.png'), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 }); await page.click('.rail [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_laptop_solids.png'), fullPage: true });
   // SHA-256 fallback when Web Crypto is missing (plain http on a LAN address, for example)
   const ctx2 = await browser.newContext({ acceptDownloads: true }); await ctx2.addInitScript(() => { Object.defineProperty(window.crypto, 'subtle', { get() { return undefined; } }); });
   const p2 = await ctx2.newPage(); await p2.goto(URL); await p2.waitForSelector('.app'); await p2.fill('#jobLabel', 'NOSUBTLE'); await p2.click('.rail [data-screen="results"]');

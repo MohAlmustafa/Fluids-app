@@ -134,11 +134,28 @@ function stringCard() {
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addcomp">Add string component</button></div></div>';
 }
+function pumpCheckHTML() {
+  const w = W(), p = w.pump;
+  if (p.mode !== 'calc') return '';
+  const liner = num(p.liner), stroke = num(p.stroke), eff = num(p.eff);
+  if (!(liner > 0 && stroke > 0)) return '';
+  const chk = DF.pumpTable7aCheck(liner, stroke, eff);
+  if (!chk.ok) return '';
+  const x = chk.r;
+  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + fmt(x.v100, 4) + ' bbl/stk</b></div>';
+  if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + fmt(x.vstk, 5) + ' bbl/stk</b></div>';
+  if (x.isStroke95Flag) {
+    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + fmt(x.v100_925, 4) + ' bbl/stk at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + fmt(x.v100, 4) + ' bbl/stk). Confirm actual stroke length.</span></div>';
+  } else {
+    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within 0.0006 bbl/stk, except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
+  }
+  return h;
+}
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
   const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, bbl/stk', { badge: badge('TYPICAL') }) + '<div class="cap">0.1194 bbl/stk is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
-    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, in.', { badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, in.', { badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') });
+    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, in.', { badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, in.', { badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
   return '<div class="card"><h2>Pump and rate</h2>' + mode + body + inp('spm', w.spm, 'Pump rate, strokes per minute', { badge: badge('F') }) + '</div>';
 }
 function surfaceCard() {
@@ -226,6 +243,7 @@ function opResults() {
 }
 function refresh() {
   const a = document.getElementById('wellResults'); if (a) a.innerHTML = resultsHTML();
+  const pc = document.getElementById('pumpCheck'); if (pc) pc.innerHTML = pumpCheckHTML();
   const o = opResults(), t = document.getElementById('wellTrip'), s = document.getElementById('wellSpot'); if (t) t.innerHTML = o.trip; if (s) s.innerHTML = o.spot;
 }
 
