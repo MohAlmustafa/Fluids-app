@@ -175,12 +175,12 @@ function packSelect() {
   return '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' +
     [['bag', bagLabel], ['sack', 'Sack (' + sk.text + ' ' + sk.u + ')'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>').join('') + '</select></div>' + (ag.key === 'other' && S.packChoice === 'bag' ? field('pack.other', 'Bag size for this agent (your choice)', { note: 'Set only by you. It is kept for next time.' }) : '');
 }
-function agentSelect(dryOnly) {
+function agentSelect(dryOnly, capText, labelText) {
   const salts = DF.TABLES.meta.filter((m) => m.available);
-  return '<div class="fld"><label class="lab" for="agentSel">Weighting agent</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting agents">' +
+  return '<div class="fld"><label class="lab" for="agentSel">' + esc(labelText || 'Weighting agent') + '</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting materials">' +
     A.AGENTS.map((a) => '<option value="' + a.key + '"' + (S.agent === a.key ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</optgroup>' +
     (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, from tables)">' + salts.map((m) => '<option value="salt:' + m.key + '"' + (S.agent === 'salt:' + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>').join('') + '</optgroup>') + '</select>' +
-    (dryOnly ? '<div class="cap">Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.</div>' : '<div class="cap">Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.</div>') + '</div>';
+    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.')) + '</div></div>';
 }
 function mudScreen() {
   const T = TABS[A.curTab()];
@@ -216,7 +216,9 @@ function mudScreen() {
       (S.slugMode === 'dryPipe' ? field('slug.vol', 'Slug volume pumped') : field('slug.Ldry', 'Desired dry pipe length')) +
       field('slug.pipeId', 'Drill pipe ID') +
       (hasDp ? '<div class="btns"><button class="btn btn-2 sm" data-act="slugpipe">Use top drill pipe ID from Well screen</button></div>' : '') +
-      field('sg', 'Barite SG (for building slug)');
+      agentSelect(true, 'Choose the weighting material used to build the slug (e.g., calcium carbonate in reservoir sections, barite, hematite, or custom SG).', 'Weighting material (for building slug)') +
+      field(A.agentSgId(), 'Weighting material SG (for building slug)', { note: A.dryAgent().note }) +
+      packSelect();
   } else if (S.tab === 'owr') {
     const hasSamples = S.job.samples && S.job.samples.length > 0;
     inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest sample</button></div>' : '') +
@@ -397,7 +399,7 @@ function onClick(ev) {
     if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
     setNotice('job', 'Deleted "' + lbl + '".'); persist();
   }
-  else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
+  else if (a === 'tab') { S.tab = t.dataset.tab; if ((S.tab === 'dump' || S.tab === 'slug') && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'slugmode') S.slugMode = t.dataset.m;
   else if (a === 'pilotmode') { S.pilotMode = t.dataset.m; entry('pilot.amt').u = t.dataset.m === 'liquid' ? 'mL' : 'g'; }

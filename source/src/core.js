@@ -919,13 +919,16 @@ function pipeSlug(i) {
   const utubeGain = Ldry * cap;
   const totalPitGain = slugVol + utubeGain;
   let build = null;
-  const sg = pos(i.sg) ? i.sg : 4.2;
-  const rho = sg * C.PPG_PER_SG;
-  if (i.Ws < rho) {
-    const Vagent = slugVol * diff / (rho - i.MW);
-    const Vbase = slugVol - Vagent;
-    const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
-    build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
+  if (pos(i.sg)) {
+    const sg = i.sg, rho = sg * C.PPG_PER_SG;
+    if (i.Ws < rho) {
+      const Vagent = slugVol * diff / (rho - i.MW);
+      const Vbase = slugVol - Vagent;
+      const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
+      build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
+    } else {
+      w.push('Slug weight (' + i.Ws.toFixed(2) + ' ppg) equals or exceeds weighting material density (' + rho.toFixed(2) + ' ppg): choose a heavier weighting material.');
+    }
   }
   if (diff < 0.5) w.push('Slug weight is less than 0.5 ppg above active mud weight: a large slug volume is required.');
   if (slugLen > 3000) w.push('Slug length (' + slugLen.toFixed(0) + ' ft) exceeds 3,000 ft: consider a heavier slug weight.');

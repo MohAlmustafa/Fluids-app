@@ -332,7 +332,10 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.click('[data-act="tab"][data-tab="slug"]');
   await page.fill('#f_W1', '12'); await page.fill('#f_slug\\.Ws', '14'); await page.fill('#f_slug\\.Ldry', '200'); await page.fill('#f_slug\\.pipeId', '3.826');
   r = await text('#results');
-  ok('v5 slug ui', r.includes('17.1 bbl') && r.includes('1,200 ft') && r.includes('2.8 bbl'), r.slice(0, 400));
+  ok('v5 slug ui', r.includes('17.1 bbl') && r.includes('1,200 ft') && r.includes('2.8 bbl') && (await text('.main')).includes('Weighting material SG (for building slug)'), r.slice(0, 400));
+  await page.selectOption('#agentSel', 'caco3'); r = await text('#results');
+  ok('v5.1 slug caco3', r.includes('calcium carbonate (SG 2.80)') && r.includes('1 MT calcium carbonate bag'), r.slice(0, 500));
+  await page.selectOption('#agentSel', 'barite');
   await page.click('[data-act="tab"][data-tab="owr"]');
   await page.fill('#f_V1', '500'); await page.fill('#f_owr\\.oil', '56'); await page.fill('#f_owr\\.water', '24'); await page.fill('#f_owr\\.target', '80');
   r = await text('#results');

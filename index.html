@@ -1168,13 +1168,16 @@ function pipeSlug(i) {
   const utubeGain = Ldry * cap;
   const totalPitGain = slugVol + utubeGain;
   let build = null;
-  const sg = pos(i.sg) ? i.sg : 4.2;
-  const rho = sg * C.PPG_PER_SG;
-  if (i.Ws < rho) {
-    const Vagent = slugVol * diff / (rho - i.MW);
-    const Vbase = slugVol - Vagent;
-    const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
-    build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
+  if (pos(i.sg)) {
+    const sg = i.sg, rho = sg * C.PPG_PER_SG;
+    if (i.Ws < rho) {
+      const Vagent = slugVol * diff / (rho - i.MW);
+      const Vbase = slugVol - Vagent;
+      const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
+      build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
+    } else {
+      w.push('Slug weight (' + i.Ws.toFixed(2) + ' ppg) equals or exceeds weighting material density (' + rho.toFixed(2) + ' ppg): choose a heavier weighting material.');
+    }
   }
   if (diff < 0.5) w.push('Slug weight is less than 0.5 ppg above active mud weight: a large slug volume is required.');
   if (slugLen > 3000) w.push('Slug length (' + slugLen.toFixed(0) + ' ft) exceeds 3,000 ft: consider a heavier slug weight.');
@@ -1270,7 +1273,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1555,14 +1558,14 @@ const TABS = {
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
   },
   slug: {
-    name: 'Pipe slug', get title() { return S.slugMode === 'dryPipe' ? 'Pipe slugging (dry pipe from volume)' : 'Pipe slugging (slug volume)'; }, pack: 'barite',
+    name: 'Pipe slug', get title() { return S.slugMode === 'dryPipe' ? 'Pipe slugging (dry pipe from volume)' : 'Pipe slugging (slug volume)'; }, pack: true,
     desc: 'Heavy mud slug pumped into drill pipe before tripping out dry. Uses hydrostatic U-tube balance (0.052 × MW × Ldry).',
-    ids: () => (S.slugMode === 'dryPipe' ? ['W1', 'slug.Ws', 'slug.vol', 'slug.pipeId', 'sg'] : ['W1', 'slug.Ws', 'slug.Ldry', 'slug.pipeId', 'sg']),
-    req() { return this.ids().filter((i) => i !== 'sg'); },
+    ids: () => (S.slugMode === 'dryPipe' ? ['W1', 'slug.Ws', 'slug.vol', 'slug.pipeId', agentSgId()] : ['W1', 'slug.Ws', 'slug.Ldry', 'slug.pipeId', agentSgId()]),
+    req() { return this.ids().filter((i) => i !== agentSgId()); },
     run() {
       return DF.pipeSlug({
         mode: S.slugMode, MW: val('W1'), Ws: val('slug.Ws'), Ldry: val('slug.Ldry'), slugVol_bbl: val('slug.vol'),
-        pipeId: val('slug.pipeId'), sg: val('sg') || 4.2, pack: { size: entry('pack.barite').v, unit: 'lb' }
+        pipeId: val('slug.pipeId'), sg: val(agentSgId()), pack: packVal()
       });
     },
     head: (r) => (S.slugMode === 'dryPipe' ? { big: fmt(r.r.dryPipe_ft, 0) + ' ft', note: 'dry pipe length' } : { big: fmt(r.r.slugVol_bbl, 1) + ' bbl', note: 'heavy slug volume' }),
@@ -1575,8 +1578,9 @@ const TABS = {
         ['Total pit gain (if pumped from separate slug tank)', fmt(x.totalPitGain_bbl, 1) + ' bbl']
       ];
       if (x.build) {
-        out.push(['To build slug: base mud + barite (SG ' + fmt(x.build.sg, 2) + ')', fmt(x.build.baseMud_bbl, 1) + ' bbl + ' + fmt(x.build.totalMass_MT, 2) + ' MT (' + fmt(x.build.totalMass_lb, 0) + ' lb)']);
-        if (x.build.pack) out.push(['Barite bags (' + packText('barite') + '), rounded up', String(x.build.pack.count)]);
+        out.push(['To build slug: base mud + ' + agentShort() + ' (SG ' + fmt(x.build.sg, 2) + ')', fmt(x.build.baseMud_bbl, 1) + ' bbl + ' + fmt(x.build.totalMass_MT, 2) + ' MT (' + fmt(x.build.totalMass_lb, 0) + ' lb)']);
+        const b = bagRow(x.build);
+        if (b) out.push(b);
       }
       return out;
     },
@@ -3127,12 +3131,12 @@ function packSelect() {
   return '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' +
     [['bag', bagLabel], ['sack', 'Sack (' + sk.text + ' ' + sk.u + ')'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>').join('') + '</select></div>' + (ag.key === 'other' && S.packChoice === 'bag' ? field('pack.other', 'Bag size for this agent (your choice)', { note: 'Set only by you. It is kept for next time.' }) : '');
 }
-function agentSelect(dryOnly) {
+function agentSelect(dryOnly, capText, labelText) {
   const salts = DF.TABLES.meta.filter((m) => m.available);
-  return '<div class="fld"><label class="lab" for="agentSel">Weighting agent</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting agents">' +
+  return '<div class="fld"><label class="lab" for="agentSel">' + esc(labelText || 'Weighting agent') + '</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting materials">' +
     A.AGENTS.map((a) => '<option value="' + a.key + '"' + (S.agent === a.key ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</optgroup>' +
     (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, from tables)">' + salts.map((m) => '<option value="salt:' + m.key + '"' + (S.agent === 'salt:' + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>').join('') + '</optgroup>') + '</select>' +
-    (dryOnly ? '<div class="cap">Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.</div>' : '<div class="cap">Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.</div>') + '</div>';
+    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.')) + '</div></div>';
 }
 function mudScreen() {
   const T = TABS[A.curTab()];
@@ -3168,7 +3172,9 @@ function mudScreen() {
       (S.slugMode === 'dryPipe' ? field('slug.vol', 'Slug volume pumped') : field('slug.Ldry', 'Desired dry pipe length')) +
       field('slug.pipeId', 'Drill pipe ID') +
       (hasDp ? '<div class="btns"><button class="btn btn-2 sm" data-act="slugpipe">Use top drill pipe ID from Well screen</button></div>' : '') +
-      field('sg', 'Barite SG (for building slug)');
+      agentSelect(true, 'Choose the weighting material used to build the slug (e.g., calcium carbonate in reservoir sections, barite, hematite, or custom SG).', 'Weighting material (for building slug)') +
+      field(A.agentSgId(), 'Weighting material SG (for building slug)', { note: A.dryAgent().note }) +
+      packSelect();
   } else if (S.tab === 'owr') {
     const hasSamples = S.job.samples && S.job.samples.length > 0;
     inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest sample</button></div>' : '') +
@@ -3349,7 +3355,7 @@ function onClick(ev) {
     if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
     setNotice('job', 'Deleted "' + lbl + '".'); persist();
   }
-  else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
+  else if (a === 'tab') { S.tab = t.dataset.tab; if ((S.tab === 'dump' || S.tab === 'slug') && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'slugmode') S.slugMode = t.dataset.m;
   else if (a === 'pilotmode') { S.pilotMode = t.dataset.m; entry('pilot.amt').u = t.dataset.m === 'liquid' ? 'mL' : 'g'; }

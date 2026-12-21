@@ -95,14 +95,14 @@ const TABS = {
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
   },
   slug: {
-    name: 'Pipe slug', get title() { return S.slugMode === 'dryPipe' ? 'Pipe slugging (dry pipe from volume)' : 'Pipe slugging (slug volume)'; }, pack: 'barite',
+    name: 'Pipe slug', get title() { return S.slugMode === 'dryPipe' ? 'Pipe slugging (dry pipe from volume)' : 'Pipe slugging (slug volume)'; }, pack: true,
     desc: 'Heavy mud slug pumped into drill pipe before tripping out dry. Uses hydrostatic U-tube balance (0.052 × MW × Ldry).',
-    ids: () => (S.slugMode === 'dryPipe' ? ['W1', 'slug.Ws', 'slug.vol', 'slug.pipeId', 'sg'] : ['W1', 'slug.Ws', 'slug.Ldry', 'slug.pipeId', 'sg']),
-    req() { return this.ids().filter((i) => i !== 'sg'); },
+    ids: () => (S.slugMode === 'dryPipe' ? ['W1', 'slug.Ws', 'slug.vol', 'slug.pipeId', agentSgId()] : ['W1', 'slug.Ws', 'slug.Ldry', 'slug.pipeId', agentSgId()]),
+    req() { return this.ids().filter((i) => i !== agentSgId()); },
     run() {
       return DF.pipeSlug({
         mode: S.slugMode, MW: val('W1'), Ws: val('slug.Ws'), Ldry: val('slug.Ldry'), slugVol_bbl: val('slug.vol'),
-        pipeId: val('slug.pipeId'), sg: val('sg') || 4.2, pack: { size: entry('pack.barite').v, unit: 'lb' }
+        pipeId: val('slug.pipeId'), sg: val(agentSgId()), pack: packVal()
       });
     },
     head: (r) => (S.slugMode === 'dryPipe' ? { big: fmt(r.r.dryPipe_ft, 0) + ' ft', note: 'dry pipe length' } : { big: fmt(r.r.slugVol_bbl, 1) + ' bbl', note: 'heavy slug volume' }),
@@ -115,8 +115,9 @@ const TABS = {
         ['Total pit gain (if pumped from separate slug tank)', fmt(x.totalPitGain_bbl, 1) + ' bbl']
       ];
       if (x.build) {
-        out.push(['To build slug: base mud + barite (SG ' + fmt(x.build.sg, 2) + ')', fmt(x.build.baseMud_bbl, 1) + ' bbl + ' + fmt(x.build.totalMass_MT, 2) + ' MT (' + fmt(x.build.totalMass_lb, 0) + ' lb)']);
-        if (x.build.pack) out.push(['Barite bags (' + packText('barite') + '), rounded up', String(x.build.pack.count)]);
+        out.push(['To build slug: base mud + ' + agentShort() + ' (SG ' + fmt(x.build.sg, 2) + ')', fmt(x.build.baseMud_bbl, 1) + ' bbl + ' + fmt(x.build.totalMass_MT, 2) + ' MT (' + fmt(x.build.totalMass_lb, 0) + ' lb)']);
+        const b = bagRow(x.build);
+        if (b) out.push(b);
       }
       return out;
     },
