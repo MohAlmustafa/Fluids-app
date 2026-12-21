@@ -327,6 +327,34 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   ok('v4.1 multi-job switch back', (await page.inputValue('#jobLabel')) === 'JOB-0417');
   await page.click('[data-act="deljob"]');
   ok('v4.1 multi-job delete', (await text('.main')).includes('Saved jobs (1)'));
+  // Version 5.0: Pipe Slugging, OWR Adjust, Pilot Test, 6-Speed Fann Sample + Timers, Shoe TVD & SVG visuals
+  await page.click('.rail [data-screen="mud"]');
+  await page.click('[data-act="tab"][data-tab="slug"]');
+  await page.fill('#f_W1', '12'); await page.fill('#f_slug\\.Ws', '14'); await page.fill('#f_slug\\.Ldry', '200'); await page.fill('#f_slug\\.pipeId', '3.826');
+  r = await text('#results');
+  ok('v5 slug ui', r.includes('17.1 bbl') && r.includes('1,200 ft') && r.includes('2.8 bbl'), r.slice(0, 400));
+  await page.click('[data-act="tab"][data-tab="owr"]');
+  await page.fill('#f_V1', '500'); await page.fill('#f_owr\\.oil', '56'); await page.fill('#f_owr\\.water', '24'); await page.fill('#f_owr\\.target', '80');
+  r = await text('#results');
+  ok('v5 owr ui', r.includes('200.0 bbl') && r.includes('700.0 bbl') && r.includes('80.0:20.0'), r.slice(0, 400));
+  await page.click('[data-act="tab"][data-tab="pilot"]');
+  await page.fill('#f_pilot\\.amt', '2.5'); r = await text('#results');
+  ok('v5 pilot dry ui', r.includes('2.50 lb/bbl') && r.includes('7.13 kg/m³') && r.includes('23'), r.slice(0, 400));
+  await page.click('[data-act="pilotmode"][data-m="liquid"]'); await page.fill('#f_pilot\\.amt', '5'); r = await text('#results');
+  ok('v5 pilot liq ui', r.includes('0.600 gal/bbl') && r.includes('300.0 gal') && r.includes('6'), r.slice(0, 400));
+  await page.click('.rail [data-screen="sample"]');
+  await page.fill('#f_s\\.r600', '53'); await page.fill('#f_s\\.r300', '34'); await page.fill('#f_s\\.r100', '21'); await page.fill('#f_s\\.r6', '10'); await page.fill('#f_s\\.r3', '8');
+  ok('v5 sample 6-speed derived', (await text('#sampleFann')).includes('PV 19.0 cP') && (await text('#sampleFann')).includes('YP 15.0') && (await text('#sampleFann')).includes('LSYP'));
+  await page.fill('#f_s\\.Pm', '2.5'); await page.fill('#f_s\\.Pf', '0.5'); await page.fill('#f_s\\.water', '60');
+  ok('v5 sample excess lime', (await text('#sampleLime')).includes('0.57 lb/bbl'));
+  await page.click('[data-act="ltimer"][data-sec="10"]');
+  ok('v5 sample lab timer', (await text('#labTimerOut')).includes('RUNNING') && (await text('#labTimerOut')).includes('00:10'));
+  await page.click('[data-act="ltimerstop"]');
+  await page.click('.rail [data-screen="well"]');
+  ok('v5 well svg schematic', (await page.$('#wellResults svg')) !== null);
+  await page.click('.rail [data-screen="hyd"]');
+  await page.click('[data-hact="fillshoe"]'); await page.fill('[data-h="shoeTVD"]', '10786'); await page.fill('[data-h="shoeFG"]', '13.05');
+  ok('v5 hyd shoe + mw window svg', (await text('#hydResults')).includes('ECD at casing shoe') && (await text('#hydResults')).includes('shoe fracture gradient') && (await page.$('#hydResults svg')) !== null);
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no requests outside the app origin', outside.length === 0, outside.join(' | '));
   // layouts

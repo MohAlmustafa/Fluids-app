@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.4.1 (Phase 0, Version 1, Version 2, Version 3, Version 4.1)
+DRILLING FLUIDS APP, version 0.5.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.0)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,15 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.5.0 (Pipe Slugging, OBM OWR/WPS Adjust, Pilot Test, 6-Speed Mud Lab + Timers, Shoe TVD & SVG Visuals)
+- Added Pipe Slugging tab in Mud math (DF.pipeSlug): forward (slug volume from desired dry pipe) and reverse (dry pipe from slug volume), hydrostatic drop, U-tube pit gain, total surface gain, barite needed to build slug, and one-tap pull of top drill pipe ID from Well screen.
+- Added OBM / SBM OWR & WPS Adjustment tab in Mud math (DF.adjustOWR): exact base oil volume to raise OWR or water/CaCl2 brine volume (with CaCl2 mass & sacks via M-I Ch. 11 polynomial) to lower OWR, final retort breakdown, estimated final MW, and one-tap fill from latest sample.
+- Added Pilot Test Converter tab in Mud math (DF.pilotTest): standard 350 mL API lab barrel (editable) for dry additives (g -> lb/bbl, kg/m3, total sacks) and liquid additives (mL -> % v/v, gal/bbl, L/m3, total drums).
+- Upgraded Mud samples (API RP 13B-1 / 13B-2): added 6-speed Fann dial readings (600/300/200/100/6/3) with auto-derived PV/YP/AV/LSYP (fed directly into Hydraulics without estimating R100), funnel viscosity, 30-min gel, API & HTHP fluid loss, filter cake, pH, Pf/Mf/Pm(Pom) with live Excess Lime (WBM 0.26*(Pm - Fw*Pf), OBM 1.295*Pom), Ca2+, sand content, depth MD, and interactive Lab Countdown Timers (10 s gel, 10 min gel, 30 min API FL).
+- Added Casing Shoe TVD check (Shoe MD, Shoe TVD, optional Shoe FG) on Hydraulics & ECD and Swab & Surge (auto-fill Shoe MD from deepest casing/liner, computes annular loss to shoe, Shoe ECD, Shoe Swab/Surge EMW, and fracture margin warning).
+- Added zero-dependency inline SVG engineering visuals: Wellbore & Drill String Schematic on Well and volumes, and Mud Weight Window chart (PP / Swab / MW / ECD / Shoe / Surge / FG) on Hydraulics and ECD.
+- Bumped service worker cache to dfapp-v0.5.0.
 
 CHANGES IN 0.4.1 (Multi-Job Manager, Dark Mode, Reference & Unit Converter, Tier-0 Audit Fixes)
 - Added Multi-Job Local Manager on Job setup: save, switch, add, clone, and delete multiple jobs/hole sections per workspace in IndexedDB (Field and Practice workspaces stay strictly isolated; backwards-compatible with single-job storage).

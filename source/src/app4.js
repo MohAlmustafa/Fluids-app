@@ -201,6 +201,51 @@ function summaryRows(x) {
   x.segments.forEach((s) => rows.push(['Annulus ' + fmt(s.from, 0) + ' to ' + fmt(s.to, 0) + ' ft, ' + s.pipe, fmt(s.annCap, 5) + ' bbl/ft, ' + fmt(s.annVol, 1) + ' bbl' + (s.velocity != null ? ', ' + fmt(s.velocity, 1) + ' ft/min' : '')]));
   return rows;
 }
+function wellSchematicSVG(x) {
+  const w = W();
+  if (!x || !x.TD || !w || !w.holes || !w.holes.length) return '';
+  const holes = w.holes.map(holeFrom).filter((h) => h.id > 0 && h.bottom > h.top).sort((a, b) => a.top - b.top);
+  if (!holes.length) return '';
+  const maxD = Math.max(...holes.map((h) => h.id), 1);
+  const TD = x.TD, cx = 115, topY = 18, H = 176, maxHalfW = 72;
+  const yOf = (d) => topY + (d / TD) * H;
+  const hwOf = (d) => Math.max(8, (d / maxD) * maxHalfW);
+  let g = '<line x1="' + (cx - maxHalfW - 14) + '" y1="' + topY + '" x2="' + (cx + maxHalfW + 14) + '" y2="' + topY + '" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>';
+  const marks = [{ d: 0, lbl: '0 ft' }];
+  holes.forEach((h) => {
+    const y1 = yOf(h.top), y2 = yOf(h.bottom), hw = hwOf(h.id);
+    const isOpen = h.type === 'open';
+    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (isOpen ? '#D9822B' : '#3A82D0') + '" fill-opacity="' + (isOpen ? '0.14' : '0.10') + '" stroke="' + (isOpen ? '#B87320' : '#2B79CE') + '" stroke-width="' + (isOpen ? '1.5' : '2.2') + '"' + (isOpen ? ' stroke-dasharray="4 3"' : '') + '/>';
+    if (!isOpen) {
+      // Casing/liner shoe triangles
+      g += '<polygon points="' + (cx - hw - 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
+      g += '<polygon points="' + (cx + hw + 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
+      marks.push({ d: h.bottom, lbl: fmt(h.bottom, 0) + ' ft (' + h.type + ')' });
+    }
+  });
+  // Drill string components
+  let z = 0;
+  const colMap = { dp: '#0B5CAD', hwdp: '#5C6BC0', dc: '#546E7A', mwd: '#D9822B', motor: '#C65D17', bha: '#8E6C2A', tubing: '#2E8B57' };
+  (x.components || []).forEach((c) => {
+    const y1 = yOf(z), y2 = yOf(z + c.len), hw = Math.max(3.5, (c.od / maxD) * maxHalfW);
+    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (colMap[c.kind] || '#0B5CAD') + '" fill-opacity="0.82" rx="1"/>';
+    z += c.len;
+  });
+  marks.push({ d: TD, lbl: 'TD ' + fmt(TD, 0) + ' ft' });
+  if (!x.onBottom) marks.push({ d: x.bitDepth, lbl: 'Bit ' + fmt(x.bitDepth, 0) + ' ft' });
+  // Deduplicate nearby depth labels
+  const seenY = [];
+  marks.sort((a, b) => a.d - b.d).forEach((m) => {
+    const y = yOf(m.d);
+    if (seenY.some((sy) => Math.abs(sy - y) < 12)) return;
+    seenY.push(y);
+    g += '<line x1="' + (cx + maxHalfW + 8) + '" y1="' + y.toFixed(1) + '" x2="' + (cx + maxHalfW + 18) + '" y2="' + y.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.45" stroke-width="1"/>';
+    g += '<text x="' + (cx + maxHalfW + 22) + '" y="' + (y + 3.5).toFixed(1) + '" font-size="10.5" fill="currentColor">' + esc(m.lbl) + '</text>';
+  });
+  return '<div class="card"><h2>Wellbore schematic</h2>' +
+    '<svg viewBox="0 0 340 212" role="img" aria-label="Wellbore and drill string schematic" style="width:100%;max-width:440px;height:auto;display:block">' + g + '</svg>' +
+    '<div class="cap">Solid blue wall = casing/liner; dashed amber = open hole; center column = drill string (amber = BHA/MWD/motor). Not to horizontal scale.</div></div>';
+}
 function resultsHTML() {
   const w = W();
   if (!w.holes.length || !w.string.length) return '<div class="card"><h2>Result</h2><div class="note">Add at least one hole interval and one string component to see the volumes.</div></div>';
@@ -215,6 +260,7 @@ function resultsHTML() {
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
+  h += wellSchematicSVG(x);
   h += '<div class="card"><h2>String components</h2>' + x.components.map((c) => '<div class="res"><span>' + esc(c.name) + ' (' + esc(c.source) + (c.corrected ? ', with tool joints' : '') + ')</span><span><b>' + fmt(c.len, 0) + ' ft, ' + fmt(c.cap, 5) + ' bbl/ft cap, ' + fmt(c.disp, 5) + ' bbl/ft disp</b></span></div>').join('') + '</div>';
   return h;
 }

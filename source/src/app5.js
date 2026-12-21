@@ -13,6 +13,7 @@ function defaultHyd() {
     mw: '', q: '', r600: '', r300: '', r100: '', r3: '', surfaceCase: '0',
     nozzles: '', bitDia: '', cd: '0.95', spp: '', targetDp: '', srcNote: '',
     nozCount: '3', nozGoal: 'target',
+    shoeMD: '', shoeTVD: '', shoeFG: '',
     ssStand: '90', ssSec: '', ssEnd: '', ssPP: '', ssFG: ''
   };
 }
@@ -22,6 +23,9 @@ function H() {
   const h = j.hyd;
   if (h.nozCount == null) h.nozCount = '3';
   if (h.nozGoal == null) h.nozGoal = 'target';
+  if (h.shoeMD == null) h.shoeMD = '';
+  if (h.shoeTVD == null) h.shoeTVD = '';
+  if (h.shoeFG == null) h.shoeFG = '';
   if (h.ssStand == null) h.ssStand = '90';
   if (h.ssSec == null) h.ssSec = '';
   if (h.ssEnd == null) h.ssEnd = '';
@@ -82,7 +86,8 @@ function computeHyd() {
     segments: well && !well.error ? well.segments : [],
     components: well && !well.error ? well.components : [],
     nozzles: h.nozzles, bitDia, Cd: Number.isFinite(cd) ? cd : 0.95,
-    spp: num(h.spp), targetDp: num(h.targetDp)
+    spp: num(h.spp), targetDp: num(h.targetDp),
+    shoeMD: num(h.shoeMD), shoeTVD: num(h.shoeTVD), shoeFG: num(h.shoeFG)
   });
   return { res, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
 }
@@ -97,7 +102,8 @@ function computeSwabSurge() {
     R600: num(h.r600), R300: num(h.r300), R100: num(h.r100), R3: num(h.r3),
     segments: geom ? geom.segments : [],
     standLen_ft: num(h.ssStand), secPerStand: num(h.ssSec), pipeEnd: h.ssEnd,
-    porePressure_ppg: num(h.ssPP), fracGrad_ppg: num(h.ssFG)
+    porePressure_ppg: num(h.ssPP), fracGrad_ppg: num(h.ssFG),
+    shoeMD: num(h.shoeMD), shoeTVD: num(h.shoeTVD), shoeFG: num(h.shoeFG)
   });
   return { active: true, res };
 }
@@ -163,6 +169,14 @@ function inputsCard() {
       '<select class="sel-lg" id="surfCase" data-hsel="surfaceCase">' +
         [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (2,600 ft eq. of 3.826 in.)'], ['2', 'Case 2 (946 ft eq. of 3.826 in.)'], ['3', 'Case 3 (610 ft eq. of 3.826 in.)'], ['4', 'Case 4 (424 ft eq. of 3.826 in.)']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
       '</select></div><div class="cap">Verified M-I manual p. 5.24 (kelly rigs; top drives have no standard case — typically 86 ft standpipe + 86 ft hose).</div></div>' +
+    '<div class="card"><h2>Casing shoe check (optional)</h2>' +
+      ((W() && W().holes && W().holes.some((x) => (x.type === 'casing' || x.type === 'liner') && num(x.bottom) > 0)) ? '<div class="btns"><button class="btn btn-2 sm" data-hact="fillshoe">Fill Shoe MD from deepest casing/liner</button></div>' : '') +
+      '<div class="two">' +
+        hydInp('shoeMD', h.shoeMD, 'Shoe MD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
+        hydInp('shoeTVD', h.shoeTVD, 'Shoe TVD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
+      '</div>' +
+      hydInp('shoeFG', h.shoeFG, 'Shoe fracture gradient, ppg (optional)', { badge: badge('F'), ph: 'e.g. 14.5' }) +
+      '<div class="cap">Checks ECD and Surge EMW at the casing shoe (usually the weakest point in open hole).</div></div>' +
     '<div class="card"><h2>Bit hydraulics and nozzle optimizer (optional)</h2>' +
       hydInp('nozzles', h.nozzles, 'Nozzles, 1/32 in.', { badge: badge('F'), text: true, ph: 'e.g. 12, 12, 12 or 3x12' }) +
       '<div class="two">' +
@@ -205,6 +219,10 @@ function summaryRows(x) {
     ['ECD (at TD)', fmt(x.ECD_ppg, 3) + ' ppg'],
     ['Circulating bottomhole pressure', fmt(x.BHP_circ_psi, 1) + ' psi']
   ];
+  if (x.shoe) {
+    rows.push(['ECD at casing shoe (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.ECD_ppg, 3) + ' ppg (ann loss ' + fmt(x.shoe.annLoss_psi, 1) + ' psi)']);
+    if (x.shoe.margin_ppg != null) rows.push(['Shoe margin below FG (' + fmt(x.shoe.FG_ppg, 2) + ' ppg)', (x.shoe.margin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.shoe.margin_ppg), 3) + ' ppg']);
+  }
   if (x.bit) {
     rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', fmt(x.bit.TFA_in2, 4) + ' in²']);
     rows.push(['Nozzle jet velocity', fmt(x.bit.jetVelocity_fps, 1) + ' ft/s']);
@@ -265,7 +283,54 @@ function swabSummaryRows(x) {
   if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + fmt(x.porePressure_ppg, 2) + ' ppg)', (x.swabMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.swabMargin_ppg), 3) + ' ppg']);
   if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + fmt(x.fracGrad_ppg, 2) + ' ppg)', (x.surgeMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.surgeMargin_ppg), 3) + ' ppg']);
   if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time (for PP–FG window)', '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
+  if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.swabEMW_ppg, 3) + ' / ' + fmt(x.shoe.surgeEMW_ppg, 3) + ' ppg']);
   return rows;
+}
+function mwWindowSVG(x, ssRes) {
+  if (!x) return '';
+  const ss = ssRes && ssRes.ok ? ssRes.r : null;
+  const h = H(), pp = num(h.ssPP), fgTD = num(h.ssFG), fgShoe = x.shoe && x.shoe.FG_ppg;
+  const fg = (fgTD > 0 && fgShoe > 0) ? Math.min(fgTD, fgShoe) : (fgTD > 0 ? fgTD : (fgShoe > 0 ? fgShoe : null));
+  const pts = [
+    { v: x.MW, lbl: 'MW', c: '#2B79CE', row: 0 },
+    { v: x.ECD_ppg, lbl: 'ECD', c: '#D9822B', row: 1 }
+  ];
+  if (x.shoe) pts.push({ v: x.shoe.ECD_ppg, lbl: 'Shoe', c: '#8E6C2A', row: 0 });
+  if (ss) {
+    pts.push({ v: ss.swabEMW_ppg, lbl: 'Swab', c: '#2E8B57', row: 1 });
+    pts.push({ v: ss.surgeEMW_ppg, lbl: 'Surge', c: '#C65D17', row: 0 });
+  }
+  if (pp > 0) pts.push({ v: pp, lbl: 'PP', c: '#B3261E', row: 0 });
+  if (fg > 0) pts.push({ v: fg, lbl: 'FG', c: '#B3261E', row: 1 });
+  const vals = pts.map((p) => p.v);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = Math.max(hi - lo, 0.4);
+  lo -= span * 0.2; hi += span * 0.2;
+  const x0 = 20, x1 = 340, Wb = x1 - x0, barY = 48, barH = 18;
+  const xOf = (v) => x0 + ((v - lo) / (hi - lo)) * Wb;
+  let g = '<rect x="' + x0 + '" y="' + barY + '" width="' + Wb + '" height="' + barH + '" rx="4" fill="#2E8B57" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.25"/>';
+  if (pp > 0) {
+    const xp = xOf(pp);
+    g += '<rect x="' + x0 + '" y="' + barY + '" width="' + Math.max(0, xp - x0).toFixed(1) + '" height="' + barH + '" rx="3" fill="#B3261E" fill-opacity="0.28"/>';
+  }
+  if (fg > 0) {
+    const xf = xOf(fg);
+    g += '<rect x="' + xf.toFixed(1) + '" y="' + barY + '" width="' + Math.max(0, x1 - xf).toFixed(1) + '" height="' + barH + '" rx="3" fill="#B3261E" fill-opacity="0.28"/>';
+  }
+  // Highlight circulating MW -> ECD span
+  const xMw = xOf(x.MW), xEcd = xOf(x.ECD_ppg);
+  g += '<rect x="' + Math.min(xMw, xEcd).toFixed(1) + '" y="' + (barY + 4) + '" width="' + Math.max(2, Math.abs(xEcd - xMw)).toFixed(1) + '" height="' + (barH - 8) + '" fill="#D9822B" fill-opacity="0.65" rx="2"/>';
+  pts.forEach((p) => {
+    const xp = xOf(p.v), up = p.row === 0;
+    const ly = up ? barY - 6 : barY + barH + 14;
+    const vy = up ? barY - 18 : barY + barH + 26;
+    g += '<line x1="' + xp.toFixed(1) + '" y1="' + (barY - 3) + '" x2="' + xp.toFixed(1) + '" y2="' + (barY + barH + 3) + '" stroke="' + p.c + '" stroke-width="2.2"/>';
+    g += '<text x="' + xp.toFixed(1) + '" y="' + ly + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + p.c + '">' + esc(p.lbl) + '</text>';
+    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + fmt(p.v, 2) + '</text>';
+  });
+  return '<div class="card"><h2>Mud weight window (ppg)</h2>' +
+    '<svg viewBox="0 0 360 104" role="img" aria-label="Mud weight window chart" style="width:100%;height:auto;display:block">' + g + '</svg>' +
+    '<div class="cap">Green = safe operating window; red zones = below Pore Pressure (kick/swab) or above Fracture Gradient (losses).</div></div>';
 }
 function swabSurgeHTML() {
   const ss = computeSwabSurge();
@@ -312,6 +377,7 @@ function resultsHTML() {
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
 
+  h += mwWindowSVG(x, computeSwabSurge().res);
   h += nozzleOptHTML(hyd);
 
   h += '<div class="card"><h2>Annular loss breakdown</h2>' +
@@ -379,7 +445,14 @@ function fillFromSample() {
   const s = samples[samples.length - 1], h = H();
   const f = s.fields || {};
   if (f.MW && Number.isFinite(f.MW.v)) h.mw = String(parseFloat(f.MW.v.toPrecision(6)));
-  if (f.PV && Number.isFinite(f.PV.v) && f.YP && Number.isFinite(f.YP.v)) {
+  if (f.r600 && Number.isFinite(f.r600.v) && f.r300 && Number.isFinite(f.r300.v)) {
+    h.r600 = String(parseFloat(f.r600.v.toPrecision(6)));
+    h.r300 = String(parseFloat(f.r300.v.toPrecision(6)));
+    h.r100 = (f.r100 && Number.isFinite(f.r100.v)) ? String(parseFloat(f.r100.v.toPrecision(6))) : '';
+    const r3v = (f.r3 && Number.isFinite(f.r3.v)) ? f.r3.v : (f.g10s && Number.isFinite(f.g10s.v) ? f.g10s.v : null);
+    h.r3 = r3v != null ? String(parseFloat(r3v.toPrecision(6))) : '';
+    h.srcNote = 'Loaded MW and measured Fann dial readings directly from Sample ' + s.n + '.';
+  } else if (f.PV && Number.isFinite(f.PV.v) && f.YP && Number.isFinite(f.YP.v)) {
     const pv = f.PV.v, yp = f.YP.v, t300 = pv + yp, t600 = t300 + pv, t100 = t300 - (2 / 3) * pv;
     h.r300 = String(parseFloat(t300.toPrecision(6)));
     h.r600 = String(parseFloat(t600.toPrecision(6)));
@@ -387,7 +460,7 @@ function fillFromSample() {
     if (f.g10s && Number.isFinite(f.g10s.v)) h.r3 = String(parseFloat(f.g10s.v.toPrecision(6)));
     h.srcNote = 'Loaded MW, Θ300 (PV+YP), Θ600 (Θ300+PV), estimated Θ100 (Θ300−⅔·PV)' + (f.g10s ? ' and initial gel as Θ3' : '') + ' from Sample ' + s.n + '. Replace with measured dial readings when available.';
   } else {
-    h.srcNote = 'Loaded MW from Sample ' + s.n + '. Enter R600 and R300 manually (sample had no PV/YP).';
+    h.srcNote = 'Loaded MW from Sample ' + s.n + '. Enter R600 and R300 manually (sample had no Fann or PV/YP).';
   }
   touch(); A.render();
 }
@@ -403,6 +476,7 @@ function swabSnap() {
   const h = H(), w = W();
   return {
     mw: h.mw, r600: h.r600, r300: h.r300, r100: h.r100, r3: h.r3,
+    shoeMD: h.shoeMD, shoeTVD: h.shoeTVD, shoeFG: h.shoeFG,
     ssStand: h.ssStand, ssSec: h.ssSec, ssEnd: h.ssEnd, ssPP: h.ssPP, ssFG: h.ssFG,
     well: w ? { tvd: w.tvd, holes: w.holes, string: w.string, tjOn: w.tjOn } : {}
   };
@@ -437,6 +511,10 @@ function onClick(ev) {
   if (a === 'save') { saveHyd(); A.persist(); A.render(); }
   else if (a === 'saveswab') { saveSwab(); A.persist(); A.render(); }
   else if (a === 'usenozzles') { H().nozzles = t.dataset.noz || ''; touch(); A.render(); }
+  else if (a === 'fillshoe') {
+    const cs = W() && W().holes ? W().holes.filter((x) => (x.type === 'casing' || x.type === 'liner') && num(x.bottom) > 0) : [];
+    if (cs.length) { const deep = Math.max(...cs.map((x) => num(x.bottom))); H().shoeMD = String(deep); touch(); A.render(); }
+  }
   else if (a === 'working') { S.showWorking = !S.showWorking; A.render(); }
   else if (a === 'fillsample') fillFromSample();
 }

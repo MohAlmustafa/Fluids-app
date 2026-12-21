@@ -269,7 +269,29 @@ eq('v3-2 fallback', D.powerLawParams({ R600: 53, R300: 34 }).r.annSource, 'R600/
   eq('v4 ss safe sec > 45', ssClosed.r.minSafeSecPerStand > 45, true);
   const ssSafe = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'closed', secPerStand: ssClosed.r.minSafeSecPerStand, porePressure_ppg: 12.55, fracGrad_ppg: 13.10 }));
   eq('v4 ss at safe sec ok', ssSafe.r.swabEMW_ppg > 12.55 && ssSafe.r.surgeEMW_ppg < 13.10, true);
-  eq('v4 ss tvd>md blocked', D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'open', TVD: 13000 })).ok, false); }
+  eq('v4 ss tvd>md blocked', D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'open', TVD: 13000 })).ok, false);
+  // Version 5.0: Casing shoe TVD check (hydraulics + swab/surge)
+  const hShoe = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 21, R3: 8, segments: v32Well.r.segments, components: v32Well.r.components, shoeMD: 10786, shoeTVD: 10786, shoeFG: 13.05 });
+  eq('v5 shoe hyd ok', hShoe.ok && hShoe.r.shoe != null, true);
+  near('v5 shoe ann loss', hShoe.r.shoe.annLoss_psi, hShoe.r.annSegments[0].dP_psi, 1e-6);
+  near('v5 shoe ECD', hShoe.r.shoe.ECD_ppg, 12.8 + hShoe.r.annSegments[0].dP_psi / (0.052 * 10786), 1e-6);
+  eq('v5 shoe FG warn', hShoe.warnings.some((s) => /shoe fracture gradient/.test(s)), true);
+  const ssShoe = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'closed', shoeMD: 10786, shoeTVD: 10786, shoeFG: 13.00 }));
+  eq('v5 shoe ss ok', ssShoe.ok && ssShoe.r.shoe != null && ssShoe.r.shoe.surgeEMW_ppg > 12.8, true); }
+// Version 5.0: Pipe Slugging, OBM OWR/WPS Adjustment, Pilot Test Converter
+{ const sl = D.pipeSlug({ MW: 12, Ws: 14, Ldry: 200, pipeId: 3.826, sg: 4.2, pack: { size: 1.5, unit: 'MT' } });
+  eq('v5 slug ok', sl.ok, true); near('v5 slug len', sl.r.slugLen_ft, 1200, 0.1); near('v5 slug vol', sl.r.slugVol_bbl, 17.064, 0.01); near('v5 slug utube', sl.r.utubeGain_bbl, 2.844, 0.01);
+  const slRev = D.pipeSlug({ mode: 'dryPipe', MW: 12, Ws: 14, slugVol_bbl: sl.r.slugVol_bbl, pipeId: 3.826 });
+  near('v5 slug rev Ldry', slRev.r.dryPipe_ft, 200, 0.05);
+  eq('v5 slug light blocked', D.pipeSlug({ MW: 12, Ws: 11.5, Ldry: 200, pipeId: 3.826 }).ok, false); }
+{ const owrUp = D.adjustOWR({ V1: 500, oilPct: 56, waterPct: 24, targetOWR: 80, MW: 14, rhoOil: 7.0 });
+  eq('v5 owr raise ok', owrUp.ok, true); near('v5 owr oil add', owrUp.r.oilAdd_bbl, 200, 0.1); near('v5 owr final V', owrUp.r.finalVol_bbl, 700, 0.1); near('v5 owr est MW', owrUp.r.estFinalMW_ppg, 12.0, 0.01);
+  const owrDn = D.adjustOWR({ V1: 500, oilPct: 64, waterPct: 16, targetOWR: 75, cacl2WtPct: 25, MW: 14, pack: { size: 1, unit: 'MT' } });
+  eq('v5 owr lower ok', owrDn.ok, true); near('v5 owr water add', owrDn.r.waterAdd_bbl, 26.667, 0.05); eq('v5 owr cacl2 > 0', owrDn.r.cacl2_lb > 0 && owrDn.r.brineAdd_bbl > owrDn.r.waterAdd_bbl, true); }
+{ const pd = D.pilotTest({ mode: 'dry', labAmt: 2.5, labVol_mL: 350, sysVol_bbl: 500, pack: { size: 25, unit: 'kg' } });
+  eq('v5 pilot dry ok', pd.ok, true); near('v5 pilot lb/bbl', pd.r.lbPerBbl, 2.5, 1e-9); near('v5 pilot kg/m3', pd.r.kgPerM3, 7.1325, 0.005); eq('v5 pilot sacks', pd.r.pack.count, 23);
+  const pl = D.pilotTest({ mode: 'liquid', labAmt: 5, labVol_mL: 350, sysVol_bbl: 500, drum_gal: 55 });
+  eq('v5 pilot liq ok', pl.ok, true); near('v5 pilot gal/bbl', pl.r.galPerBbl, 0.6, 1e-6); near('v5 pilot tot gal', pl.r.total_gal, 300, 0.1); eq('v5 pilot drums', pl.r.drums.count, 6); }
 
 // pure JS SHA-256 against Node crypto
 const nodeCrypto = require('crypto');

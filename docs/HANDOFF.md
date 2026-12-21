@@ -1,8 +1,8 @@
-# Drilling Fluids App — Handoff (v0.4.1)
+# Drilling Fluids App — Handoff (v0.5.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.4.1** (Version 1 + Version 2 + Version 3 + Version 4.1 Multi-Job, Dark Mode, Reference & Unit Converter).
-GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`ba77417`** for v0.4.0, local v0.4.1 ready to push).
+Current live version: **0.5.0** (Version 1–4 + Version 5.0 Slugging, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
+GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`138e63b`** for v0.4.1, local v0.5.0 ready to push).
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
 
@@ -14,8 +14,8 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 
 ```text
 DrillingFluidsApp/
-  index.html              # built single-file app (250,026 bytes locally)
-  sw.js                   # cache name: dfapp-v0.4.1 (stale-while-revalidate; bump every release)
+  index.html              # built single-file app (287,869 bytes locally)
+  sw.js                   # cache name: dfapp-v0.5.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -30,11 +30,11 @@ DrillingFluidsApp/
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.4.1', storage, state S, multi-job lists, register FIELDS
-      app2.js             # V1 mud math/solids tabs (+ unweightedLGS, OBM dilution guard), save, STALE (well/hyd/swab snapshots), recompute diff
-      app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, exports, import guards, events, init
-      app4.js             # V2 Well and volumes screen (holes, string + BHA tools, TVD, pump + Table 7a check, pits, TJ, ops)
-      app5.js             # V3/V4 Hydraulics, ECD, Bit Nozzle Optimizer & Swab/Surge screen
+      app1.js             # APP_VERSION='0.5.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
+      app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
+      app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
+      app5.js             # V3–V5 Hydraulics, ECD, Nozzle Optimizer, Swab/Surge, Casing Shoe TVD & SVG MW Window chart
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())
@@ -45,7 +45,7 @@ Build command on Windows:
 ```powershell
 py source\build.py
 ```
-Note: Node.js is not installed on this local Windows PC, so v0.4.1 was verified directly in headless Chromium against the built `index.html` (83/83 engine + DOM UI checks passing, zero runtime errors, and 390×844 phone layout verified across all 8 screens). Run `node source/tests/run.js` and `node source/tests/ui.js` in CI or a Node/Playwright environment when pushing.
+Note: Node.js is not installed on this local Windows PC, so v0.5.0 was verified directly in headless Chromium against the built `index.html` (104/104 engine + DOM UI + SVG checks passing, zero runtime errors). Run `node source/tests/run.js` and `node source/tests/ui.js` in CI or a Node/Playwright environment when pushing.
 
 CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online load (may require two opens because of stale-while-revalidate; saved jobs remain untouched).
 
@@ -129,6 +129,18 @@ CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online loa
 - **Dark / Night-Tour Mode** (`style.css`, `app3.js`): `Light` / `Dark` / `Auto` toggle in top bar persisted in `prefs.theme`; print-to-PDF forced crisp black-on-white.
 - **Reference & Units Screen** (`app6.js`): Oilfield Unit Converter (8 categories incl. `psi/ft` gradient and `g/350 mL` pilot), searchable M-I + `[API]` Pipe/Casing/Collar/Hole tables, and browsable M-I Salt/Brine tables.
 - **Tier-0 Code-Audit Fixes:** `saveSwab()` uses dedicated `swabSnapshot` (ignores circulating `q`/nozzles for STALE), `DF.dilution` receives active `oilBased` mud-type flag, `DF.unweightedLGS` exposed as "Unweighted freshwater mud check" card on Solids screen, stale draft copy and `HOSTING.md` cleaned up.
+
+### Version 5.0 (done — v0.5.0)
+- **Everyday Mud Math Additions** (`core.js`, `app2.js`, `app3.js`):
+  - **Pipe Slugging** (`DF.pipeSlug`): forward (volume from dry pipe) & reverse (dry pipe from volume), U-tube gain, total surface gain, barite build mass/bags, one-tap pull of top drill pipe ID from Well screen.
+  - **OBM/SBM OWR & WPS Adjustment** (`DF.adjustOWR`): base oil to raise OWR or fresh water / CaCl₂ brine (M-I Ch. 11 polynomial) to lower OWR, final retort breakdown, estimated final MW, one-tap fill from latest sample.
+  - **Pilot Test Converter** (`DF.pilotTest`): 350 mL API lab barrel (editable) for dry (`g` → `lb/bbl`, `kg/m³`, total sacks) and liquid (`mL` → `% v/v`, `gal/bbl`, `L/m³`, total drums).
+- **Expanded Mud Samples & Lab Timers** (`app1.js`, `app3.js`, `app5.js`):
+  - 6-speed Fann (`600/300/200/100/6/3`) with live derived `PV`, `YP`, `AV`, `LSYP` and direct exact dial import into Hydraulics (`fillFromSample`).
+  - API RP 13B lab fields: funnel viscosity, 30-min gel, API/HTHP fluid loss, filter cake, pH, `Pf/Mf/Pm(Pom)` with live Excess Lime (WBM `0.26×(Pm−Fw·Pf)`, OBM `1.295×Pom`), `Ca²⁺`, sand content, depth MD, plus countdown timers (`10 s Gel`, `10 min Gel`, `30 min API FL`).
+- **Casing Shoe TVD Check & Inline SVG Visuals** (`core.js`, `app4.js`, `app5.js`):
+  - Optional Shoe MD / Shoe TVD / Shoe FG on Hydraulics & Swab/Surge (`annLossToDepth` computes exact annular loss to shoe, Shoe ECD, Shoe Swab/Surge EMW, and fracture margin alert).
+  - Pure inline SVG **Wellbore & String Schematic** (`app4.js`) and **Mud Weight Window chart** (`app5.js`) — zero external libraries, Dark Mode + print safe.
   - Save to results uses `hydSnapshot` for STALE tracking (re-save to update).
 
 ---
@@ -159,7 +171,6 @@ Original **M-I Mud Manual (Rev. A-0, 1998) Tables 2–6** rows stay first in exa
 
 ## 4. Known limits & recommended next steps
 
-1. **Push `v0.4.1` to `MohAlmustafa/Fluids-app`**, test on a physical phone (open twice online to pick up `dfapp-v0.4.1`), and validate against one anonymized real well.
+1. **Push `v0.5.0` to `MohAlmustafa/Fluids-app`**, test on a physical phone (open twice online to pick up `dfapp-v0.5.0`), and validate against one anonymized real well.
 2. **Run `node source/tests/run.js` and `node source/tests/ui.js`** in a Node + Playwright environment to confirm the expanded suites end-to-end.
-3. **Next feature candidates (`v0.5.0`):** Pipe Slugging, OBM OWR & WPS Adjustment, Pilot Test Converter, Expanded Mud Samples (6-speed Fann `600/300/200/100/6/3` feeding Hydraulics directly, API/HTHP filtrate, pH, `Pf/Mf/Pm` & excess lime, lab timers), Casing Shoe TVD check + inline SVG Mud Weight Window & Wellbore Schematic.
-4. **Later roadmap (`v0.6.0+`):** Unified US/SI/CA/Hybrid units across V2–V4, Contamination & Chemical Dosing (M-I Ch. 10/11), Chemical Inventory & Daily Mud Cost (`$/bbl`, `$/ft`), API-style Daily Mud Report (DMR), Heavy completion brines (`CaBr2`/formates/TCT from reference tables), Cementing / balanced plug & cylindrical tanks.
+3. **Next feature candidates (`v0.6.0`):** Unified US/SI/CA/Hybrid units across V2–V4, Contamination & Chemical Dosing (verified from M-I Ch. 10/11: cement, anhydrite/Ca²⁺, CO₃²⁻/HCO₃⁻, H₂S), Chemical Inventory & Daily Mud Cost (`$/bbl`, `$/ft`), API-style Daily Mud Report (DMR) + Verifier, Heavy completion brines (`CaBr2`/formates/TCT from reference tables), Herschel–Bulkley + Hole Cleaning / Barite Sag, Cementing / balanced plug & cylindrical tanks.

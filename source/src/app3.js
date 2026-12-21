@@ -86,16 +86,69 @@ function sampleWarnHTML() {
   if (o === undefined || w === undefined || s === undefined) return '';
   const sum = o + w + s; return Math.abs(sum - 100) > 2 ? warnBox('Retort sum is ' + fmt(sum, 0) + '% (oil ' + fmt(o, 0) + ', water ' + fmt(w, 0) + ', solids ' + fmt(s, 0) + '). The tolerance is 2%. Recheck the readings before running solids analysis.') : '<div class="okb"><span class="ic">✓</span><span>Retort sum is ' + fmt(sum, 0) + '%.</span></div>';
 }
+function sampleFannHTML() {
+  const r600 = val('s.r600'), r300 = val('s.r300'), r6 = val('s.r6'), r3 = val('s.r3');
+  const bits = [];
+  if (r600 != null && r300 != null && r600 > r300) {
+    const pv = r600 - r300, yp = r300 - pv, av = r600 / 2;
+    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + fmt(yp, 1) + ' lb/100 ft², AV ' + fmt(av, 1) + ' cP');
+  }
+  if (r6 != null && r3 != null) bits.push('LSYP (2·Θ3−Θ6) ' + fmt(2 * r3 - r6, 1) + ' lb/100 ft²');
+  if (!bits.length) return '';
+  return '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b>' +
+    (r600 != null && r300 != null && r600 > r300 ? ' <button class="link" data-act="fann2pvyp">Fill PV & YP</button>' : '') + '</span></div>';
+}
+function sampleLimeHTML() {
+  const pm = val('s.Pm'), pf = val('s.Pf'), w = val('s.water');
+  const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
+  if (pm == null) return '';
+  if (obm) {
+    return '<div class="res"><span>Excess lime (OBM: 1.295 × Pom)</span><b>' + fmt(1.295 * pm, 2) + ' lb/bbl</b></div><div class="cap">Pom = mL of 0.1 N H₂SO₄ per 1 mL mud (half the titration volume of a 2 mL sample, API RP 13B-2).</div>';
+  }
+  if (pf != null && w != null) {
+    const ex = 0.26 * (pm - (w / 100) * pf);
+    return '<div class="res"><span>Excess lime (WBM: 0.26 × (Pm − Fw·Pf))</span><b>' + fmt(Math.max(0, ex), 2) + ' lb/bbl</b></div><div class="cap">API RP 13B-1 (0.02 N H₂SO₄ per mL sample; Fw = retort water fraction ' + fmt(w / 100, 2) + ').</div>';
+  }
+  return '';
+}
+let labInt = null;
+function fmtClock(sec) { const s = Math.max(0, Math.ceil(sec)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function labTimerHTML() {
+  const lt = S.labTimer;
+  if (!lt.total) return '<div class="cap">Tap a preset to start a lab countdown timer (10 s gel, 10 min gel, or 30 min API fluid loss).</div>';
+  if (lt.done) return '<div class="okb"><span class="ic">✓</span><span><b>' + esc(lt.label) + ' complete!</b> Take reading now.</span></div>';
+  return '<div class="res"><span><b>' + esc(lt.label) + '</b> ' + (lt.running ? '<span class="st st-cur">RUNNING</span>' : '<span class="st st-old">PAUSED</span>') + '</span><b style="font-size:20px">' + fmtClock(lt.remain) + '</b></div>';
+}
+function startLabTimer(sec, label) {
+  clearInterval(labInt);
+  S.labTimer = { running: true, remain: sec, total: sec, label, done: false };
+  labInt = setInterval(() => {
+    const lt = S.labTimer;
+    if (!lt.running) return;
+    lt.remain -= 1;
+    if (lt.remain <= 0) { lt.remain = 0; lt.running = false; lt.done = true; clearInterval(labInt); }
+    const el = document.getElementById('labTimerOut');
+    if (el) el.innerHTML = labTimerHTML();
+  }, 1000);
+}
+function stopLabTimer() { clearInterval(labInt); S.labTimer = { running: false, remain: 0, total: 0, label: '', done: false }; }
 function sampleScreen() {
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
+  const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
   const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-st="1" value="' + esc(S.sampleTime) + '"></div>' +
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
-      field('s.temp', 'Test temperature') + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
-    card('Mud properties', field('s.MW') + '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + '</div>' + field('s.MBT') +
-      (S.job.mud.type === 'water' ? '<div class="fld" style="opacity:.6"><div class="lab">Electrical stability</div><div class="note">Not used for water-based mud.</div></div>' : field('s.ES', 'Electrical stability', { note: 'Test at the same temperature each time. ES is a field check of emulsion stability, not a quality guarantee.' })));
-  const right = card('Retort', '<div class="two">' + field('s.oil') + field('s.water') + field('s.solids') + '<div class="fld"><div class="lab">Sum</div><div class="row"><div class="inp" id="retortSum" style="font-weight:700">' + (retortSum ? fmt(retortSum, 0) + ' %' : '—') + '</div></div></div></div><div id="sampleWarn">' + sampleWarnHTML() + '</div>' +
+      '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
+    card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
+      '<div class="cap">Enter 6-speed Fann readings below to feed exact dial readings directly into Hydraulics and ECD:</div>' +
+      '<div class="two">' + field('s.r600', 'Θ600 (600 rpm)') + field('s.r300', 'Θ300 (300 rpm)') + field('s.r200', 'Θ200 (200 rpm)') + field('s.r100', 'Θ100 (100 rpm)') + field('s.r6', 'Θ6 (6 rpm)') + field('s.r3', 'Θ3 (3 rpm)') + '</div>' +
+      '<div id="sampleFann">' + sampleFannHTML() + '</div>' +
+      '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + field('s.g30m') + field('s.MBT') + '</div>' +
+      (S.job.mud.type === 'water' ? '<div class="fld" style="opacity:.6"><div class="lab">Electrical stability</div><div class="note">Not used for water-based mud.</div></div>' : field('s.ES', 'Electrical stability', { note: 'Test at the same temperature each time. ES is a field check of emulsion stability, not a quality guarantee.' }))) +
+    card('Lab timers (API RP 13B)', '<div class="btns"><button class="btn btn-2 sm" data-act="ltimer" data-sec="10" data-lbl="10 s gel">10 s Gel</button><button class="btn btn-2 sm" data-act="ltimer" data-sec="600" data-lbl="10 min gel">10 min Gel</button><button class="btn btn-2 sm" data-act="ltimer" data-sec="1800" data-lbl="30 min API FL">30 min API FL</button><button class="btn btn-2 sm" data-act="ltimerstop">Reset</button></div><div id="labTimerOut">' + labTimerHTML() + '</div>');
+  const right = card('Retort & sand', '<div class="two">' + field('s.oil') + field('s.water') + field('s.solids') + '<div class="fld"><div class="lab">Sum</div><div class="row"><div class="inp" id="retortSum" style="font-weight:700">' + (retortSum ? fmt(retortSum, 0) + ' %' : '—') + '</div></div></div></div>' + field('s.sand', 'Sand content') + '<div id="sampleWarn">' + sampleWarnHTML() + '</div>' +
       why('Oil, water and solids from one retort must add up to the sample volume. A gap usually means a misread cup or lost fluid.')) +
+    card('Filtration & chemistry (API RP 13B)', '<div class="two">' + field('s.flApi') + field('s.flHthp') + field('s.cake') + field('s.pH') + field('s.Pf') + field('s.Mf') + field('s.Pm', obm ? 'Pom (mL 0.1 N / mL mud)' : 'Pm alkalinity') + field('s.Ca') + '</div><div id="sampleLime">' + sampleLimeHTML() + '</div>') +
     card('Chloride', '<div class="seg" style="align-self:flex-start"><span class="' + (S.basis === 'filtrate' ? 'on' : '') + '" data-act="basis" data-b="filtrate" role="button" tabindex="0">Filtrate</span><span class="' + (S.basis === 'whole' ? 'on' : '') + '" data-act="basis" data-b="whole" role="button" tabindex="0">Whole mud</span></div>' +
       field('s.Cl', 'Chloride (basis: mg/l of ' + (S.basis === 'filtrate' ? 'filtrate' : 'whole mud') + ')') + infoBox('Water-based mud uses mg/l of filtrate. For oil-based and synthetic mud, switch to whole mud and enter the whole-mud titration. Each calculation states which one it used.')) +
     '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update sample' : 'Save sample') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
@@ -156,6 +209,25 @@ function mudScreen() {
     inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1">' + DF.TABLES.meta.filter((x) => x.available).map((x) => '<option value="' + x.key + '"' + (S.brineSalt === x.key ? ' selected' : '') + '>' + esc(x.name + ' (' + x.formula + ')') + '</option>').join('') + '</select></div>' +
       field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' +
       '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', range ' + DF.TABLES[m.key][0][0] + ' to ' + DF.TABLES[m.key][DF.TABLES[m.key].length - 1][0] + ' % w/w; no extrapolation.</div>';
+  } else if (S.tab === 'slug') {
+    const hasDp = S.job.well && S.job.well.string && S.job.well.string.some((c) => c.kind === 'dp' && A.parseNum(c.id) > 0);
+    inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.slugMode === 'volume' ? 'on' : '') + '" data-act="slugmode" data-m="volume" role="button" tabindex="0">Find slug volume</span><span class="' + (S.slugMode === 'dryPipe' ? 'on' : '') + '" data-act="slugmode" data-m="dryPipe" role="button" tabindex="0">Find dry pipe</span></div>' +
+      '<div class="two">' + field('W1', 'Active mud weight') + field('slug.Ws', 'Slug weight') + '</div>' +
+      (S.slugMode === 'dryPipe' ? field('slug.vol', 'Slug volume pumped') : field('slug.Ldry', 'Desired dry pipe length')) +
+      field('slug.pipeId', 'Drill pipe ID') +
+      (hasDp ? '<div class="btns"><button class="btn btn-2 sm" data-act="slugpipe">Use top drill pipe ID from Well screen</button></div>' : '') +
+      field('sg', 'Barite SG (for building slug)');
+  } else if (S.tab === 'owr') {
+    const hasSamples = S.job.samples && S.job.samples.length > 0;
+    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest sample</button></div>' : '') +
+      field('V1', 'Initial mud volume') +
+      '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
+      '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
+      '<div class="two">' + field('W1', 'Current mud weight (optional)') + field('sol.rhoOil', 'Base oil density') + '</div>';
+  } else if (S.tab === 'pilot') {
+    inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.pilotMode === 'dry' ? 'on' : '') + '" data-act="pilotmode" data-m="dry" role="button" tabindex="0">Dry additive (g)</span><span class="' + (S.pilotMode === 'liquid' ? 'on' : '') + '" data-act="pilotmode" data-m="liquid" role="button" tabindex="0">Liquid additive (mL)</span></div>' +
+      '<div class="two">' + field('pilot.amt', S.pilotMode === 'liquid' ? 'Lab addition (mL)' : 'Lab addition (g)') + field('pilot.labVol', 'Lab sample volume (mL)') + '</div>' +
+      field('V1', 'Active system volume (optional, for total sacks/drums)');
   }
   const left = card(T.title, inputs) + (A.isSalt() ? '' : practiceCard(S.tab));
   return '<div class="pills" style="width:100%">' + pills + '</div><div class="col">' + left + '</div><div class="col" id="results">' + A.resultsHTML(A.curTab()) + '</div>';
@@ -327,6 +399,23 @@ function onClick(ev) {
   }
   else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
+  else if (a === 'slugmode') S.slugMode = t.dataset.m;
+  else if (a === 'pilotmode') { S.pilotMode = t.dataset.m; entry('pilot.amt').u = t.dataset.m === 'liquid' ? 'mL' : 'g'; }
+  else if (a === 'slugpipe') {
+    const dp = S.job.well && S.job.well.string && S.job.well.string.find((c) => c.kind === 'dp' && A.parseNum(c.id) > 0);
+    if (dp) setValue('slug.pipeId', A.parseNum(dp.id), 'in.');
+  } else if (a === 'owrsample') {
+    const s = S.job.samples && S.job.samples[S.job.samples.length - 1];
+    if (s && s.fields) {
+      if (s.fields.oil && Number.isFinite(s.fields.oil.v)) setValue('owr.oil', s.fields.oil.v, '% v/v');
+      if (s.fields.water && Number.isFinite(s.fields.water.v)) setValue('owr.water', s.fields.water.v, '% v/v');
+      if (s.fields.MW && Number.isFinite(s.fields.MW.v)) setValue('W1', s.fields.MW.v, 'ppg');
+    }
+  } else if (a === 'fann2pvyp') {
+    const r6 = val('s.r600'), r3 = val('s.r300');
+    if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
+  } else if (a === 'ltimer') { startLabTimer(Number(t.dataset.sec), t.dataset.lbl); }
+  else if (a === 'ltimerstop') { stopLabTimer(); }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
   else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : (t.dataset.t === 'synthetic' ? 'synthetic' : 'oil'); touch(); }
@@ -357,7 +446,7 @@ function syncOtherBag(id) {
 }
 function onInputEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
   else if (t.dataset.st) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }

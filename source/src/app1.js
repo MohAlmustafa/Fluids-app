@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.5.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -80,13 +80,42 @@ const FIELDS = {
   's.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
   's.solids': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort solids' },
   's.Cl': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Chloride' },
-  's.ES': { q: 'volt', u: 'V', label: 'F', name: 'Electrical stability' }
+  's.ES': { q: 'volt', u: 'V', label: 'F', name: 'Electrical stability' },
+  's.r600': { q: 'none', u: 'dial', label: 'L', name: 'Fann 600 rpm' },
+  's.r300': { q: 'none', u: 'dial', label: 'L', name: 'Fann 300 rpm' },
+  's.r200': { q: 'none', u: 'dial', label: 'L', name: 'Fann 200 rpm' },
+  's.r100': { q: 'none', u: 'dial', label: 'L', name: 'Fann 100 rpm' },
+  's.r6': { q: 'none', u: 'dial', label: 'L', name: 'Fann 6 rpm' },
+  's.r3': { q: 'none', u: 'dial', label: 'L', name: 'Fann 3 rpm' },
+  's.fv': { q: 'none', u: 's/qt', label: 'F', name: 'Funnel viscosity' },
+  's.g30m': { q: 'yp', u: 'lb/100 ft²', label: 'F', name: 'Gel, 30 min' },
+  's.flApi': { q: 'none', u: 'mL/30m', label: 'L', name: 'API fluid loss' },
+  's.flHthp': { q: 'none', u: 'mL/30m', label: 'L', name: 'HTHP fluid loss' },
+  's.cake': { q: 'none', u: '/32 in.', label: 'L', name: 'Filter cake' },
+  's.pH': { q: 'none', u: '', label: 'L', name: 'pH' },
+  's.Pf': { q: 'none', u: 'mL', label: 'L', name: 'Pf alkalinity' },
+  's.Mf': { q: 'none', u: 'mL', label: 'L', name: 'Mf alkalinity' },
+  's.Pm': { q: 'none', u: 'mL', label: 'L', name: 'Pm (WBM) / Pom (OBM)' },
+  's.Ca': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Calcium (Ca²⁺)' },
+  's.sand': { q: 'pctv', u: '% v/v', label: 'F', name: 'Sand content' },
+  's.depth': { q: 'length', u: 'ft', label: 'F', name: 'Sample depth (MD)' },
+  'slug.Ws': { q: 'density', u: 'ppg', label: 'TARGET', name: 'Slug weight' },
+  'slug.Ldry': { q: 'length', u: 'ft', label: 'TARGET', name: 'Desired dry pipe', def: 200 },
+  'slug.pipeId': { q: 'dia', u: 'in.', label: 'F', name: 'Drill pipe ID', def: 3.826 },
+  'slug.vol': { q: 'volume', u: 'bbl', label: 'F', name: 'Slug volume' },
+  'owr.oil': { q: 'pctv', u: '% v/v', label: 'F', name: 'Current retort oil' },
+  'owr.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Current retort water' },
+  'owr.target': { q: 'pct', u: '%', label: 'TARGET', name: 'Target oil % (OWR)', def: 80 },
+  'owr.cacl2': { q: 'pct', u: '%', label: 'TARGET', name: 'Target CaCl2 WPS (% w/w)', def: 25 },
+  'pilot.amt': { q: 'none', u: 'g', label: 'L', name: 'Lab addition' },
+  'pilot.labVol': { q: 'none', u: 'mL', label: 'STANDARD', name: 'Lab sample volume', def: 350, std: true }
 };
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
-  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
+  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false,
+  labTimer: { running: false, remain: 0, total: 0, label: '', done: false } };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
 function newJob(w) {
