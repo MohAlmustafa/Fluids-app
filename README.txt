@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.4.0 (Phase 0, Version 1, Version 2, Version 3, Version 4.0)
+DRILLING FLUIDS APP, version 0.4.1 (Phase 0, Version 1, Version 2, Version 3, Version 4.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.4.1 (Multi-Job Manager, Dark Mode, Reference & Unit Converter, Tier-0 Audit Fixes)
+- Added Multi-Job Local Manager on Job setup: save, switch, add, clone, and delete multiple jobs/hole sections per workspace in IndexedDB (Field and Practice workspaces stay strictly isolated; backwards-compatible with single-job storage).
+- Added Dark / Night-Tour Mode (Light / Dark / Auto toggle in top bar, persisted in prefs, print-to-PDF forced clean white).
+- Added Reference & units screen (app6.js): instant Oilfield Unit Converter (Density + hydrostatic psi/ft, Volume, Length, Pressure, Mass, Concentration including g/350 mL pilot, Flow rate, Temperature), searchable M-I + [API] Pipe/Casing/Collar/Hole tables with capacity & displacement, and browsable M-I Salt/Brine tables (Tables 10, 11, 13, 15, 16).
+- Tier-0 code-audit fixes:
+  - Fixed saveSwab() to use dedicated swabSnapshot (excluding circulating flow rate q and bit nozzles) so changing pump rate no longer falsely marks saved Swab & Surge results STALE.
+  - Wired active mud type (oil/synthetic) into DF.dilution so OBM OWR/salinity warnings display automatically.
+  - Exposed DF.unweightedLGS as an "Unweighted freshwater mud check" card on the Water-based Solids screen.
+  - Cleaned up stale "oil-based solids draft" copy and HOSTING.md cache reference.
+- Bumped service worker cache to dfapp-v0.4.1.
 
 CHANGES IN 0.4.0 (Bit Nozzle Optimizer + Swab & Surge — M-I Ch. 5 pp. 5.27–5.31)
 - Added Bit Nozzle Optimizer (DF.optimizeNozzles) on the Hydraulics and ECD screen: supports 2–8 jets and four goals (Target ΔP bit, 65% of SPP for Max HHP, 50% of SPP for Max Impact Force, or Available = SPP − parasitic losses), lists top 5 closest 1/32 in. nozzle combinations with TFA, ΔP, %SPP, jet velocity and HSI, one-tap "Use" button to apply a combination, and M-I p. 5.27–5.29 advisories (jet velocity 250–450 ft/s, small nozzle < 10/32 in. LCM plugging risk).
@@ -75,7 +86,7 @@ LIMITS OF THIS BUILD (read before relying on it)
 - Bingham Plastic is not included (no Bingham source in the manual).
 - Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
 - Well and Hydraulics screens use fixed oilfield units (in, ft, bbl, ppg, gpm, psi). Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
-- One job per workspace (job and practice). Export the job file to keep a copy; browser storage can be cleared by the device.
+- Multiple jobs per workspace (Field and Practice stored separately). Export the job file to keep a backup copy; browser storage can be cleared by the device.
 - English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF uses the browser print dialog.
 
 SOURCES

@@ -110,6 +110,60 @@ select.unit:after{display:none}
 .rowbox{border:1px solid #C9D1DB;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#F7F9FB}
 .rowhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+/* ---- reference tables ---- */
+.tbl-wrap{overflow-x:auto;border:1px solid #C9D1DB;border-radius:10px}
+.ref-tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.ref-tbl th,.ref-tbl td{padding:8px 10px;text-align:right;border-bottom:1px solid #E1E6EC;white-space:nowrap}
+.ref-tbl th:first-child,.ref-tbl td:first-child{text-align:left}
+.ref-tbl th{background:#F7F9FB;font-weight:700;color:#2B3846;position:sticky;top:0}
+.ref-tbl tr:last-child td{border-bottom:0}
+/* ---- dark / night-tour theme ---- */
+[data-theme="dark"] body,[data-theme="dark"]{background:#0D141C;color:#E6EDF5}
+[data-theme="dark"] .app{background:#0D141C;color:#E6EDF5}
+[data-theme="dark"] .rail{background:#090E14;border-right:1px solid #243242}
+[data-theme="dark"] .nav-i{color:#9FB0C3}
+[data-theme="dark"] .nav-i.on{background:#1F354D;color:#fff}
+[data-theme="dark"] .top,[data-theme="dark"] .tabs{background:#131E2A;border-color:#263647}
+[data-theme="dark"] .status{background:#101923;border-color:#263647}
+[data-theme="dark"] .card,[data-theme="dark"] .li{background:#162230;border-color:#2A3B4E;color:#E6EDF5}
+[data-theme="dark"] .li.sel{background:#1C3147}
+[data-theme="dark"] .lst,[data-theme="dark"] .tbl-wrap{border-color:#2A3B4E}
+[data-theme="dark"] .rowbox{background:#111B26;border-color:#2A3B4E}
+[data-theme="dark"] .inp,[data-theme="dark"] .sel-lg{background:#0D151E;border-color:#42566D;color:#E6EDF5}
+[data-theme="dark"] input.inp::placeholder{color:#7D91A6}
+[data-theme="dark"] .unit{background:#1C2B3A;border-color:#42566D;color:#E6EDF5}
+[data-theme="dark"] select.unit{color:#E6EDF5}
+[data-theme="dark"] .seg{border-color:#4A627A}
+[data-theme="dark"] .seg span{color:#C6D4E3}
+[data-theme="dark"] .seg .on{background:#3A82D0;color:#fff}
+[data-theme="dark"] .pill{background:#162230;border-color:#42566D;color:#D4E0EC}
+[data-theme="dark"] .pill.on{background:#3A82D0;border-color:#3A82D0;color:#fff}
+[data-theme="dark"] .chip{background:#162230;border-color:#2E4257;color:#D4E0EC}
+[data-theme="dark"] .chip-warn{background:#3A2A0A;border-color:#B88700;color:#FFD57A}
+[data-theme="dark"] .lab,[data-theme="dark"] .h3,[data-theme="dark"] .tab{color:#C6D4E3}
+[data-theme="dark"] .tab.on{background:#1F354D;color:#8CC4FF}
+[data-theme="dark"] .note,[data-theme="dark"] .cap{color:#9BB0C5}
+[data-theme="dark"] .res,[data-theme="dark"] .li,[data-theme="dark"] .ref-tbl th,[data-theme="dark"] .ref-tbl td{border-color:#253547}
+[data-theme="dark"] .ref-tbl th{background:#101923;color:#C6D4E3}
+[data-theme="dark"] .wk{background:#0D151E;color:#DCE7F2}
+[data-theme="dark"] .btn{background:#2B79CE;color:#fff}
+[data-theme="dark"] .btn-2{background:#162230;color:#7BB8FA;border-color:#3A82D0}
+[data-theme="dark"] .link{color:#7BB8FA}
+[data-theme="dark"] .b-F{background:#173554;color:#8CC4FF}
+[data-theme="dark"] .b-L{background:#2D1F4D;color:#CBB2FF}
+[data-theme="dark"] .b-C{background:#243241;color:#C6D4E3}
+[data-theme="dark"] .b-STANDARD{background:#113A38;color:#7CE0D8}
+[data-theme="dark"] .b-TYPICAL{background:#3E2C0B;color:#FFD27D}
+[data-theme="dark"] .b-TARGET{background:#2B79CE;color:#fff}
+[data-theme="dark"] .b-USER{background:#0D151E;color:#E6EDF5;border-color:#8BA2B8}
+[data-theme="dark"] .warn{background:#3A2A0A;border-color:#B88700;color:#FFD57A}
+[data-theme="dark"] .stop{background:#421717;border-color:#D9534F;color:#FFB8B5}
+[data-theme="dark"] .okb{background:#123622;border-color:#2E8B57;color:#8FE3B0}
+[data-theme="dark"] .info,[data-theme="dark"] .why{background:#142A42;border-color:#3A6B9E;color:#A8D2FF}
+[data-theme="dark"] .safe{background:#1A2634;border-color:#4A627A;color:#DCE7F2}
+[data-theme="dark"] .st-cur{background:#123622;color:#8FE3B0}
+[data-theme="dark"] .st-old{background:#3A2A0A;color:#FFD57A;border-color:#B88700}
+@media print{[data-theme="dark"] body,[data-theme="dark"]{background:#fff!important;color:#000!important}}
 </style>
 </head>
 <body>
@@ -1062,7 +1116,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1144,14 +1198,14 @@ const FIELDS = {
 };
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
 function newJob(w) {
   const t = new Date().toISOString();
-  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
+  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
     created: t, modified: t, language: 'en', constants: { ppgPerSg: C.PPG_PER_SG, galPerBbl: C.GAL_PER_BBL, kgPerLb: C.KG_PER_LB },
     tableVersions: { salt: DF.TABLES.source }, mud: { type: 'water' }, register: {}, samples: [], calculations: [], seq: { sample: 0, calc: 0 } };
 }
@@ -1192,7 +1246,19 @@ function changeUnit(id, u) {
 let pt = null;
 function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
 async function persist() {
-  const ok = await store.set('job:' + ws(), S.job); S.saved = ok;
+  const w = ws();
+  const list = S.jobLists[w];
+  if (list && S.job) {
+    const idx = list.findIndex((j) => j.id === S.job.id);
+    if (idx >= 0) list[idx] = S.job;
+    else list.push(S.job);
+  }
+  S.jobs[w] = S.job;
+  if (!S.prefs.activeJob) S.prefs.activeJob = {};
+  if (S.job) S.prefs.activeJob[w] = S.job.id;
+  const ok1 = await store.set('jobs:' + w, S.jobLists[w]);
+  const ok2 = await store.set('job:' + w, S.job);
+  S.saved = ok1 && ok2;
   await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
 }
 
@@ -1274,7 +1340,7 @@ const TABS = {
     name: 'Dilution', title: 'Dilution and mud weight reduction',
     desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
     ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
-    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd') }); },
+    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd'), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic' }); },
     head: (r) => ({ big: fmt(r.r.diluentVolume_bbl, 1) + ' bbl', note: 'diluent to add' }),
     rows: (r) => [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
     diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
@@ -1347,6 +1413,7 @@ function useSample(id) {
 /* ---------- saved calculations ---------- */
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
+  if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
@@ -1390,10 +1457,24 @@ function confirmRecompute(id) {
 /* ---------- results panel ---------- */
 const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
 const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+function unweightedCard() {
+  if (S.solSys !== 'water') return '';
+  const mw = val('sol.MW'), rhoL = val('sol.rhoLGS');
+  if (mw === undefined || rhoL === undefined) return '';
+  const u = DF.unweightedLGS({ MW: mw, rhoLGS: rhoL });
+  if (!u.ok) return '';
+  return '<div class="card"><h2>Unweighted freshwater mud check</h2>' +
+    '<div class="res"><span>Estimated low-gravity solids (no barite, salt or oil)</span><b>' + fmt(u.r.LGS_pct, 2) + ' % v/v</b></div>' +
+    '<div class="note">' + esc(u.warnings[0]) + ' Formula: 100 × (MW − 8.345) ÷ (ρ_LGS − 8.345).</div></div>';
+}
 function resultsHTML(tab) {
   const T = TABS[tab];
   const ids = T.req(); const missing = ids.filter((id) => val(id) === undefined).map((id) => FIELDS[id].name.toLowerCase());
-  if (missing.length) return '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+  if (missing.length) {
+    let empty = '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+    if (tab === 'solids') empty += unweightedCard();
+    return empty;
+  }
   const res = T.run();
   if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map(stopBox).join('') + '</div>';
   const learning = S.mode === 'learning';
@@ -1405,7 +1486,7 @@ function resultsHTML(tab) {
   h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
-  if (tab === 'solids') h += solidsExtra(res);
+  if (tab === 'solids') h += solidsExtra(res) + unweightedCard();
   if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
   return h;
 }
@@ -2145,9 +2226,17 @@ function onInput(ev) {
   else { H()[k] = t.value; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
   touch(); refresh();
 }
+function swabSnap() {
+  const h = H(), w = W();
+  return {
+    mw: h.mw, r600: h.r600, r300: h.r300, r100: h.r100, r3: h.r3,
+    ssStand: h.ssStand, ssSec: h.ssSec, ssEnd: h.ssEnd, ssPP: h.ssPP, ssFG: h.ssFG,
+    well: w ? { tvd: w.tvd, holes: w.holes, string: w.string, tjOn: w.tjOn } : {}
+  };
+}
 function saveSwab() {
   const ss = computeSwabSurge(); if (!ss.active || !ss.res || !ss.res.ok) return;
-  const x = ss.res.r, h = H(), inputs = {};
+  const x = ss.res.r, inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   add('s.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
   add('s.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
@@ -2163,7 +2252,7 @@ function saveSwab() {
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: '±' + fmt(x.dEMW_ppg, 3) + ' ppg', note: 'Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg' }, rows: swabSummaryRows(x) },
     warnings: ss.res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
-    hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
+    swabSnapshot: JSON.parse(JSON.stringify(swabSnap()))
   };
   S.job.calculations.push(rec); S.selCalc = rec.id; touch();
   S.notice = { screen: 'swab', text: 'Saved to results as ' + rec.id + '. If you change the well, TVD or tripping inputs later, the saved result shows STALE: save it again to update.' };
@@ -2185,7 +2274,259 @@ function onChange(ev) {
 document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
-A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd;
+A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap;
+})();
+
+/* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
+(function () {
+'use strict';
+const A = window.DFA;
+const { esc, fmt, parseNum } = A;
+const C = DF.C;
+const P = DF.PIPE;
+
+const CONV = {
+  density: {
+    name: 'Density',
+    units: [
+      ['ppg', 'lb/gal (ppg)', 1],
+      ['sg', 'SG (kg/L)', C.PPG_PER_SG],
+      ['kgm3', 'kg/m³', C.PPG_PER_SG / 1000],
+      ['lbft3', 'lb/ft³', 1 / 7.48052],
+      ['psift', 'psi/ft (0.052)', 1 / 0.052],
+      ['kpam', 'kPa/m', 0.3048 / (0.052 * 6.89475729)]
+    ],
+    dp: { ppg: 3, sg: 4, kgm3: 1, lbft3: 2, psift: 4, kpam: 3 }
+  },
+  volume: {
+    name: 'Volume',
+    units: [
+      ['bbl', 'bbl (oilfield)', 1],
+      ['m3', 'm³', 1 / C.M3_PER_BBL],
+      ['L', 'Liters (L)', 1 / (C.M3_PER_BBL * 1000)],
+      ['gal', 'US gal', 1 / C.GAL_PER_BBL],
+      ['ft3', 'ft³', 1 / 5.6145833]
+    ],
+    dp: { bbl: 2, m3: 3, L: 1, gal: 1, ft3: 2 }
+  },
+  length: {
+    name: 'Length',
+    units: [
+      ['ft', 'ft', 1],
+      ['m', 'm', 1 / 0.3048],
+      ['in', 'in.', 1 / 12],
+      ['mm', 'mm', 1 / 304.8]
+    ],
+    dp: { ft: 2, m: 3, in: 3, mm: 2 }
+  },
+  pressure: {
+    name: 'Pressure',
+    units: [
+      ['psi', 'psi', 1],
+      ['bar', 'bar', 14.5037738],
+      ['kPa', 'kPa', 1 / 6.89475729],
+      ['MPa', 'MPa', 1000 / 6.89475729],
+      ['kgcm2', 'kg/cm²', 14.2233433]
+    ],
+    dp: { psi: 1, bar: 2, kPa: 1, MPa: 3, kgcm2: 2 }
+  },
+  mass: {
+    name: 'Mass',
+    units: [
+      ['lb', 'lb', 1],
+      ['kg', 'kg', 1 / C.KG_PER_LB],
+      ['MT', 'Metric ton (MT)', 1000 / C.KG_PER_LB],
+      ['sk25', '25 kg sack', 25 / C.KG_PER_LB],
+      ['bb15', '1.5 MT big bag', 1500 / C.KG_PER_LB]
+    ],
+    dp: { lb: 1, kg: 2, MT: 3, sk25: 2, bb15: 2 }
+  },
+  conc: {
+    name: 'Concentration',
+    units: [
+      ['lbbbl', 'lb/bbl', 1],
+      ['kgm3', 'kg/m³ (g/L)', C.M3_PER_BBL / C.KG_PER_LB],
+      ['g350', 'g / 350 mL (pilot)', 1]
+    ],
+    dp: { lbbbl: 2, kgm3: 2, g350: 2 }
+  },
+  flow: {
+    name: 'Flow rate',
+    units: [
+      ['gpm', 'gpm (US)', 1],
+      ['bpm', 'bbl/min', C.GAL_PER_BBL],
+      ['lpm', 'L/min', 1 / 3.785411784],
+      ['m3h', 'm³/hr', 1000 / (3.785411784 * 60)]
+    ],
+    dp: { gpm: 1, bpm: 3, lpm: 1, m3h: 2 }
+  },
+  temp: {
+    name: 'Temperature',
+    units: [['F', '°F', 1], ['C', '°C', 1]],
+    dp: { F: 1, C: 1 }
+  }
+};
+
+const R = { cat: 'density', val: '12.8', from: 'ppg', pipeCat: 'casing', pipeQ: '', pipeSrc: 'all', salt: 'NaCl', saltQ: '' };
+
+function frac(x) {
+  const w = Math.floor(x + 1e-9), f = x - w;
+  for (const d of [2, 4, 8, 16, 32]) {
+    const n = Math.round(f * d);
+    if (Math.abs(f - n / d) < 0.0006) {
+      if (n === 0) return String(w);
+      if (n === d) return String(w + 1);
+      return (w ? w + ' ' : '') + n + '/' + d;
+    }
+  }
+  return String(x);
+}
+
+function refConvert(cat, v, fromKey) {
+  const def = CONV[cat];
+  if (!def || !Number.isFinite(v)) return [];
+  if (cat === 'temp') {
+    const fVal = fromKey === 'C' ? v * 9 / 5 + 32 : v;
+    const cVal = fromKey === 'C' ? v : (v - 32) * 5 / 9;
+    return [
+      { key: 'F', label: '°F', val: fVal, dp: 1 },
+      { key: 'C', label: '°C', val: cVal, dp: 1 }
+    ];
+  }
+  const src = def.units.find((u) => u[0] === fromKey) || def.units[0];
+  const canon = v * src[2];
+  return def.units.map((u) => ({ key: u[0], label: u[1], val: canon / u[2], dp: def.dp[u[0]] != null ? def.dp[u[0]] : 3 }));
+}
+
+function convResultsHTML() {
+  const n = parseNum(R.val);
+  if (!Number.isFinite(n)) return '<div class="note">Enter a number to convert across all units in this category.</div>';
+  return refConvert(R.cat, n, R.from).map((r) =>
+    '<div class="res"><span>' + esc(r.label) + (r.key === R.from ? ' <span class="b b-F">IN</span>' : '') + '</span><b>' + esc(fmt(r.val, r.dp)) + '</b></div>'
+  ).join('');
+}
+
+function converterCard() {
+  const def = CONV[R.cat];
+  const pills = Object.keys(CONV).map((k) =>
+    '<span class="pill' + (R.cat === k ? ' on' : '') + '" data-ract="cat" data-v="' + k + '" role="button" tabindex="0">' + esc(CONV[k].name) + '</span>'
+  ).join('');
+  return '<div class="card"><h2>Oilfield unit converter</h2>' +
+    '<div class="pills">' + pills + '</div>' +
+    '<div class="two">' +
+      '<div class="fld"><label class="lab" for="refVal">Value</label><input class="inp" id="refVal" data-ref="val" inputmode="decimal" value="' + esc(R.val) + '" placeholder="Enter value"></div>' +
+      '<div class="fld"><label class="lab" for="refFrom">From unit</label><select class="sel-lg" id="refFrom" data-rsel="from">' +
+        def.units.map((u) => '<option value="' + u[0] + '"' + (R.from === u[0] ? ' selected' : '') + '>' + esc(u[1]) + '</option>').join('') +
+      '</select></div>' +
+    '</div>' +
+    '<div id="refConvOut">' + convResultsHTML() + '</div>' +
+    '<div class="cap">Constants: 8.345 lb/gal per kg/L, 42 gal/bbl, 0.45359237 kg/lb, 0.1589873 m³/bbl, 0.052 psi/ft/ppg.</div></div>';
+}
+
+const PIPE_CATS = [['casing', 'Casing / Liner'], ['drillPipe', 'Drill pipe'], ['hwdp', 'HWDP'], ['collar', 'Drill collar'], ['tubing', 'Tubing'], ['openHole', 'Open hole']];
+
+function pipeTableHTML() {
+  const cat = R.pipeCat, rows = P[cat] || [], mi = (P.miCounts && P.miCounts[cat]) || rows.length;
+  const q = String(R.pipeQ || '').trim().toLowerCase();
+  const isOpen = cat === 'openHole';
+  const list = rows.map((r, i) => {
+    const isApi = i >= mi;
+    if (R.pipeSrc === 'mi' && isApi) return null;
+    if (R.pipeSrc === 'api' && !isApi) return null;
+    if (isOpen) {
+      const cap = r * r / 1029.4, txt = frac(r) + ' ' + r + ' ' + (isApi ? 'api' : 'm-i');
+      if (q && txt.toLowerCase().indexOf(q) < 0) return null;
+      return '<tr><td>' + esc(frac(r)) + ' in.</td><td>' + fmt(r, 3) + '</td><td>' + fmt(cap, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+    }
+    const od = r[0], wt = r[1], id = r[2], cap = id * id / 1029.4;
+    const disp = (cat === 'hwdp' && r[3] != null) ? r[3] : (od * od - id * id) / 1029.4;
+    const txt = frac(od) + ' ' + od + ' ' + wt + ' ' + id + ' ' + (isApi ? 'api' : 'm-i');
+    if (q && txt.toLowerCase().indexOf(q) < 0) return null;
+    return '<tr><td>' + esc(frac(od)) + '</td><td>' + esc(wt) + '</td><td>' + esc(id) + '</td><td>' + fmt(cap, 5) + '</td><td>' + fmt(disp, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+  }).filter(Boolean);
+  if (!list.length) return '<div class="note">No matching sizes for "' + esc(R.pipeQ) + '".</div>';
+  const head = isOpen
+    ? '<tr><th>Size</th><th>Dia (in.)</th><th>Cap (bbl/ft)</th><th>Src</th></tr>'
+    : '<tr><th>OD (in.)</th><th>Wt (lb/ft)</th><th>ID (in.)</th><th>Cap (bbl/ft)</th><th>Disp (bbl/ft)</th><th>Src</th></tr>';
+  return '<div class="cap">' + list.length + ' of ' + rows.length + ' sizes shown (divisor 1029.4; HWDP disp includes tool joints).</div>' +
+    '<div class="tbl-wrap" style="max-height:380px"><table class="ref-tbl"><thead>' + head + '</thead><tbody>' + list.join('') + '</tbody></table></div>';
+}
+
+function pipeCard() {
+  const pills = PIPE_CATS.map((c) =>
+    '<span class="pill' + (R.pipeCat === c[0] ? ' on' : '') + '" data-ract="pcat" data-v="' + c[0] + '" role="button" tabindex="0">' + esc(c[1]) + '</span>'
+  ).join('');
+  const srcSeg = '<div class="seg" style="align-self:flex-start">' +
+    [['all', 'All'], ['mi', 'M-I (1998)'], ['api', 'API']].map((s) =>
+      '<span class="' + (R.pipeSrc === s[0] ? 'on' : '') + '" data-ract="psrc" data-v="' + s[0] + '" role="button" tabindex="0">' + esc(s[1]) + '</span>'
+    ).join('') + '</div>';
+  return '<div class="card"><h2>Pipe, casing & hole tables</h2>' +
+    '<div class="pills">' + pills + '</div>' +
+    '<div class="two">' +
+      '<div class="fld"><label class="lab" for="refPipeQ">Search size, weight or ID</label><input class="inp" id="refPipeQ" data-ref="pipeQ" value="' + esc(R.pipeQ) + '" placeholder="e.g. 9 5/8, 29, 6.184"></div>' +
+      '<div class="fld"><div class="lab">Source filter</div>' + srcSeg + '</div>' +
+    '</div>' +
+    '<div id="refPipeOut">' + pipeTableHTML() + '</div></div>';
+}
+
+function saltTableHTML() {
+  const info = DF.saltInfo(R.salt), rows = DF.TABLES[R.salt] || [];
+  const q = String(R.saltQ || '').trim().toLowerCase();
+  const anion = DF.anionName(R.salt);
+  const body = rows.map((r) => {
+    const txt = r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[5];
+    if (q && txt.toLowerCase().indexOf(q) < 0) return null;
+    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + fmt(r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + fmt(r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : fmt(r[7], 1)) + '</td></tr>';
+  }).filter(Boolean);
+  if (!body.length) return '<div class="note">No matching rows for "' + esc(R.saltQ) + '".</div>';
+  return '<div class="cap">Table ' + info.table + ': ' + esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity (' + body.length + ' rows).</div>' +
+    '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>ppg</th><th>' + esc(anion) + ' mg/L</th><th>Salt lb/bbl</th><th>Water bbl</th><th>TCT °F</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
+    (info.note ? '<div class="note">' + esc(info.note) + '</div>' : '');
+}
+
+function saltCard() {
+  const salts = DF.TABLES.meta.filter((m) => m.available);
+  return '<div class="card"><h2>M-I salt & brine tables</h2>' +
+    '<div class="two">' +
+      '<div class="fld"><label class="lab" for="refSalt">Salt table</label><select class="sel-lg" id="refSalt" data-rsel="salt">' +
+        salts.map((m) => '<option value="' + m.key + '"' + (R.salt === m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ') — T' + m.table) + '</option>').join('') +
+      '</select></div>' +
+      '<div class="fld"><label class="lab" for="refSaltQ">Filter wt%, SG or ppg</label><input class="inp" id="refSaltQ" data-ref="saltQ" value="' + esc(R.saltQ) + '" placeholder="e.g. 10, 9.5, 1.1"></div>' +
+    '</div>' +
+    '<div id="refSaltOut">' + saltTableHTML() + '</div></div>';
+}
+
+function refScreen() {
+  return '<div class="col">' + converterCard() + saltCard() + '</div><div class="col">' + pipeCard() + '</div>';
+}
+
+document.addEventListener('input', (ev) => {
+  const t = ev.target; if (!t.dataset || t.dataset.ref === undefined) return;
+  const k = t.dataset.ref;
+  R[k] = t.value;
+  if (k === 'val') { const el = document.getElementById('refConvOut'); if (el) el.innerHTML = convResultsHTML(); }
+  else if (k === 'pipeQ') { const el = document.getElementById('refPipeOut'); if (el) el.innerHTML = pipeTableHTML(); }
+  else if (k === 'saltQ') { const el = document.getElementById('refSaltOut'); if (el) el.innerHTML = saltTableHTML(); }
+});
+document.addEventListener('change', (ev) => {
+  const t = ev.target; if (!t.dataset || t.dataset.rsel === undefined) return;
+  const k = t.dataset.rsel;
+  R[k] = t.value;
+  if (k === 'from') { const el = document.getElementById('refConvOut'); if (el) el.innerHTML = convResultsHTML(); }
+  else if (k === 'salt') { const el = document.getElementById('refSaltOut'); if (el) el.innerHTML = saltTableHTML(); }
+});
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest ? ev.target.closest('[data-ract]') : null; if (!t) return;
+  const a = t.dataset.ract, v = t.dataset.v;
+  if (a === 'cat' && CONV[v]) { R.cat = v; R.from = CONV[v].units[0][0]; A.render(); }
+  else if (a === 'pcat') { R.pipeCat = v; A.render(); }
+  else if (a === 'psrc') { R.pipeSrc = v; A.render(); }
+});
+document.addEventListener('keydown', (ev) => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-ract]')) { ev.preventDefault(); ev.target.click(); }
+});
+
+A.refScreen = refScreen; A.refConvert = refConvert; A.refState = R;
 })();
 
 /* Drilling Fluids App: UI part 3 (screens, events, exports, start-up). */
@@ -2200,8 +2541,13 @@ const PRACTICE = [
   { id: 'p2', name: 'Dilution: 500 bbl from 14.0 to 13.0 ppg with fresh water', tab: 'dilution', set: { V1: 500, W1: 14, W2: 13 }, ans: { label: 'Water to add', unit: 'bbl', get: (r) => r.r.diluentVolume_bbl, tol: 0.5 } },
   { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
 ];
-const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Volumes'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['mud', 'Mud math', 'Mud math'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
-const TITLES = { job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', results: 'Results and export' };
+const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['mud', 'Mud math', 'Mud'], ['solids', 'Solids analysis', 'Solids'], ['ref', 'Reference & units', 'Ref'], ['results', 'Results and export', 'Results']];
+const TITLES = { job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+function applyTheme() {
+  const pref = (S.prefs && S.prefs.theme) || 'light';
+  const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
 const learning = () => S.mode === 'learning';
 const why = (t) => (learning() ? '<div class="why">' + t + '</div>' : '');
 const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
@@ -2217,8 +2563,10 @@ function backupChip() {
 function shell(body) {
   const rail = NAV.map((n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>').join('');
   const tabs = NAV.map((n) => '<div class="tab' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
+  const th = (S.prefs && S.prefs.theme) || 'light';
   return '<div class="app"><nav class="rail" aria-label="Screens"><div class="brand">Drilling Fluids App</div>' + rail + '</nav><div class="main"><div class="top"><h1 class="title">' + TITLES[S.screen] + '</h1>' +
     '<div class="seg" role="group" aria-label="Mode"><span class="' + (learning() ? '' : 'on') + '" data-act="mode" data-mode="field" role="button" tabindex="0">Field</span><span class="' + (learning() ? 'on' : '') + '" data-act="mode" data-mode="learning" role="button" tabindex="0">Learning</span></div>' +
+    '<div class="seg" role="group" aria-label="Theme">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (th === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
     '<div class="seg" role="group" aria-label="Language"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div></div>' +
     (learning() ? '<div class="practice">PRACTICE MODE: numbers here are not real well data. Exports are marked PRACTICE.</div>' : '') +
     '<div class="status"><span class="chip"><span class="dot"></span>Offline ready</span><span id="chipSaved">' + savedChip() + '</span><span id="chipBackup">' + backupChip() + '</span></div>' +
@@ -2226,18 +2574,38 @@ function shell(body) {
 }
 
 /* ---------- screens ---------- */
+function savedJobsCard() {
+  const w = ws(), list = S.jobLists[w] || [];
+  const mudNames = { water: 'WBM', oil: 'OBM', synthetic: 'SBM', brine: 'Brine' };
+  const rows = list.map((j) => {
+    const active = S.job && j.id === S.job.id;
+    const lbl = j.label || (learning() ? 'PRACTICE' : 'Untitled job');
+    const meta = (mudNames[j.mud && j.mud.type] || 'WBM') + ' · ' + ((j.calculations && j.calculations.length) || 0) + ' calcs · ' + new Date(j.modified || j.created).toLocaleDateString();
+    return '<div class="li' + (active ? ' sel' : '') + '">' +
+      '<span><b>' + esc(lbl) + '</b> ' + (active ? '<span class="st st-cur">ACTIVE</span>' : '') + '<br><span class="cap">' + esc(meta) + '</span></span>' +
+      '<span class="btns">' +
+        (!active ? '<button class="link" data-act="switchjob" data-id="' + esc(j.id) + '">Open</button>' : '') +
+        (list.length > 1 ? '<button class="link" data-act="deljob" data-id="' + esc(j.id) + '">Delete</button>' : '') +
+      '</span></div>';
+  }).join('');
+  return card('Saved ' + (learning() ? 'practice ' : '') + 'jobs (' + list.length + ')',
+    '<div class="lst">' + rows + '</div>' +
+    '<div class="btns"><button class="btn btn-2 sm" data-act="addjob">Add new job</button><button class="btn btn-2 sm" data-act="clonejob">Clone current</button></div>' +
+    '<div class="cap">All jobs stay strictly on this device. Field and Practice workspaces are stored separately.</div>');
+}
 function jobScreen() {
   const j = S.job, types = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic'], ['brine', 'Brine']];
   const left = card('Job', '<div class="fld"><label class="lab" for="jobLabel">Job label <span class="b b-USER">USER</span></label><div class="row"><input class="inp" id="jobLabel" data-jl="1" value="' + esc(j.label) + '" placeholder="' + (learning() ? 'PRACTICE-1' : 'JOB-0417') + '" autocomplete="off"></div>' +
       warnBox('Use a code, not a name. Do not enter well, rig, field or company names: the label appears on every export and job file.') + '</div>' +
       '<div class="fld"><div class="lab">Workspace</div><div class="seg" style="align-self:flex-start"><span class="' + (learning() ? '' : 'on') + '">Job</span><span class="' + (learning() ? 'on' : '') + '">Practice</span></div>' +
       why('Practice jobs live in a separate store. Exports carry a PRACTICE mark and the PRACTICE_ filename prefix, and cannot be imported into real jobs without a conversion step.') + '</div>') +
+    savedJobsCard() +
     card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
   const right = card('Units', '<div class="note">Every field has its own unit chip. Values are stored in one canonical unit and only shown in yours, so switching units never changes a result.</div>') +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
-    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is stored for the oil-based solids draft.</div>') +
+    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
     (S.notice && S.notice.screen === 'job' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '');
@@ -2354,7 +2722,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
@@ -2375,7 +2743,7 @@ function resultsScreen() {
 /* ---------- render ---------- */
 function render() {
   const keepScroll = window.scrollY;
-  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, results: resultsScreen }[S.screen]();
+  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
   $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }
@@ -2421,7 +2789,11 @@ async function importJob(file) {
     if (!v.ok) { setNotice('job', 'Import refused: ' + v.error, true); return render(); }
     if ((obj.workspace === 'practice') !== learning()) { setNotice('job', obj.workspace === 'practice' ? 'Practice files cannot be imported into real jobs. Switch to Learning mode to open it.' : 'This is a real job file. Switch to Field mode to open it.', true); return render(); }
     if (!window.confirm('Replace the current ' + (learning() ? 'practice ' : '') + 'job with the imported file?')) return;
-    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length }; S.job = obj; S.jobs[ws()] = obj; S.solSample = null; S.selCalc = null; S.recompute = null;
+    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length };
+    const w = ws(), list = S.jobLists[w] || [];
+    const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
+    if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
+    S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
   } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
 }
@@ -2458,6 +2830,32 @@ function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
+  else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
+  else if (a === 'switchjob') {
+    const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
+    if (!hit) return;
+    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
+  } else if (a === 'addjob') {
+    const w = ws(), nj = newJob(learning() ? 'practice' : 'job');
+    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    setNotice('job', 'Started a new ' + (learning() ? 'practice ' : '') + 'job. Previous jobs remain in Saved jobs.'); persist();
+  } else if (a === 'clonejob') {
+    const w = ws(), copy = JSON.parse(JSON.stringify(S.job)), now = new Date().toISOString();
+    copy.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    copy.created = now; copy.modified = now;
+    copy.label = (copy.label || (learning() ? 'PRACTICE' : 'JOB')) + ' (copy)';
+    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    setNotice('job', 'Cloned current job as "' + copy.label + '".'); persist();
+  } else if (a === 'deljob') {
+    const w = ws(), list = S.jobLists[w] || [], idx = list.findIndex((j) => j.id === t.dataset.id);
+    if (idx < 0 || list.length <= 1) return;
+    const lbl = list[idx].label || 'Untitled job';
+    if (!window.confirm('Delete saved job "' + lbl + '" from this device? Export it first if you need a copy.')) return;
+    const wasActive = S.job && S.job.id === list[idx].id;
+    list.splice(idx, 1);
+    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
+    setNotice('job', 'Deleted "' + lbl + '".'); persist();
+  }
   else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
@@ -2479,7 +2877,7 @@ function onClick(ev) {
   else if (a === 'exportxlsx') return exportXlsx();
   else if (a === 'exportpdf') return printSheet();
   else if (a === 'importjob') return $('#importFile').click();
-  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { S.job = newJob(learning() ? 'practice' : 'job'); S.jobs[ws()] = S.job; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; persist(); } else return; }
+  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
   render();
 }
@@ -2509,8 +2907,24 @@ function onChangeEv(ev) {
 /* ---------- start-up ---------- */
 async function init() {
   await store.init();
-  S.prefs = (await store.get('prefs')) || { lastExport: {} }; if (!S.prefs.lastExport) S.prefs.lastExport = {};
-  S.jobs.field = (await store.get('job:field')) || newJob('job'); S.jobs.practice = (await store.get('job:practice')) || newJob('practice');
+  S.prefs = (await store.get('prefs')) || { lastExport: {}, activeJob: {}, theme: 'light' };
+  if (!S.prefs.lastExport) S.prefs.lastExport = {};
+  if (!S.prefs.activeJob) S.prefs.activeJob = {};
+  if (!S.prefs.theme) S.prefs.theme = 'light';
+  applyTheme();
+  try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  const loadWs = async (w, kind) => {
+    let list = await store.get('jobs:' + w);
+    if (!Array.isArray(list) || !list.length) {
+      const legacy = await store.get('job:' + w);
+      list = [legacy || newJob(kind)];
+    }
+    S.jobLists[w] = list;
+    const aid = S.prefs.activeJob[w];
+    S.jobs[w] = list.find((j) => j.id === aid) || list[0];
+  };
+  await loadWs('field', 'job');
+  await loadWs('practice', 'practice');
   S.job = S.jobs.field; S.saved = store.db ? true : null;
   if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
   A.render = render; document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);

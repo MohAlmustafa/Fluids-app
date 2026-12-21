@@ -13,7 +13,7 @@ tables = (
     + read('pipes.js').replace("if (typeof module !== 'undefined') module.exports = PIPE_TABLES;", "")
 )
 core = read('core.js')
-app = read('app1.js') + '\n' + read('app2.js') + '\n' + read('app4.js') + '\n' + read('app5.js') + '\n' + read('app3.js')
+app = read('app1.js') + '\n' + read('app2.js') + '\n' + read('app4.js') + '\n' + read('app5.js') + '\n' + read('app6.js') + '\n' + read('app3.js')
 t = read('index.template.html')
 out = t.replace('/*CSS*/', css).replace('/*TABLES*/', tables).replace('/*CORE*/', core).replace('/*APP*/', app)
 out_path = os.path.join(dist, 'index.html')

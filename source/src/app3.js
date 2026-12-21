@@ -10,8 +10,13 @@ const PRACTICE = [
   { id: 'p2', name: 'Dilution: 500 bbl from 14.0 to 13.0 ppg with fresh water', tab: 'dilution', set: { V1: 500, W1: 14, W2: 13 }, ans: { label: 'Water to add', unit: 'bbl', get: (r) => r.r.diluentVolume_bbl, tol: 0.5 } },
   { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
 ];
-const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Volumes'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['mud', 'Mud math', 'Mud math'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
-const TITLES = { job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', results: 'Results and export' };
+const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['mud', 'Mud math', 'Mud'], ['solids', 'Solids analysis', 'Solids'], ['ref', 'Reference & units', 'Ref'], ['results', 'Results and export', 'Results']];
+const TITLES = { job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+function applyTheme() {
+  const pref = (S.prefs && S.prefs.theme) || 'light';
+  const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
 const learning = () => S.mode === 'learning';
 const why = (t) => (learning() ? '<div class="why">' + t + '</div>' : '');
 const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
@@ -27,8 +32,10 @@ function backupChip() {
 function shell(body) {
   const rail = NAV.map((n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>').join('');
   const tabs = NAV.map((n) => '<div class="tab' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
+  const th = (S.prefs && S.prefs.theme) || 'light';
   return '<div class="app"><nav class="rail" aria-label="Screens"><div class="brand">Drilling Fluids App</div>' + rail + '</nav><div class="main"><div class="top"><h1 class="title">' + TITLES[S.screen] + '</h1>' +
     '<div class="seg" role="group" aria-label="Mode"><span class="' + (learning() ? '' : 'on') + '" data-act="mode" data-mode="field" role="button" tabindex="0">Field</span><span class="' + (learning() ? 'on' : '') + '" data-act="mode" data-mode="learning" role="button" tabindex="0">Learning</span></div>' +
+    '<div class="seg" role="group" aria-label="Theme">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (th === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
     '<div class="seg" role="group" aria-label="Language"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div></div>' +
     (learning() ? '<div class="practice">PRACTICE MODE: numbers here are not real well data. Exports are marked PRACTICE.</div>' : '') +
     '<div class="status"><span class="chip"><span class="dot"></span>Offline ready</span><span id="chipSaved">' + savedChip() + '</span><span id="chipBackup">' + backupChip() + '</span></div>' +
@@ -36,18 +43,38 @@ function shell(body) {
 }
 
 /* ---------- screens ---------- */
+function savedJobsCard() {
+  const w = ws(), list = S.jobLists[w] || [];
+  const mudNames = { water: 'WBM', oil: 'OBM', synthetic: 'SBM', brine: 'Brine' };
+  const rows = list.map((j) => {
+    const active = S.job && j.id === S.job.id;
+    const lbl = j.label || (learning() ? 'PRACTICE' : 'Untitled job');
+    const meta = (mudNames[j.mud && j.mud.type] || 'WBM') + ' · ' + ((j.calculations && j.calculations.length) || 0) + ' calcs · ' + new Date(j.modified || j.created).toLocaleDateString();
+    return '<div class="li' + (active ? ' sel' : '') + '">' +
+      '<span><b>' + esc(lbl) + '</b> ' + (active ? '<span class="st st-cur">ACTIVE</span>' : '') + '<br><span class="cap">' + esc(meta) + '</span></span>' +
+      '<span class="btns">' +
+        (!active ? '<button class="link" data-act="switchjob" data-id="' + esc(j.id) + '">Open</button>' : '') +
+        (list.length > 1 ? '<button class="link" data-act="deljob" data-id="' + esc(j.id) + '">Delete</button>' : '') +
+      '</span></div>';
+  }).join('');
+  return card('Saved ' + (learning() ? 'practice ' : '') + 'jobs (' + list.length + ')',
+    '<div class="lst">' + rows + '</div>' +
+    '<div class="btns"><button class="btn btn-2 sm" data-act="addjob">Add new job</button><button class="btn btn-2 sm" data-act="clonejob">Clone current</button></div>' +
+    '<div class="cap">All jobs stay strictly on this device. Field and Practice workspaces are stored separately.</div>');
+}
 function jobScreen() {
   const j = S.job, types = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic'], ['brine', 'Brine']];
   const left = card('Job', '<div class="fld"><label class="lab" for="jobLabel">Job label <span class="b b-USER">USER</span></label><div class="row"><input class="inp" id="jobLabel" data-jl="1" value="' + esc(j.label) + '" placeholder="' + (learning() ? 'PRACTICE-1' : 'JOB-0417') + '" autocomplete="off"></div>' +
       warnBox('Use a code, not a name. Do not enter well, rig, field or company names: the label appears on every export and job file.') + '</div>' +
       '<div class="fld"><div class="lab">Workspace</div><div class="seg" style="align-self:flex-start"><span class="' + (learning() ? '' : 'on') + '">Job</span><span class="' + (learning() ? 'on' : '') + '">Practice</span></div>' +
       why('Practice jobs live in a separate store. Exports carry a PRACTICE mark and the PRACTICE_ filename prefix, and cannot be imported into real jobs without a conversion step.') + '</div>') +
+    savedJobsCard() +
     card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
   const right = card('Units', '<div class="note">Every field has its own unit chip. Values are stored in one canonical unit and only shown in yours, so switching units never changes a result.</div>') +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
-    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is stored for the oil-based solids draft.</div>') +
+    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
     (S.notice && S.notice.screen === 'job' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '');
@@ -164,7 +191,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
@@ -185,7 +212,7 @@ function resultsScreen() {
 /* ---------- render ---------- */
 function render() {
   const keepScroll = window.scrollY;
-  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, results: resultsScreen }[S.screen]();
+  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
   $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }
@@ -231,7 +258,11 @@ async function importJob(file) {
     if (!v.ok) { setNotice('job', 'Import refused: ' + v.error, true); return render(); }
     if ((obj.workspace === 'practice') !== learning()) { setNotice('job', obj.workspace === 'practice' ? 'Practice files cannot be imported into real jobs. Switch to Learning mode to open it.' : 'This is a real job file. Switch to Field mode to open it.', true); return render(); }
     if (!window.confirm('Replace the current ' + (learning() ? 'practice ' : '') + 'job with the imported file?')) return;
-    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length }; S.job = obj; S.jobs[ws()] = obj; S.solSample = null; S.selCalc = null; S.recompute = null;
+    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length };
+    const w = ws(), list = S.jobLists[w] || [];
+    const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
+    if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
+    S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
   } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
 }
@@ -268,6 +299,32 @@ function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
+  else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
+  else if (a === 'switchjob') {
+    const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
+    if (!hit) return;
+    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
+  } else if (a === 'addjob') {
+    const w = ws(), nj = newJob(learning() ? 'practice' : 'job');
+    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    setNotice('job', 'Started a new ' + (learning() ? 'practice ' : '') + 'job. Previous jobs remain in Saved jobs.'); persist();
+  } else if (a === 'clonejob') {
+    const w = ws(), copy = JSON.parse(JSON.stringify(S.job)), now = new Date().toISOString();
+    copy.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    copy.created = now; copy.modified = now;
+    copy.label = (copy.label || (learning() ? 'PRACTICE' : 'JOB')) + ' (copy)';
+    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    setNotice('job', 'Cloned current job as "' + copy.label + '".'); persist();
+  } else if (a === 'deljob') {
+    const w = ws(), list = S.jobLists[w] || [], idx = list.findIndex((j) => j.id === t.dataset.id);
+    if (idx < 0 || list.length <= 1) return;
+    const lbl = list[idx].label || 'Untitled job';
+    if (!window.confirm('Delete saved job "' + lbl + '" from this device? Export it first if you need a copy.')) return;
+    const wasActive = S.job && S.job.id === list[idx].id;
+    list.splice(idx, 1);
+    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
+    setNotice('job', 'Deleted "' + lbl + '".'); persist();
+  }
   else if (a === 'tab') { S.tab = t.dataset.tab; if (S.tab === 'dump' && A.isSalt()) S.agent = 'barite'; }
   else if (a === 'mixmode') S.mixMode = t.dataset.m;
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
@@ -289,7 +346,7 @@ function onClick(ev) {
   else if (a === 'exportxlsx') return exportXlsx();
   else if (a === 'exportpdf') return printSheet();
   else if (a === 'importjob') return $('#importFile').click();
-  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { S.job = newJob(learning() ? 'practice' : 'job'); S.jobs[ws()] = S.job; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; persist(); } else return; }
+  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
   render();
 }
@@ -319,8 +376,24 @@ function onChangeEv(ev) {
 /* ---------- start-up ---------- */
 async function init() {
   await store.init();
-  S.prefs = (await store.get('prefs')) || { lastExport: {} }; if (!S.prefs.lastExport) S.prefs.lastExport = {};
-  S.jobs.field = (await store.get('job:field')) || newJob('job'); S.jobs.practice = (await store.get('job:practice')) || newJob('practice');
+  S.prefs = (await store.get('prefs')) || { lastExport: {}, activeJob: {}, theme: 'light' };
+  if (!S.prefs.lastExport) S.prefs.lastExport = {};
+  if (!S.prefs.activeJob) S.prefs.activeJob = {};
+  if (!S.prefs.theme) S.prefs.theme = 'light';
+  applyTheme();
+  try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  const loadWs = async (w, kind) => {
+    let list = await store.get('jobs:' + w);
+    if (!Array.isArray(list) || !list.length) {
+      const legacy = await store.get('job:' + w);
+      list = [legacy || newJob(kind)];
+    }
+    S.jobLists[w] = list;
+    const aid = S.prefs.activeJob[w];
+    S.jobs[w] = list.find((j) => j.id === aid) || list[0];
+  };
+  await loadWs('field', 'job');
+  await loadWs('practice', 'practice');
   S.job = S.jobs.field; S.saved = store.db ? true : null;
   if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
   A.render = render; document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);

@@ -399,9 +399,17 @@ function onInput(ev) {
   else { H()[k] = t.value; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
   touch(); refresh();
 }
+function swabSnap() {
+  const h = H(), w = W();
+  return {
+    mw: h.mw, r600: h.r600, r300: h.r300, r100: h.r100, r3: h.r3,
+    ssStand: h.ssStand, ssSec: h.ssSec, ssEnd: h.ssEnd, ssPP: h.ssPP, ssFG: h.ssFG,
+    well: w ? { tvd: w.tvd, holes: w.holes, string: w.string, tjOn: w.tjOn } : {}
+  };
+}
 function saveSwab() {
   const ss = computeSwabSurge(); if (!ss.active || !ss.res || !ss.res.ok) return;
-  const x = ss.res.r, h = H(), inputs = {};
+  const x = ss.res.r, inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   add('s.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
   add('s.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
@@ -417,7 +425,7 @@ function saveSwab() {
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: '±' + fmt(x.dEMW_ppg, 3) + ' ppg', note: 'Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg' }, rows: swabSummaryRows(x) },
     warnings: ss.res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
-    hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
+    swabSnapshot: JSON.parse(JSON.stringify(swabSnap()))
   };
   S.job.calculations.push(rec); S.selCalc = rec.id; touch();
   S.notice = { screen: 'swab', text: 'Saved to results as ' + rec.id + '. If you change the well, TVD or tripping inputs later, the saved result shows STALE: save it again to update.' };
@@ -439,5 +447,5 @@ function onChange(ev) {
 document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
-A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd;
+A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap;
 })();

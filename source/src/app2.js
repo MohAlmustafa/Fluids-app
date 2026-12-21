@@ -63,7 +63,7 @@ const TABS = {
     name: 'Dilution', title: 'Dilution and mud weight reduction',
     desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
     ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
-    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd') }); },
+    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd'), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic' }); },
     head: (r) => ({ big: fmt(r.r.diluentVolume_bbl, 1) + ' bbl', note: 'diluent to add' }),
     rows: (r) => [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
     diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
@@ -136,6 +136,7 @@ function useSample(id) {
 /* ---------- saved calculations ---------- */
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
+  if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
@@ -179,10 +180,24 @@ function confirmRecompute(id) {
 /* ---------- results panel ---------- */
 const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
 const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+function unweightedCard() {
+  if (S.solSys !== 'water') return '';
+  const mw = val('sol.MW'), rhoL = val('sol.rhoLGS');
+  if (mw === undefined || rhoL === undefined) return '';
+  const u = DF.unweightedLGS({ MW: mw, rhoLGS: rhoL });
+  if (!u.ok) return '';
+  return '<div class="card"><h2>Unweighted freshwater mud check</h2>' +
+    '<div class="res"><span>Estimated low-gravity solids (no barite, salt or oil)</span><b>' + fmt(u.r.LGS_pct, 2) + ' % v/v</b></div>' +
+    '<div class="note">' + esc(u.warnings[0]) + ' Formula: 100 × (MW − 8.345) ÷ (ρ_LGS − 8.345).</div></div>';
+}
 function resultsHTML(tab) {
   const T = TABS[tab];
   const ids = T.req(); const missing = ids.filter((id) => val(id) === undefined).map((id) => FIELDS[id].name.toLowerCase());
-  if (missing.length) return '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+  if (missing.length) {
+    let empty = '<div class="card"><h2>Result</h2><div class="note">Enter ' + esc(missing.join(', ')) + ' to see the result.</div></div>';
+    if (tab === 'solids') empty += unweightedCard();
+    return empty;
+  }
   const res = T.run();
   if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map(stopBox).join('') + '</div>';
   const learning = S.mode === 'learning';
@@ -194,7 +209,7 @@ function resultsHTML(tab) {
   h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
-  if (tab === 'solids') h += solidsExtra(res);
+  if (tab === 'solids') h += solidsExtra(res) + unweightedCard();
   if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
   return h;
 }

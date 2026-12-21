@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -84,14 +84,14 @@ const FIELDS = {
 };
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, prefs: { lastExport: {} },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
 function newJob(w) {
   const t = new Date().toISOString();
-  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
+  return { schema: 'dfjob/1', appVersion: APP_VERSION, id: 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), label: w === 'practice' ? 'PRACTICE-1' : '', workspace: w === 'practice' ? 'practice' : 'job',
     created: t, modified: t, language: 'en', constants: { ppgPerSg: C.PPG_PER_SG, galPerBbl: C.GAL_PER_BBL, kgPerLb: C.KG_PER_LB },
     tableVersions: { salt: DF.TABLES.source }, mud: { type: 'water' }, register: {}, samples: [], calculations: [], seq: { sample: 0, calc: 0 } };
 }
@@ -132,7 +132,19 @@ function changeUnit(id, u) {
 let pt = null;
 function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
 async function persist() {
-  const ok = await store.set('job:' + ws(), S.job); S.saved = ok;
+  const w = ws();
+  const list = S.jobLists[w];
+  if (list && S.job) {
+    const idx = list.findIndex((j) => j.id === S.job.id);
+    if (idx >= 0) list[idx] = S.job;
+    else list.push(S.job);
+  }
+  S.jobs[w] = S.job;
+  if (!S.prefs.activeJob) S.prefs.activeJob = {};
+  if (S.job) S.prefs.activeJob[w] = S.job.id;
+  const ok1 = await store.set('jobs:' + w, S.jobLists[w]);
+  const ok2 = await store.set('job:' + w, S.job);
+  S.saved = ok1 && ok2;
   await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
 }
 

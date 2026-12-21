@@ -263,8 +263,13 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   ok('hyd v4 ss saved', (await text('#hydResults')).includes('Saved to results as calc_0006'));
   await page.fill('[data-h="q"]', '350');
   await page.click('.rail [data-screen="results"]'); rs = await text('#root');
-  ok('hyd stale', rs.includes('STALE') && rs.includes('Hydraulics and ECD (Power Law)') && rs.includes('Swab and surge (M-I Ch. 5)') && !rs.includes('Recompute Hydraulics'));
-  await page.click('.rail [data-screen="hyd"]'); await page.fill('[data-h="q"]', '335');
+  const swabRow = await page.$eval('.lst .li:first-child', (el) => el.textContent);
+  ok('hyd stale but swab still current on q change', rs.includes('STALE') && rs.includes('Hydraulics and ECD (Power Law)') && swabRow.includes('Swab and surge') && swabRow.includes('CURRENT') && !rs.includes('Recompute Hydraulics'), swabRow);
+  await page.click('.rail [data-screen="hyd"]'); await page.fill('[data-h="ssSec"]', '50');
+  await page.click('.rail [data-screen="results"]');
+  const swabRowStale = await page.$eval('.lst .li:first-child', (el) => el.textContent);
+  ok('swab stale on trip speed change', swabRowStale.includes('Swab and surge') && swabRowStale.includes('STALE'), swabRowStale);
+  await page.click('.rail [data-screen="hyd"]'); await page.fill('[data-h="q"]', '335'); await page.fill('[data-h="ssSec"]', '45');
   await page.click('.rail [data-screen="results"]');
   // Export job file
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportjob"]')]);
@@ -300,6 +305,28 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', tamPath); await page.waitForTimeout(300); ok('import tamper', (await text('.main')).includes('checksum does not match'));
   fs.writeFileSync(pracPath, JSON.stringify(pobj)); await page.setInputFiles('#importFile', pracPath); await page.waitForTimeout(300); ok('import guard practice->real', (await text('.main')).includes('Practice files cannot be imported'));
   await page.setInputFiles('#importFile', realPath); await page.waitForTimeout(400); ok('import ok', (await text('.main')).includes('imported and verified'));
+  // Version 4.1: Dark mode, Multi-Job manager, Reference & Unit Converter, Tier-0 fixes
+  await page.click('[data-act="theme"][data-th="dark"]');
+  ok('v4.1 dark mode set', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  await page.click('[data-act="theme"][data-th="light"]');
+  ok('v4.1 light mode restored', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light');
+  await page.click('.rail [data-screen="ref"]');
+  ok('v4.1 ref title', (await text('h1')).includes('Reference & units'));
+  await page.fill('#refVal', '12.8');
+  let rc = await text('#refConvOut');
+  ok('v4.1 conv density', rc.includes('1.5339') && rc.includes('0.6656'), rc);
+  await page.fill('#refPipeQ', '6.184');
+  let rp = await text('#refPipeOut');
+  ok('v4.1 pipe search api', rp.includes('6.184') && rp.includes('29') && rp.includes('API'), rp);
+  await page.selectOption('#refSalt', 'CaCl2');
+  ok('v4.1 salt table CaCl2', (await text('#refSaltOut')).includes('Table 11') && (await text('#refSaltOut')).includes('CaCl2'));
+  await page.click('.rail [data-screen="job"]');
+  await page.click('[data-act="clonejob"]');
+  ok('v4.1 multi-job clone', (await page.inputValue('#jobLabel')).includes('(copy)') && (await text('.main')).includes('Saved jobs (2)'));
+  await page.click('[data-act="switchjob"]');
+  ok('v4.1 multi-job switch back', (await page.inputValue('#jobLabel')) === 'JOB-0417');
+  await page.click('[data-act="deljob"]');
+  ok('v4.1 multi-job delete', (await text('.main')).includes('Saved jobs (1)'));
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no requests outside the app origin', outside.length === 0, outside.join(' | '));
   // layouts
@@ -307,6 +334,8 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone no horizontal scroll', !hscroll);
   await page.click('.tabs [data-screen="hyd"]');
   const hscrollHyd = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone hyd no horizontal scroll', !hscrollHyd);
+  await page.click('.tabs [data-screen="ref"]');
+  const hscrollRef = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone ref no horizontal scroll', !hscrollRef);
   await page.click('.tabs [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_phone_solids.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 }); await page.click('.rail [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_laptop_solids.png'), fullPage: true });
   // SHA-256 fallback when Web Crypto is missing (plain http on a LAN address, for example)
