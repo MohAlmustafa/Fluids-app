@@ -5,7 +5,16 @@ const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
-const KINDS = { dp: ['Drill pipe', 'drillPipe'], hwdp: ['Heavy-weight pipe', 'hwdp'], dc: ['Drill collar', 'collar'], tubing: ['Tubing', 'tubing'] };
+const KINDS = {
+  dp: ['Drill pipe', 'drillPipe'],
+  hwdp: ['Heavy-weight pipe', 'hwdp'],
+  dc: ['Drill collar', 'collar'],
+  mwd: ['MWD / LWD tool', 'bhaOds'],
+  motor: ['Mud motor / RSS', 'bhaOds'],
+  bha: ['Stabilizer / Jar / Sub', 'bhaOds'],
+  tubing: ['Tubing', 'tubing']
+};
+const isBha = (k) => k === 'mwd' || k === 'motor' || k === 'bha';
 const HTYPES = { casing: 'Casing', liner: 'Liner', open: 'Open hole' };
 
 function defaultWell() {
@@ -21,11 +30,26 @@ function frac(x) {
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const tbl = (name) => P[name] || [];
 function optsFor(tableName, cur) {
-  const rows = tbl(tableName);
-  return '<option value="">Choose a size…</option>' + rows.map((r, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2]) + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+  if (tableName === 'bhaOds') {
+    const ods = P.bhaOds || [];
+    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+  }
+  const rows = tbl(tableName), mi = (P.miCounts && P.miCounts[tableName]) || rows.length;
+  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2] + (tag ? ' [API]' : '')) + '</option>';
+  const miHtml = rows.slice(0, mi).map((r, i) => opt(r, i, false)).join('');
+  const apiHtml = rows.slice(mi).map((r, i) => opt(r, mi + i, true)).join('');
+  return '<option value="">Choose a size…</option>' +
+    (apiHtml ? '<optgroup label="M-I Mud Manual (1998)">' + miHtml + '</optgroup><optgroup label="Additional common API sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
 }
 function openOpts(cur) {
-  return '<option value="">Choose a size…</option>' + P.openHole.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
+  const rows = P.openHole, mi = (P.miCounts && P.miCounts.openHole) || rows.length;
+  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')' + (tag ? ' [API]' : '')) + '</option>';
+  const miHtml = rows.slice(0, mi).map((d, i) => opt(d, i, false)).join('');
+  const apiHtml = rows.slice(mi).map((d, i) => opt(d, mi + i, true)).join('');
+  return '<option value="">Choose a size…</option>' +
+    (apiHtml ? '<optgroup label="M-I Mud Manual (Table 2)">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
 }
 const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '" value="' + esc(v) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
@@ -35,18 +59,27 @@ const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 function holeFrom(h) {
   return { type: h.type, top: num(h.top), bottom: num(h.bottom), id: num(h.id), washout: num(h.washout), caliper: num(h.caliper), custom: h.sel === 'custom' };
 }
-function compName(c) { return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : ''); }
+function compName(c) {
+  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + frac(c.od) + ' in.)';
+  return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
+}
 function stringFrom(c) {
-  const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: c.sel === 'custom' ? 'custom entry' : 'built-in table' };
-  if (c.sel && c.sel[0] === 't') { const r = tbl(KINDS[c.kind][1])[Number(c.sel.slice(1))]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
+  const bha = isBha(c.kind), idx = c.sel && c.sel[0] === 't' ? Number(c.sel.slice(1)) : -1;
+  const tblName = KINDS[c.kind] ? KINDS[c.kind][1] : '';
+  const mi = (P.miCounts && P.miCounts[tblName]) || 999;
+  const src = (c.sel === 'custom' || bha) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
+  const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: src, toolName: c.toolName || '' };
+  if (!bha && idx >= 0) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
   if (c.tj && (c.tj.od || c.tj.id || c.tj.len || c.tj.joint)) o.tj = { od: num(c.tj.od), id: num(c.tj.id), len: num(c.tj.len), joint: num(c.tj.joint) };
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
 }
-function compute() {
+function compute(opts) {
+  opts = opts || {};
   const w = W(), pump = w.pump;
+  const usePump = (pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) });
   const input = { holes: w.holes.map(holeFrom), string: w.string.map(stringFrom), tjOn: !!w.tjOn, spm: num(w.spm),
-    pump: pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) } };
+    pump: opts.ignorePump ? { mode: 'direct', output: 1 } : usePump };
   if (w.surface.mode === 'direct') input.surfaceVolume = num(w.surface.volume);
   else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), level: num(p.level) }));
   const res = DF.wellVolumes(input);
@@ -87,13 +120,16 @@ function holeCard() {
 function stringCard() {
   const w = W();
   const rows = w.string.map((c, i) => {
-    const p = 'string.' + i, custom = c.sel === 'custom';
+    const p = 'string.' + i, custom = c.sel === 'custom', bha = isBha(c.kind);
     const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, in.', { badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, in.', { badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ft', { badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ft', { badge: badge('USER') }) + '</div>' : '';
+    const toolNote = (c.kind === 'mwd' || c.kind === 'motor') ? '<div class="cap">Internal ΔP across MWD/LWD sensors and mud motors is NOT modelled by pipe-friction formulas — check the vendor sheet and add it separately.</div>' : '';
+    const toolNameInp = bha ? '<div class="fld"><label class="lab">Tool label (optional) ' + badge('USER') + '</label><input class="inp" data-w="' + p + '.toolName" value="' + esc(c.toolName || '') + '" placeholder="e.g. MWD + LWD, 6.75 PDM" aria-label="Tool label"></div>' : '';
     return '<div class="rowbox"><div class="rowhead"><b>Component ' + (i + 1) + ': ' + KINDS[c.kind][0] + '</b><button class="btn btn-2 sm" data-wact="delcomp" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
-      sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), 'Size') +
-      ((custom || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) + '</div>' : '') +
-      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + tjBox + '</div>';
+      sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
+      toolNameInp +
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addcomp">Add string component</button></div></div>';
@@ -221,7 +257,12 @@ function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
   setPath(t.dataset.w, t.value); touch(); refresh();
 }
-function fillFromTable(group, row, kind) {
+function fillFromTable(group, row) {
+  if (group === 'bhaOds') {
+    const od = P.bhaOds[Number(row.sel.slice(1))];
+    if (od != null) { row.od = String(od); row.wt = undefined; }
+    return;
+  }
   const r = tbl(group)[Number(row.sel.slice(1))]; if (!r) return;
   row.od = String(r[0]); row.id = String(r[2]); row.wt = r[1];
 }

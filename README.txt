@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.3.1 (Phase 0, Version 1, Version 2, Version 3)
+DRILLING FLUIDS APP, version 0.3.2 (Phase 0, Version 1, Version 2, Version 3)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,13 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.3.2 (BHA tools and more sizes)
+- Well and volumes: MWD/LWD, mud motor/RSS and stabilizer/jar/sub components with user-entered OD, ID and an optional tool label. Their internal pressure drop is NOT modelled; the Hydraulics screen warns to add the vendor value.
+- Size lists now keep the M-I Mud Manual rows first (unchanged, 29 casing, 16 drill pipe, 7 HWDP, 12 collar, 6 tubing, 35 hole sizes) and add extra common API sizes below, labelled [API] and saved as source "API table". These added rows are TYPICAL values: verify against the API tables or the manufacturer sheet before relying on them.
+- Hydraulics: clearer messages when the Well screen is incomplete, and a flow-rate override no longer needs a pump entered.
+- Test: casing row-count check now reads the M-I count (239 engine checks, 106 screen checks).
+- Service worker cache dfapp-v0.3.2.
 
 CHANGES IN 0.3.1 (Aligned to docs/V3_TEST_CASES.md)
 - Hydraulics aligned to M-I Mud Manual Chapter 5 / API RP 13D 3rd Ed. formulas:

@@ -131,8 +131,66 @@ const SALT_TABLES = {
 };
 
 
-// Pipe, casing and hole data from the M-I Mud Manual (Rev. A-0, 31 Mar 1998), Chapter 9, Tables 2 to 6. Columns: casing, drill pipe, collar [OD in, weight lb/ft, ID in]; hwdp [OD, weight, ID, printed displacement bbl/ft]; tubing [OD, weight, ID] with nominal sizes in tubingNom.
-const PIPE_TABLES = {"casing": [[4.5, 13.5, 3.92], [4.5, 15.1, 3.826], [4.75, 16, 4.082], [5, 15, 4.408], [5, 18, 4.276], [5.5, 20, 4.778], [5.5, 23, 4.67], [5.75, 22.5, 4.99], [6, 26, 5.14], [6.625, 32, 5.675], [7, 26, 6.276], [7, 38, 5.92], [7.625, 26.4, 6.969], [7.625, 33.7, 6.765], [7.625, 39, 6.625], [8.625, 38, 7.775], [9.625, 40, 8.835], [9.625, 47, 8.681], [9.625, 53.5, 8.535], [10.75, 40.5, 10.05], [10.75, 45.5, 9.95], [10.75, 51, 9.85], [11.75, 60, 10.772], [13.375, 54.5, 12.615], [13.375, 68, 12.415], [16, 65, 15.25], [16, 75, 15.124], [18.625, 87.5, 17.755], [20, 94, 19.124]], "drillPipe": [[2.375, 4.85, 1.995], [2.875, 6.85, 2.441], [2.875, 10.4, 2.15], [3.5, 13.3, 2.764], [3.5, 15.5, 2.602], [4, 14, 3.34], [4.5, 16.6, 3.826], [4.5, 20, 3.64], [5, 19.5, 4.276], [5, 20.5, 4.214], [5.5, 21.9, 4.778], [5.5, 24.7, 4.67], [5.5625, 22.2, 4.859], [5.5625, 25.25, 4.733], [6.625, 31.9, 5.761], [7.625, 29.25, 6.969]], "hwdp": [[3.5, 25.3, 2.063, 0.0092], [3.5, 23.2, 2.25, 0.0084], [4, 27.2, 2.563, 0.0108], [4.5, 41, 2.75, 0.0149], [5, 49.3, 3, 0.018], [5.5, 57, 3.375, 0.021], [6.625, 70.8, 4.5, 0.026]], "collar": [[3.5, 26.64, 1.5], [4.125, 34.68, 2], [4.75, 46.7, 2.25], [6, 82.5, 2.25], [6.25, 90.6, 2.25], [6.5, 91.56, 2.813], [6.75, 108, 2.25], [7.75, 138.48, 2.813], [8, 150.48, 2.813], [9.5, 217.02, 3], [10, 242.98, 3], [11.25, 314.2, 3]], "tubing": [[1.3125, 2.75, 1.61], [2.375, 4.6, 1.995], [2.875, 6.4, 2.441], [3.5, 10.2, 2.992], [4, 11, 3.476], [4.5, 12.6, 3.958]], "tubingNom": [1.5, 2, 2.5, 3, 3.5, 4], "openHole": [3.5, 3.875, 4.25, 4.5, 4.75, 5.25, 5.625, 5.75, 5.875, 6, 6.125, 6.25, 6.5, 6.75, 7.375, 7.625, 7.875, 8.375, 8.5, 8.625, 8.75, 9.5, 9.625, 9.875, 10.625, 11, 12.25, 14.75, 15, 16, 17.5, 18, 20, 22, 24]};
+// Pipe, casing and hole data. Original rows from the M-I Mud Manual (Rev. A-0, 31 Mar 1998), Chapter 9, Tables 2 to 6 are kept first in their exact order (counts in miCounts).
+// Additional common API 5CT / 5DP / collar / open-hole rows are appended after miCounts and labelled [API] in the UI.
+// Columns: casing, drill pipe, collar [OD in, weight lb/ft, ID in]; hwdp [OD, weight, ID, printed displacement bbl/ft]; tubing [OD, weight, ID] with nominal sizes in tubingNom.
+const PIPE_TABLES = {
+  miCounts: { casing: 29, drillPipe: 16, hwdp: 7, collar: 12, tubing: 6, openHole: 35 },
+  casing: [
+    // M-I Mud Manual Table 3 (29 rows)
+    [4.5, 13.5, 3.92], [4.5, 15.1, 3.826], [4.75, 16, 4.082], [5, 15, 4.408], [5, 18, 4.276],
+    [5.5, 20, 4.778], [5.5, 23, 4.67], [5.75, 22.5, 4.99], [6, 26, 5.14], [6.625, 32, 5.675],
+    [7, 26, 6.276], [7, 38, 5.92], [7.625, 26.4, 6.969], [7.625, 33.7, 6.765], [7.625, 39, 6.625],
+    [8.625, 38, 7.775], [9.625, 40, 8.835], [9.625, 47, 8.681], [9.625, 53.5, 8.535],
+    [10.75, 40.5, 10.05], [10.75, 45.5, 9.95], [10.75, 51, 9.85], [11.75, 60, 10.772],
+    [13.375, 54.5, 12.615], [13.375, 68, 12.415], [16, 65, 15.25], [16, 75, 15.124],
+    [18.625, 87.5, 17.755], [20, 94, 19.124],
+    // Additional common API Spec 5CT casing / liner sizes
+    [4.5, 11.6, 4.0], [4.5, 12.6, 3.958], [5, 13, 4.494], [5.5, 17, 4.892],
+    [7, 20, 6.456], [7, 23, 6.366], [7, 29, 6.184], [7, 32, 6.094], [7, 35, 6.004],
+    [9.625, 32.3, 9.001], [9.625, 36, 8.921], [9.625, 43.5, 8.755], [9.625, 58.4, 8.435],
+    [10.75, 55.5, 9.76], [10.75, 60.7, 9.66], [11.75, 47, 11.0], [11.75, 54, 10.88], [11.75, 65, 10.682],
+    [13.375, 48, 12.715], [13.375, 61, 12.515], [13.375, 72, 12.347], [13.625, 88.2, 12.375],
+    [16, 84, 15.01], [16, 109, 14.688], [18.625, 96.5, 17.655], [20, 106.5, 19.0], [20, 133, 18.73]
+  ],
+  drillPipe: [
+    // M-I Mud Manual Table 4a (16 rows)
+    [2.375, 4.85, 1.995], [2.875, 6.85, 2.441], [2.875, 10.4, 2.15], [3.5, 13.3, 2.764], [3.5, 15.5, 2.602],
+    [4, 14, 3.34], [4.5, 16.6, 3.826], [4.5, 20, 3.64], [5, 19.5, 4.276], [5, 20.5, 4.214],
+    [5.5, 21.9, 4.778], [5.5, 24.7, 4.67], [5.5625, 22.2, 4.859], [5.5625, 25.25, 4.733],
+    [6.625, 31.9, 5.761], [7.625, 29.25, 6.969],
+    // Additional common API Spec 5DP drill pipe sizes
+    [3.5, 9.5, 2.992], [4, 15.7, 3.24], [4.5, 13.75, 3.958], [5, 25.6, 4.0], [5.5, 26.8, 4.5],
+    [5.875, 23.4, 5.153], [5.875, 26.3, 5.045], [6.625, 25.2, 5.965], [6.625, 27.7, 5.901]
+  ],
+  hwdp: [
+    [3.5, 25.3, 2.063, 0.0092], [3.5, 23.2, 2.25, 0.0084], [4, 27.2, 2.563, 0.0108],
+    [4.5, 41, 2.75, 0.0149], [5, 49.3, 3, 0.018], [5.5, 57, 3.375, 0.021], [6.625, 70.8, 4.5, 0.026]
+  ],
+  collar: [
+    // M-I Mud Manual Table 5 (12 rows)
+    [3.5, 26.64, 1.5], [4.125, 34.68, 2], [4.75, 46.7, 2.25], [6, 82.5, 2.25], [6.25, 90.6, 2.25],
+    [6.5, 91.56, 2.813], [6.75, 108, 2.25], [7.75, 138.48, 2.813], [8, 150.48, 2.813],
+    [9.5, 217.02, 3], [10, 242.98, 3], [11.25, 314.2, 3],
+    // Additional common drill collar sizes
+    [3.125, 22, 1.25], [5, 53, 2.25], [6.5, 99, 2.25], [7, 117, 2.25], [7, 110, 2.813],
+    [8.25, 161, 2.813], [9, 192, 3]
+  ],
+  tubing: [
+    [1.3125, 2.75, 1.61], [2.375, 4.6, 1.995], [2.875, 6.4, 2.441],
+    [3.5, 10.2, 2.992], [4, 11, 3.476], [4.5, 12.6, 3.958]
+  ],
+  tubingNom: [1.5, 2, 2.5, 3, 3.5, 4],
+  bhaOds: [3.125, 3.5, 4.75, 5, 6.25, 6.5, 6.75, 7, 7.75, 8, 8.25, 9, 9.5],
+  openHole: [
+    // M-I Mud Manual Table 2 (35 rows)
+    3.5, 3.875, 4.25, 4.5, 4.75, 5.25, 5.625, 5.75, 5.875, 6, 6.125, 6.25, 6.5, 6.75,
+    7.375, 7.625, 7.875, 8.375, 8.5, 8.625, 8.75, 9.5, 9.625, 9.875, 10.625, 11, 12.25,
+    14.75, 15, 16, 17.5, 18, 20, 22, 24,
+    // Additional common open-hole sizes
+    8.25, 12, 16.5, 17, 18.5, 26, 28, 36
+  ]
+};
 
 </script>
 <script>/* Drilling Fluids App core: units, calculations, job file helpers, XLSX writer.
@@ -851,7 +909,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.3.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1216,7 +1274,16 @@ const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
-const KINDS = { dp: ['Drill pipe', 'drillPipe'], hwdp: ['Heavy-weight pipe', 'hwdp'], dc: ['Drill collar', 'collar'], tubing: ['Tubing', 'tubing'] };
+const KINDS = {
+  dp: ['Drill pipe', 'drillPipe'],
+  hwdp: ['Heavy-weight pipe', 'hwdp'],
+  dc: ['Drill collar', 'collar'],
+  mwd: ['MWD / LWD tool', 'bhaOds'],
+  motor: ['Mud motor / RSS', 'bhaOds'],
+  bha: ['Stabilizer / Jar / Sub', 'bhaOds'],
+  tubing: ['Tubing', 'tubing']
+};
+const isBha = (k) => k === 'mwd' || k === 'motor' || k === 'bha';
 const HTYPES = { casing: 'Casing', liner: 'Liner', open: 'Open hole' };
 
 function defaultWell() {
@@ -1232,11 +1299,26 @@ function frac(x) {
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const tbl = (name) => P[name] || [];
 function optsFor(tableName, cur) {
-  const rows = tbl(tableName);
-  return '<option value="">Choose a size…</option>' + rows.map((r, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2]) + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+  if (tableName === 'bhaOds') {
+    const ods = P.bhaOds || [];
+    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+  }
+  const rows = tbl(tableName), mi = (P.miCounts && P.miCounts[tableName]) || rows.length;
+  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2] + (tag ? ' [API]' : '')) + '</option>';
+  const miHtml = rows.slice(0, mi).map((r, i) => opt(r, i, false)).join('');
+  const apiHtml = rows.slice(mi).map((r, i) => opt(r, mi + i, true)).join('');
+  return '<option value="">Choose a size…</option>' +
+    (apiHtml ? '<optgroup label="M-I Mud Manual (1998)">' + miHtml + '</optgroup><optgroup label="Additional common API sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
 }
 function openOpts(cur) {
-  return '<option value="">Choose a size…</option>' + P.openHole.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
+  const rows = P.openHole, mi = (P.miCounts && P.miCounts.openHole) || rows.length;
+  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')' + (tag ? ' [API]' : '')) + '</option>';
+  const miHtml = rows.slice(0, mi).map((d, i) => opt(d, i, false)).join('');
+  const apiHtml = rows.slice(mi).map((d, i) => opt(d, mi + i, true)).join('');
+  return '<option value="">Choose a size…</option>' +
+    (apiHtml ? '<optgroup label="M-I Mud Manual (Table 2)">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
 }
 const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '" value="' + esc(v) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
@@ -1246,18 +1328,27 @@ const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 function holeFrom(h) {
   return { type: h.type, top: num(h.top), bottom: num(h.bottom), id: num(h.id), washout: num(h.washout), caliper: num(h.caliper), custom: h.sel === 'custom' };
 }
-function compName(c) { return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : ''); }
+function compName(c) {
+  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + frac(c.od) + ' in.)';
+  return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
+}
 function stringFrom(c) {
-  const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: c.sel === 'custom' ? 'custom entry' : 'built-in table' };
-  if (c.sel && c.sel[0] === 't') { const r = tbl(KINDS[c.kind][1])[Number(c.sel.slice(1))]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
+  const bha = isBha(c.kind), idx = c.sel && c.sel[0] === 't' ? Number(c.sel.slice(1)) : -1;
+  const tblName = KINDS[c.kind] ? KINDS[c.kind][1] : '';
+  const mi = (P.miCounts && P.miCounts[tblName]) || 999;
+  const src = (c.sel === 'custom' || bha) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
+  const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: src, toolName: c.toolName || '' };
+  if (!bha && idx >= 0) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
   if (c.tj && (c.tj.od || c.tj.id || c.tj.len || c.tj.joint)) o.tj = { od: num(c.tj.od), id: num(c.tj.id), len: num(c.tj.len), joint: num(c.tj.joint) };
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
 }
-function compute() {
+function compute(opts) {
+  opts = opts || {};
   const w = W(), pump = w.pump;
+  const usePump = (pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) });
   const input = { holes: w.holes.map(holeFrom), string: w.string.map(stringFrom), tjOn: !!w.tjOn, spm: num(w.spm),
-    pump: pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) } };
+    pump: opts.ignorePump ? { mode: 'direct', output: 1 } : usePump };
   if (w.surface.mode === 'direct') input.surfaceVolume = num(w.surface.volume);
   else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), level: num(p.level) }));
   const res = DF.wellVolumes(input);
@@ -1298,13 +1389,16 @@ function holeCard() {
 function stringCard() {
   const w = W();
   const rows = w.string.map((c, i) => {
-    const p = 'string.' + i, custom = c.sel === 'custom';
+    const p = 'string.' + i, custom = c.sel === 'custom', bha = isBha(c.kind);
     const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, in.', { badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, in.', { badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ft', { badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ft', { badge: badge('USER') }) + '</div>' : '';
+    const toolNote = (c.kind === 'mwd' || c.kind === 'motor') ? '<div class="cap">Internal ΔP across MWD/LWD sensors and mud motors is NOT modelled by pipe-friction formulas — check the vendor sheet and add it separately.</div>' : '';
+    const toolNameInp = bha ? '<div class="fld"><label class="lab">Tool label (optional) ' + badge('USER') + '</label><input class="inp" data-w="' + p + '.toolName" value="' + esc(c.toolName || '') + '" placeholder="e.g. MWD + LWD, 6.75 PDM" aria-label="Tool label"></div>' : '';
     return '<div class="rowbox"><div class="rowhead"><b>Component ' + (i + 1) + ': ' + KINDS[c.kind][0] + '</b><button class="btn btn-2 sm" data-wact="delcomp" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
-      sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), 'Size') +
-      ((custom || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) + '</div>' : '') +
-      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + tjBox + '</div>';
+      sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
+      toolNameInp +
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addcomp">Add string component</button></div></div>';
@@ -1432,7 +1526,12 @@ function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
   setPath(t.dataset.w, t.value); touch(); refresh();
 }
-function fillFromTable(group, row, kind) {
+function fillFromTable(group, row) {
+  if (group === 'bhaOds') {
+    const od = P.bhaOds[Number(row.sel.slice(1))];
+    if (od != null) { row.od = String(od); row.wt = undefined; }
+    return;
+  }
   const r = tbl(group)[Number(row.sel.slice(1))]; if (!r) return;
   row.od = String(r[0]); row.id = String(r[2]); row.wt = r[1];
 }
@@ -1506,9 +1605,12 @@ function hydInp(path, v, label, extra) {
 
 function getWellInfo() {
   const w = W();
-  if (!w || !w.holes || !w.holes.length || !w.string || !w.string.length || !A.wellCompute) return null;
-  const { res } = A.wellCompute();
-  return res.ok ? res.r : { error: res.errors[0] || 'Fix the Well and volumes screen first.' };
+  if (!A.wellCompute || !w) return { error: 'Add at least one hole interval and one drill string component on Well and volumes.' };
+  if (!w.holes || !w.holes.length) return { error: 'No hole interval entered yet. Add at least one casing, liner or open hole interval on Well and volumes.' };
+  if (!w.string || !w.string.length) return { error: 'No drill string component entered yet. Add at least one pipe, collar or MWD/LWD component on Well and volumes.' };
+  const hasQOverride = Number.isFinite(num(H().q));
+  const { res } = A.wellCompute({ ignorePump: hasQOverride });
+  return res.ok ? res.r : { error: res.errors[0] || 'Check incomplete fields on Well and volumes.' };
 }
 function effectiveQ(h, well) {
   const q = num(h.q);
@@ -1629,16 +1731,19 @@ function resultsHTML() {
   const { res, well } = computeHyd();
   const learning = S.mode === 'learning';
   if (well && well.error) {
-    return '<div class="card"><h2>Result</h2><div class="stop"><span class="ic">!</span><span>' + esc(well.error) + '</span></div></div>';
+    return '<div class="card"><h2>Result</h2><div class="stop"><span class="ic">!</span><span>' + esc(well.error) + '</span></div>' +
+      '<div class="btns"><button class="btn btn-2" data-act="nav" data-screen="well">Go to Well and volumes</button></div></div>';
   }
   if (!res.ok) {
     return '<div class="card"><h2>Result</h2>' + res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') +
       '<div class="note">Enter well geometry on <b>Well and volumes</b>, then enter mud weight, TVD, flow rate and R600/R300.</div></div>';
   }
   const x = res.r;
+  const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div><div class="big">' + fmt(x.ECD_ppg, 3) + ' ppg</div><div class="note">Equivalent circulating density at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
+  if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';

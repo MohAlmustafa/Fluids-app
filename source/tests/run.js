@@ -119,7 +119,7 @@ eq('v id>od', D.wellVolumes(Object.assign({}, W1, { string: [{ kind: 'dp', od: 5
 eq('v bad eff', D.wellVolumes(Object.assign({}, W1, { pump: { mode: 'calc', liner: 6.5, stroke: 12, eff: 0 } })).ok, false);
 { const wo = JSON.parse(JSON.stringify(W1)); wo.holes[2].washout = 20; const a = D.wellVolumes(wo); near('v washout', a.r.holeVolumeStringOut - x.holeVolumeStringOut, 0.2 * (6.125 * 6.125 / 1029.4) * 3300, 1e-6); eq('v washout no gauge warn', a.warnings.some((s) => /gauge/.test(s)), false); }
 { const off = JSON.parse(JSON.stringify(W1)); off.string[2].len = 500; const o = D.wellVolumes(off).r; near('v off-bottom residual', o.residual, 0, 1e-9); eq('v off bottom flag', o.onBottom, false); }
-near('v pump table', D.PIPE.casing.length, 29, 0);
+near('v pump table', D.PIPE.miCounts.casing, 29, 0); near('v casing rows >= MI', D.PIPE.casing.length >= 29 ? 1 : 0, 1, 0);
 // Units
 near('u bbl-m3', D.convert('volume', 1, 'bbl', 'm3'), 0.158987294928, 1e-12);
 near('u ppg-SG', D.convert('density', 14, 'ppg', 'kg/L'), 14 / 8.345, 1e-9);

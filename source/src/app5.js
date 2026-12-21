@@ -30,9 +30,12 @@ function hydInp(path, v, label, extra) {
 
 function getWellInfo() {
   const w = W();
-  if (!w || !w.holes || !w.holes.length || !w.string || !w.string.length || !A.wellCompute) return null;
-  const { res } = A.wellCompute();
-  return res.ok ? res.r : { error: res.errors[0] || 'Fix the Well and volumes screen first.' };
+  if (!A.wellCompute || !w) return { error: 'Add at least one hole interval and one drill string component on Well and volumes.' };
+  if (!w.holes || !w.holes.length) return { error: 'No hole interval entered yet. Add at least one casing, liner or open hole interval on Well and volumes.' };
+  if (!w.string || !w.string.length) return { error: 'No drill string component entered yet. Add at least one pipe, collar or MWD/LWD component on Well and volumes.' };
+  const hasQOverride = Number.isFinite(num(H().q));
+  const { res } = A.wellCompute({ ignorePump: hasQOverride });
+  return res.ok ? res.r : { error: res.errors[0] || 'Check incomplete fields on Well and volumes.' };
 }
 function effectiveQ(h, well) {
   const q = num(h.q);
@@ -153,16 +156,19 @@ function resultsHTML() {
   const { res, well } = computeHyd();
   const learning = S.mode === 'learning';
   if (well && well.error) {
-    return '<div class="card"><h2>Result</h2><div class="stop"><span class="ic">!</span><span>' + esc(well.error) + '</span></div></div>';
+    return '<div class="card"><h2>Result</h2><div class="stop"><span class="ic">!</span><span>' + esc(well.error) + '</span></div>' +
+      '<div class="btns"><button class="btn btn-2" data-act="nav" data-screen="well">Go to Well and volumes</button></div></div>';
   }
   if (!res.ok) {
     return '<div class="card"><h2>Result</h2>' + res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') +
       '<div class="note">Enter well geometry on <b>Well and volumes</b>, then enter mud weight, TVD, flow rate and R600/R300.</div></div>';
   }
   const x = res.r;
+  const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div><div class="big">' + fmt(x.ECD_ppg, 3) + ' ppg</div><div class="note">Equivalent circulating density at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
+  if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
