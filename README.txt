@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.6.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.6.2 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.6.2 (PDF without the print service)
+- The PDF button now creates the PDF file in the app and downloads it. It no longer opens the device print dialog, which crashed on an Android phone ("Print Spooler keeps stopping"). To print, open the PDF.
+- Job setup shows the app version.
+- Bumped service worker cache to dfapp-v0.6.2.
 
 CHANGES IN 0.6.1 (Bromide and formate brines)
 - Brine and Weight-up now offer sodium bromide, potassium bromide, calcium bromide, sodium formate and potassium formate, also on Reference & units.
@@ -120,7 +125,7 @@ LIMITS OF THIS BUILD (read before relying on it)
 - Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
 - The Reference unit converter and the manual's own notes keep their printed units. Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
 - Multiple jobs per workspace (Field and Practice stored separately). Export the job file to keep a backup copy; browser storage can be cleared by the device.
-- English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF uses the browser print dialog.
+- English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF is an A4 file made in the app; letters outside the Latin alphabet print as "?".
 
 SOURCES
 Salt tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 10, 11, 13, 15 and 16, 20 C, 100% purity.

@@ -77,6 +77,7 @@ function jobScreen() {
     card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. ' + esc(DF.TABLES.supplementSource) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
+    '<div class="cap" id="appVersion">App version ' + A.APP_VERSION + '</div>' +
     (S.notice && S.notice.screen === 'job' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '');
   return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
@@ -319,15 +320,19 @@ function exportXlsx() {
   ];
   download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
 }
-function printSheet() {
-  const calcs = S.job.calculations; const area = $('#printArea');
-  area.innerHTML = (learning() ? '<div class="wm">PRACTICE</div>' : '') + '<h1>Calculation sheet</h1><div>Job: ' + esc(S.job.label || 'JOB') + ' · ' + esc(new Date().toLocaleString()) + ' · Workspace: ' + (learning() ? 'PRACTICE' : 'Job') + '</div>' +
-    (calcs.length ? calcs.map((c) => { const st = A.isStale(c); return '<h2>' + esc(c.title) + (st ? ' <span class="stale">STALE: snapshot ' + esc(new Date(c.t).toLocaleString()) + '</span>' : ' · ' + esc(new Date(c.t).toLocaleString())) + '</h2>' +
-      Object.values(c.inputs).map((i) => '<div class="pr"><span>' + esc(i.name) + ' [' + i.label + ']</span><span>' + esc(i.text + ' ' + i.u) + '</span></div>').join('') +
-      (c.display ? c.display.rows.map((r) => '<div class="pr"><b>' + esc(r[0]) + ' [C]</b><b>' + esc(r[1]) + '</b></div>').join('') : '') +
-      (c.warnings || []).map((w) => '<div>Note: ' + esc(w) + '</div>').join('') + (c.safety ? '<div><b>' + esc(c.safety) + '</b></div>' : ''); }).join('') : '<p>No saved calculations.</p>') +
-    '<p style="margin-top:16pt;font-size:9pt">Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + esc(DF.TABLES.source) + '. ' + esc(DF.TABLES.supplementSource) + '. Values are shown rounded; full precision is stored in the job file.</p>';
-  markExport(); window.print();
+function exportPdf() {
+  const calcs = S.job.calculations, when = (t) => new Date(t).toLocaleString(), REVIEW = 'Engineering calculation for review, not an approved procedure.';
+  const blocks = [{ h1: 'Calculation sheet' }, { text: 'Job: ' + (S.job.label || 'JOB') + ' · ' + when(Date.now()) + ' · Workspace: ' + (learning() ? 'PRACTICE' : 'Job') }];
+  if (!calcs.length) blocks.push({ text: 'No saved calculations.' });
+  calcs.forEach((c) => {
+    const st = A.isStale(c);
+    blocks.push({ h2: c.title + (st ? '' : ' · ' + when(c.t)), mark: st ? 'STALE: snapshot ' + when(c.t) : '' });
+    Object.values(c.inputs).forEach((i) => blocks.push({ row: [i.name + ' [' + i.label + ']', i.text + ' ' + i.u] }));
+    (c.display ? c.display.rows : []).forEach((r) => blocks.push({ row: [r[0] + ' [C]', r[1]], bold: true }));
+    (c.warnings || []).forEach((w) => blocks.push({ text: 'Note: ' + w })); blocks.push({ text: c.safety || REVIEW, bold: true });
+  });
+  blocks.push({ text: ' ' }, { small: true, text: 'Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + DF.TABLES.source + '. ' + DF.TABLES.supplementSource + '. Values are shown rounded; full precision is stored in the job file.' });
+  download(baseName() + '_' + today() + '.pdf', new Blob([DF.makePdf({ blocks, footer: REVIEW, watermark: learning() ? 'PRACTICE' : '' })], { type: 'application/pdf' })); markExport();
 }
 async function importJob(file) {
   try {
@@ -440,7 +445,7 @@ function onClick(ev) {
   else if (a === 'loadpractice') loadPractice($('#practiceSel').value);
   else if (a === 'exportjob') return exportJob();
   else if (a === 'exportxlsx') return exportXlsx();
-  else if (a === 'exportpdf') return printSheet();
+  else if (a === 'exportpdf') return exportPdf();
   else if (a === 'importjob') return $('#importFile').click();
   else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();

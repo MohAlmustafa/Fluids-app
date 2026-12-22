@@ -1041,8 +1041,57 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
+/* ---------- PDF writer (A4, built-in Helvetica, no library and no print service) ---------- */
+const PDF_W = {
+  R: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+  B: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584] };
+const PDF_HI = { 0x96: 556, 0x97: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x85: 1000, 0x95: 350, 0xA0: 278, 0xB0: 400, 0xB1: 584, 0xB2: 361, 0xB3: 361, 0xB5: 576, 0xB7: 278, 0xB9: 361, 0xD7: 584, 0xF7: 584 };
+const PDF_MAP = { '–': '\x96', '—': '\x97', '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '…': '\x85', '•': '\x95', '−': '-', '≤': '<=', '≥': '>=', '→': '->', '✓': '', 'μ': 'µ', 'ρ': 'rho', 'Δ': 'delta ', 'Θ': 'R', '⅔': '2/3', '₂': '2', '₃': '3', '₄': '4', '⁺': '+', '⁻': '-', '\u202f': ' ', '\u2009': ' ' };
+const pdfText = (t) => Array.from(String(t == null ? '' : t).replace(/\s+/g, ' ')).map((c) => (c in PDF_MAP ? PDF_MAP[c] : c.charCodeAt(0) < 256 && c.length === 1 ? c : '?')).join('');
+function pdfWidth(t, size, bold) { let n = 0; const T = bold ? PDF_W.B : PDF_W.R; for (let k = 0; k < t.length; k++) { const c = t.charCodeAt(k); n += c >= 32 && c < 127 ? T[c - 32] : PDF_HI[c] || 556; } return n * size / 1000; }
+function pdfWrap(text, size, bold, max) {
+  const out = []; let line = '';
+  pdfText(text).split(' ').forEach((word) => {
+    let w = word; const t = line ? line + ' ' + w : w;
+    if (pdfWidth(t, size, bold) <= max) { line = t; return; }
+    if (line) out.push(line);
+    while (pdfWidth(w, size, bold) > max) { let k = 1; while (k < w.length && pdfWidth(w.slice(0, k + 1), size, bold) <= max) k++; out.push(w.slice(0, k)); w = w.slice(k); }
+    line = w;
+  });
+  out.push(line); return out;
+}
+/* blocks: { h1 } | { h2, mark } | { row: [name, value], bold } | { text, bold, small }. watermark is drawn on every page. */
+function makePdf(doc) {
+  const PW = 595.28, PH = 841.89, M = 45, IW = PW - 2 * M, pages = []; let ops, y;
+  const newPage = () => { ops = []; pages.push(ops); y = PH - M; if (doc.watermark) ops.push('q 0.95 0.80 0.80 rg BT /F2 92 Tf 0.819 0.574 -0.574 0.819 110 250 Tm (' + pdfEsc(pdfText(doc.watermark)) + ') Tj ET Q'); };
+  const pdfEsc = (t) => t.replace(/[\\()]/g, '\\$&');
+  /* superscripts are raised normal digits: some viewers' built-in fonts have no such characters */
+  const pdfShow = (t, size, bold) => t.split(/([\xB2\xB3\xB9])/).filter((x) => x).map((x) => { const d = { '\xB2': '2', '\xB3': '3', '\xB9': '1' }[x], f = '/' + (bold ? 'F2 ' : 'F1 '); return d ? f + (size * 0.65).toFixed(2) + ' Tf ' + (size * 0.36).toFixed(2) + ' Ts (' + d + ') Tj 0 Ts ' + f + size + ' Tf' : '(' + pdfEsc(x) + ') Tj'; }).join(' ');
+  const put = (t, x, size, bold, col) => ops.push('BT ' + (col || '0 0 0') + ' rg /' + (bold ? 'F2 ' : 'F1 ') + size + ' Tf ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td ' + pdfShow(t, size, bold) + ' ET');
+  const need = (h) => { if (y - h < M + 14) newPage(); };
+  const para = (text, size, bold, col) => pdfWrap(text, size, bold, IW).forEach((l) => { need(size * 1.35); y -= size * 1.35; put(l, M, size, bold, col); });
+  newPage();
+  (doc.blocks || []).forEach((b) => {
+    if (b.h1) { para(b.h1, 16, true); y -= 3; }
+    else if (b.h2) { need(78); y -= 12; para(b.h2, 12, true); if (b.mark) para(b.mark, 10, true, '0.6 0 0'); y -= 3; }
+    else if (b.row) {
+      const L = pdfWrap(b.row[0], 10, b.bold, IW * 0.55), R = pdfWrap(b.row[1], 10, b.bold, IW * 0.42), n = Math.max(L.length, R.length); need(n * 13 + 4);
+      for (let k = 0; k < n; k++) { y -= 13; if (L[k]) put(L[k], M, 10, b.bold); if (R[k]) put(R[k], M + IW - pdfWidth(R[k], 10, b.bold), 10, b.bold); }
+      y -= 4; ops.push('0.75 G 0.5 w ' + M + ' ' + y.toFixed(2) + ' m ' + (M + IW).toFixed(2) + ' ' + y.toFixed(2) + ' l S');
+    } else if (b.text) { y -= 2; para(b.text, b.small ? 8.5 : 9.5, b.bold); }
+  });
+  pages.forEach((p, k) => { ops = p; y = M - 12; const t = 'Page ' + (k + 1) + ' of ' + pages.length; put(t, M + IW - pdfWidth(t, 8.5), 8.5, false, '0.35 0.35 0.35'); if (doc.footer) put(pdfWrap(doc.footer, 8.5, false, IW * 0.8)[0], M, 8.5, false, '0.35 0.35 0.35'); });
+  const obj = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map((p, k) => (5 + 2 * k) + ' 0 R').join(' ') + '] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+  pages.forEach((p, k) => { const s = p.join('\n'); obj.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + 2 * k) + ' 0 R >>', '<< /Length ' + s.length + ' >>\nstream\n' + s + '\nendstream'); });
+  let s = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const at = [];
+  obj.forEach((o, k) => { at.push(s.length); s += (k + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const x = s.length; s += 'xref\n0 ' + (obj.length + 1) + '\n0000000000 65535 f \n' + at.map((a) => String(a).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (obj.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n';
+  const u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u;
+}
+
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
-  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

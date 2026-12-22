@@ -85,17 +85,6 @@ select.unit:after{display:none}
 .sel-lg{min-height:48px;border:1px solid #6C7A8A;border-radius:8px;padding:0 10px;font-size:15px;background:#fff;font-family:inherit;color:#14202E}
 .practice{position:sticky;top:0;z-index:6}
 .wm{display:none}
-#printArea{display:none}
-@media print{
-  body *{visibility:hidden}
-  #printArea,#printArea *{visibility:visible}
-  #printArea{display:block;position:absolute;left:0;top:0;width:100%;font-family:Arial,sans-serif;color:#000;font-size:11pt}
-  #printArea h1{font-size:16pt;margin:0 0 4pt}
-  #printArea h2{font-size:12pt;margin:14pt 0 4pt}
-  #printArea .pr{display:flex;justify-content:space-between;border-bottom:1px solid #999;padding:2pt 0}
-  #printArea .wm{display:block;position:fixed;top:40%;left:5%;font-size:90pt;color:rgba(200,0,0,.18);transform:rotate(-30deg);font-weight:700}
-  #printArea .stale{color:#900;font-weight:700}
-}
 
 .rowbox{border:1px solid #C9D1DB;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#F7F9FB}
 .rowhead{display:flex;justify-content:space-between;align-items:center;gap:8px}

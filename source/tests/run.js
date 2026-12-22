@@ -321,5 +321,10 @@ eq('jcs', D.canonicalize({ b: 2, a: [1, { d: 1, c: 2 }], e: 'x' }), '{"a":[1,{"c
   q = bs('CaBr2', 12.5); eq('CaBr2 TCT upper limit flagged', q.r.crystallizationLimit, true); q = bs('KCOOH', 11); eq('KCOOH no TCT', q.r.crystallization_F, null); eq('KCOOH says so', q.warnings.some((t) => /No crystallization point/.test(t)), true);
   q = bs('NaCOOH', 9.5); eq('NaCOOH checked range, no density flag', q.warnings.some((t) => /TYPICAL density/.test(t)), false); q = bs('NaCOOH', 11); eq('NaCOOH above 40 % flagged', q.warnings.some((t) => /TYPICAL density/.test(t)), true);
   q = bs('NaBr', 11, 500, { purity: 0.95 }); near('purity raises salt', q.r.totalSalt_lb * 0.95, 500 * q.r.saltPerBbl_lb, 1e-6); eq('M-I salts unchanged source', D.saltSource('NaCl'), D.TABLES.source); eq('no TYPICAL text on NaCl', bs('NaCl', 9.5).warnings.some((t) => /TYPICAL/.test(t)), false); }
+/* PDF writer */
+eq('pdf uses only plain fonts for superscripts', /[\xB2\xB3\xB9]/.test(Buffer.from(D.makePdf({ blocks: [{ text: 'hp/in² kg/m³' }] })).toString('latin1')), false);
+{ const u = D.makePdf({ watermark: 'PRACTICE', footer: 'f', blocks: [{ h1: 'T' }].concat(Array.from({ length: 120 }, (x, n) => ({ row: ['Row ' + n + ' (a\\b)', '≤ 1 −2 m³ عربي'] }))) }); const s = Buffer.from(u).toString('latin1');
+  const n = (s.match(/\/Type \/Page /g) || []).length; eq('pdf pages', n, 3); eq('pdf watermark on every page', (s.match(/\(PRACTICE\)/g) || []).length, n); eq('pdf escapes', s.includes('(Row 0 \\(a\\\\b\\))'), true); eq('pdf symbols', s.includes('(<= 1 -2 m) Tj /F1 6.50 Tf 3.60 Ts (3) Tj 0 Ts'), true);
+  const x = Number(/startxref\n(\d+)/.exec(s)[1]); eq('pdf xref', s.slice(x, x + 4), 'xref'); s.slice(x).split('\n').slice(3).filter((l) => / n /.test(l)).forEach((l, k) => eq('pdf object ' + (k + 1), s.slice(Number(l.slice(0, 10))).startsWith((k + 1) + ' 0 obj'), true)); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

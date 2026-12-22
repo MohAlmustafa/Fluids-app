@@ -281,8 +281,11 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   // XLSX
   const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportxlsx"]')]); fs.copyFileSync(await dx.path(), path.join(TMP, 'ui_export.xlsx')); ok('xlsx name', dx.suggestedFilename().endsWith('.xlsx'));
   // PDF sheet content
-  await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-act="exportpdf"]');
-  const pa = await page.innerHTML('#printArea'); ok('print area', pa.includes('Calculation sheet') && pa.includes('JOB-0417') && pa.includes('not an approved procedure'));
+  // PDF is a real file made by the app; the print service is never called
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportpdf"]')]); const f = path.join(TMP, 'sheet.pdf'); await dl.saveAs(f); const raw = fs.readFileSync(f, 'latin1');
+    ok('pdf name', /^JOB-0417_\d{4}-\d\d-\d\d\.pdf$/.test(dl.suggestedFilename()), dl.suggestedFilename()); ok('pdf file', raw.startsWith('%PDF-1.4') && raw.trim().endsWith('%%EOF'));
+    ok('pdf content', raw.includes('Calculation sheet') && raw.includes('JOB-0417') && raw.includes('not an approved procedure') && raw.includes('Weight-up with barite')); ok('no print service', (await page.evaluate(() => window.__printed)) === 0); }
   // Reload persistence
   await page.reload(); await page.waitForSelector('.app');
   await page.click('.rail [data-screen="results"]'); r = await text('.main'); ok('persisted calcs', r.includes('Weight-up with barite') && r.includes('Solids analysis'), r.slice(0,300));

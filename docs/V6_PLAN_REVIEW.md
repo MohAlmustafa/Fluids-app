@@ -63,7 +63,7 @@ Check basis: factors recomputed from molar masses (1 mg/l = 0.00035051 lb/bbl) a
 * Do not call it "API standard". There is no API form I can cite; label it "Daily mud report (neutral layout)". Do not invent a standard or a form number.
 * Exclude well name, field, rig, operator and contractor names. Free-text fields get an on-screen warning and a text-length limit.
 * Include: depth MD/TVD, MW (F), FV, PV, YP, gels, filtrate, HTHP, cake, solids, oil/water, ES, Cl, Ca, Pm/Pf/Mf, MBT, pH, volumes (active, hole, losses), treatments, inventory, cost. Show F/L/C badges, the sample age, and the file hash.
-* Output through the browser print dialog and the Excel export (values only, as today).
+* Output through `DF.makePdf` (never `window.print`, it crashed on Android) and the Excel export (values only, as today).
 
 ## 6. Still open from earlier (not in the v0.6.0 plan)
 
@@ -92,4 +92,4 @@ Rules:
 
 ## 8. Release order
 
-0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 contamination -> 0.6.3 inventory and cost -> 0.6.4 daily mud report. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination -> 0.6.4 inventory and cost -> 0.6.5 daily mud report. One screen-test and saved-data migration run per release.
