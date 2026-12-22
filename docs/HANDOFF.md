@@ -19,7 +19,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root
 - Always use `DF.saltSource(key)` or `DF.saltRef(key)` for the source text. Never label these tables as M-I.
 - v0.6.2: `DF.makePdf({ blocks, footer, watermark })` in `core.js` writes the PDF; `exportPdf()` in `app3.js` builds the blocks. Never call `window.print()`: it crashed the Android print service. Superscripts are raised digits because some viewers lack those characters.
 - v0.6.3: `DF.contamination()`, `CONTAM` and `REAGENTS` in `core.js`; tab `contam` in `app2.js` and `app3.js`; state `S.conType`, `S.conReagent`. Never type a factor from the manual's Tables 2 or 3: they are calculated from molar masses. Zinc oxide keeps the manual's 0.00091 because it is the safer side.
-- Next: 0.6.4 chemical inventory and daily mud cost, see `docs/V6_PLAN_REVIEW.md` sections 4 and 8. Contamination doses are not linked to stock yet. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
+- Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. Wait for the user to choose the next calculation. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
 

@@ -51,14 +51,16 @@ Check basis: factors recomputed from molar masses (1 mg/l = 0.00035051 lb/bbl) a
 * Tests: round-trip every unit pair for every V2-V4 field; whole-screen results identical to 1e-9 after a unit switch; Excel and PDF show the unit used; saved results record the unit they were shown in.
 * Re-run the saved-data migration test (0.3.2 job opens in the new build) because the unit state is new persisted data.
 
-## 4. Inventory and daily mud cost
+## 4. Inventory and daily mud cost: ON HOLD (22 Dec), do not build until the user confirms
 
 * Prices, currency and product names are entered by the user. No default prices, no supplier names. Currency is a free label.
 * Cost per foot needs footage drilled in the period (user entered); show "not available" when blank, never zero.
 * Inventory balance = start + received - used - returned, per product, in the product's own pack unit; link treatments to usage so the same sack is not counted twice; negative stock is a warning.
 * Round packs up for orders, but cost uses actual quantity used.
 
-## 5. Daily mud report
+## 5. Daily mud report: CANCELLED by the user (22 Dec). Do not build. The app is for calculations and engineering problem solving.
+
+The notes below are kept for reference only.
 
 * Do not call it "API standard". There is no API form I can cite; label it "Daily mud report (neutral layout)". Do not invent a standard or a form number.
 * Exclude well name, field, rig, operator and contractor names. Free-text fields get an on-screen warning and a text-length limit.
@@ -92,4 +94,4 @@ Rules:
 
 ## 8. Release order
 
-0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination (**DONE 22 Dec**) -> 0.6.4 inventory and cost -> 0.6.5 daily mud report. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination (**DONE 22 Dec**) -> next engineering calculation: the user is choosing. Inventory and cost on hold; daily mud report cancelled. One screen-test and saved-data migration run per release.
