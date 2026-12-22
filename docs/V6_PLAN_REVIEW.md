@@ -32,7 +32,7 @@ Flag these rows in the app help text and keep them in the table workbook next to
 * Carbonate 400 mg/l, Fw 0.80: gyp 400 x 0.80 x 0.00100 = **0.320 lb/bbl** = 0.913 kg/m3 (x 2.853).
 * Excess lime, Pm 1.2, Pf 0.6, Fw 0.85: 0.26 x (1.2 - 0.51) = **0.1794 lb/bbl** = 0.512 kg/m3.
   Sodium bicarbonate for that cement: 1.135 x 0.1794 = **0.2036 lb/bbl**; SAPP 1.150 x 0.1794 = 0.2063; citric acid 1.893 x 0.1794 = 0.3396.
-* Gypsum Ca 600 mg/l, Fw 0.85: soda ash 600 x 0.85 x 0.000928 = **0.4733 lb/bbl**; SAPP 0.4952; sodium bicarbonate (stoichiometric 0.000735) 0.3749.
+* Gypsum Ca 600 mg/l, Fw 0.85: soda ash 600 x 0.85 x 0.000928 = **0.4733 lb/bbl**; SAPP 0.4952; sodium bicarbonate (stoichiometric 0.000735) 0.3748.
 * Hard water Mg 300 mg/l, Fw 0.9: caustic 300 x 0.9 x 0.00116 = **0.3132 lb/bbl**.
 * Sulfide 50 mg/l, Fw 0.85: zinc oxide 50 x 0.85 x 0.00091 = **0.0387 lb/bbl**, plus caustic to hold pH above 10.5.
 
