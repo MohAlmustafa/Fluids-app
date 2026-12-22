@@ -85,11 +85,11 @@ Source: the user's `Oilfield_Brine_Tables_with_TCT.xlsx`, checked 22 Dec. Import
 
 Rules:
 * Workbook SG is relative to water at 20 C and its ppg uses 8.33. The app uses kg/l x 8.345. The JSON is already converted (kg/l = SG x 0.9982; this basis matches the M-I NaCl and CaCl2 tables to 0.0004 kg/l on average).
-* Do not import the workbook's water column: the 40 % rows of KBr and CaCl2 are wrong (KBr 36.35, should be 34.70 gal/bbl; CaCl2 36.85, should be 35.17). The JSON water column is recalculated from mass balance.
+* Do not import the workbook's water column: the 40 % rows of KBr and CaCl2 are wrong (KBr 36.35, should be 34.70 gal/bbl; CaCl2 36.85, should be 35.17). The JSON water column is recalculated from mass balance, on the 1.000 kg/l water basis the M-I tables use.
 * TCT is TYPICAL and not verified. CaBr2 at 14.2 lb/gal: workbook 10 F, M-I manual about 0 F, supplier sheets 20 F. "limit" rows are upper limits, not values. Always show "confirm TCT with the supplier certificate or a lab test".
 * Keep the existing M-I tables for NaCl, KCl, CaCl2, NH4Cl; do not replace them. No extrapolation. Bromide titrates as halide: do not apply the chloride-based solids methods to bromide brines.
 * Salt amounts are for 100 % pure anhydrous salt; apply the entered purity.
 
 ## 8. Release order
 
-0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines -> 0.6.2 contamination -> 0.6.3 inventory and cost -> 0.6.4 daily mud report. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 contamination -> 0.6.3 inventory and cost -> 0.6.4 daily mud report. One screen-test and saved-data migration run per release.

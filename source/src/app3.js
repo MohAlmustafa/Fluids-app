@@ -74,7 +74,7 @@ function jobScreen() {
   const right = UN.unitsCard() +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
-    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
+    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. ' + esc(DF.TABLES.supplementSource) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
     (S.notice && S.notice.screen === 'job' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '');
@@ -176,12 +176,14 @@ function packSelect() {
   return '<div class="fld"><label class="lab" for="packSel">Pack</label><select class="sel-lg" id="packSel" data-pack="1">' +
     [['bag', bagLabel], ['sack', 'Sack (' + sk.text + ' ' + sk.u + ')'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>').join('') + '</select></div>' + (ag.key === 'other' && S.packChoice === 'bag' ? field('pack.other', 'Bag size for this agent (your choice)', { note: 'Set only by you. It is kept for next time.' }) : '');
 }
+const saltOpts = (pre, cur) => { const L = DF.TABLES.meta.filter((m) => m.available), o = (m) => '<option value="' + pre + m.key + '"' + (cur === pre + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>'; return [L.filter((m) => !m.supplement).map(o).join(''), L.filter((m) => m.supplement).map(o).join('')]; };
+const saltNote = (k) => { const m = DF.saltInfo(k), R = DF.TABLES[k], t = R[R.length - 1]; return (m.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(m.source) : 'Table ' + m.table + ', ' + esc(m.name)) + '. Range ' + R[0][0] + ' to ' + t[0] + ' % w/w, up to ' + U('density', t[2], 2) + '; no extrapolation.'; };
 function agentSelect(dryOnly, capText, labelText) {
-  const salts = DF.TABLES.meta.filter((m) => m.available);
+  const so = saltOpts('salt:', S.agent);
   return '<div class="fld"><label class="lab" for="agentSel">' + esc(labelText || 'Weighting agent') + '</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting materials">' +
     A.AGENTS.map((a) => '<option value="' + a.key + '"' + (S.agent === a.key ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</optgroup>' +
-    (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, from tables)">' + salts.map((m) => '<option value="salt:' + m.key + '"' + (S.agent === 'salt:' + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>').join('') + '</optgroup>') + '</select>' +
-    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Salts come from the M-I Mud Manual tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and the manual has no tables for bromides or formates.')) + '</div></div>';
+    (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, M-I tables)">' + so[0] + '</optgroup><optgroup label="Bromides and formates (supplementary tables)">' + so[1] + '</optgroup>') + '</select>' +
+    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Chloride and sulfate salts come from the M-I Mud Manual tables; bromides and formates come from supplementary tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and there is no reliable table yet for cesium formate or zinc bromide blends.')) + '</div></div>';
 }
 function mudScreen() {
   const T = TABS[A.curTab()];
@@ -193,7 +195,7 @@ function mudScreen() {
       const m = DF.saltInfo(A.saltKey());
       inputs += field('V1', 'Initial volume of fluid') + field('W1', 'Initial density', { note: 'Fresh water is ' + U('density', 8.345, 3) + '. A brine of the same salt that is on the table also works.' }) + field('W2', 'Target density') +
         field('wu.purity', 'Salt purity', { note: 'The table is at 100% purity. A lower purity raises the quantity.' }) +
-        '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', ' + esc(m.name) + '.</div>' +
+        '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). ' + saltNote(m.key) + '</div>' +
         why('The water in the fluid does not change when salt dissolves, so the table gives the final volume and the salt needed. The density is not found by adding salt and water volumes.');
     } else {
       inputs += field('V1') + field('W1') + field('W2') + field(A.agentSgId(), 'Specific gravity of ' + A.agentShort(), { note: A.dryAgent().note }) +
@@ -206,10 +208,10 @@ function mudScreen() {
       '<div class="two">' + field('mix.V1', 'Volume of mud 1') + field('mix.W1', 'Weight of mud 1') + (S.mixMode === 'final' ? field('mix.V2', 'Volume of mud 2') : field('mix.Wt', 'Target weight')) + field('mix.W2', 'Weight of mud 2') + '</div>' +
       (S.mixMode === 'final' ? field('mix.dV', 'Volume contraction', { note: 'Zero for muds of the same type. Enter a value for brines or muds of different salinity.' }) : '');
   } else if (S.tab === 'brine') {
-    const m = DF.saltInfo(S.brineSalt);
-    inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1">' + DF.TABLES.meta.filter((x) => x.available).map((x) => '<option value="' + x.key + '"' + (S.brineSalt === x.key ? ' selected' : '') + '>' + esc(x.name + ' (' + x.formula + ')') + '</option>').join('') + '</select></div>' +
+    const m = DF.saltInfo(S.brineSalt), bo = saltOpts('', S.brineSalt);
+    inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1"><optgroup label="M-I Mud Manual tables">' + bo[0] + '</optgroup><optgroup label="Bromides and formates (supplementary tables)">' + bo[1] + '</optgroup>' + '</select></div>' +
       field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' +
-      '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', range ' + DF.TABLES[m.key][0][0] + ' to ' + DF.TABLES[m.key][DF.TABLES[m.key].length - 1][0] + ' % w/w; no extrapolation.</div>';
+      '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). ' + saltNote(m.key) + '</div>';
   } else if (S.tab === 'slug') {
     const hasDp = S.job.well && S.job.well.string && S.job.well.string.some((c) => c.kind === 'dp' && A.parseNum(c.id) > 0);
     inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.slugMode === 'volume' ? 'on' : '') + '" data-act="slugmode" data-m="volume" role="button" tabindex="0">Find slug volume</span><span class="' + (S.slugMode === 'dryPipe' ? 'on' : '') + '" data-act="slugmode" data-m="dryPipe" role="button" tabindex="0">Find dry pipe</span></div>' +
@@ -313,7 +315,7 @@ function exportXlsx() {
     { name: 'Inputs', rows: [['Calculation ID', 'Input', 'Value', 'Unit', 'Label']].concat([].concat(...calcs.map((c) => Object.values(c.inputs).map((i) => [c.id, i.name, Number.isFinite(A.parseNum(i.text)) ? A.parseNum(i.text) : i.text, i.u, i.label])))) },
     { name: 'Results', rows: [['Calculation ID', 'Item', 'Value']].concat([].concat(...calcs.map((c) => (c.display ? c.display.rows : []).map((r) => [c.id, r[0], r[1]])))) },
     { name: 'Raw results', rows: [['Calculation ID', 'Key', 'Value']].concat([].concat(...calcs.map((c) => { const out = []; const walk = (o, p) => Object.keys(o || {}).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') walk(v, p + k + '.'); else if (typeof v === 'number') out.push([c.id, p + k, v]); }); walk(c.results, ''); return out; }))) },
-    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Tables: ' + DF.TABLES.source]] }
+    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Tables: ' + DF.TABLES.source], [DF.TABLES.supplementSource]] }
   ];
   download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
 }
@@ -324,7 +326,7 @@ function printSheet() {
       Object.values(c.inputs).map((i) => '<div class="pr"><span>' + esc(i.name) + ' [' + i.label + ']</span><span>' + esc(i.text + ' ' + i.u) + '</span></div>').join('') +
       (c.display ? c.display.rows.map((r) => '<div class="pr"><b>' + esc(r[0]) + ' [C]</b><b>' + esc(r[1]) + '</b></div>').join('') : '') +
       (c.warnings || []).map((w) => '<div>Note: ' + esc(w) + '</div>').join('') + (c.safety ? '<div><b>' + esc(c.safety) + '</b></div>' : ''); }).join('') : '<p>No saved calculations.</p>') +
-    '<p style="margin-top:16pt;font-size:9pt">Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + esc(DF.TABLES.source) + '. Values are shown rounded; full precision is stored in the job file.</p>';
+    '<p style="margin-top:16pt;font-size:9pt">Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + esc(DF.TABLES.source) + '. ' + esc(DF.TABLES.supplementSource) + '. Values are shown rounded; full precision is stored in the job file.</p>';
   markExport(); window.print();
 }
 async function importJob(file) {

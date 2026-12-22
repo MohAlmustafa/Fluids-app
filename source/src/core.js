@@ -2,7 +2,7 @@
    Pure functions, no DOM. Canonical units: bbl, ft, in, ppg, lb, psi, lb/bbl, mg/l, % v/v, degrees F. */
 (function (root) {
 'use strict';
-const TABLES = (typeof SALT_TABLES !== 'undefined') ? SALT_TABLES : require('./tables.js');
+const TABLES = (typeof SALT_TABLES !== 'undefined') ? SALT_TABLES : require('./brines.js');
 const C = { PPG_PER_SG: 8.345, GAL_PER_BBL: 42, KG_PER_LB: 0.45359237, M3_PER_BBL: 0.158987294928 };
 
 /* ---------- units ---------- */
@@ -174,7 +174,16 @@ function saltProps(salt, kgL) {
   }
   return interpolateSalt(salt, kgL);
 }
-const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : 'Chloride');
+const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : /Br/.test(salt) ? 'Bromide' : /COOH$/.test(salt) ? 'Formate' : 'Chloride');
+const saltSource = (salt) => { const m = saltInfo(salt); return m && m.supplement ? m.source : TABLES.source; };
+const saltRef = (salt) => { const m = saltInfo(salt); return m && m.supplement ? 'a supplementary table (not from the M-I manual)' : 'Table ' + (m ? m.table : '') + ' of the M-I Mud Manual'; };
+/* Extra warnings for the supplementary tables. pct is the highest concentration used. */
+function supplementWarn(info, pct, tct, limit, w) {
+  if (!info.supplement) return;
+  if (info.typicalFrom != null && pct >= info.typicalFrom) w.push('TYPICAL density: this part of the ' + info.name.toLowerCase() + ' table rests on one source. Confirm the density with a hydrometer or the supplier table.');
+  if (tct == null) w.push('No crystallization point is available for ' + info.name.toLowerCase() + '. Get it from the supplier certificate or a lab test.');
+  else w.push('The crystallization point is a TYPICAL value' + (limit ? ' and an upper limit' : '') + '. ' + (info.tctRange ? 'At ' + UF('density', info.tctRange[0], 1) + ' published values run from about ' + UF('temp', info.tctRange[1], 0) + ' to ' + UF('temp', info.tctRange[2], 0) + '. ' : '') + 'Confirm it with the supplier certificate or a lab test (API RP 13J) before any cold exposure.');
+}
 function saltCheck(salt, e) {
   const info = saltInfo(salt);
   if (!info) e.push('Unknown salt.');
@@ -193,17 +202,18 @@ function brineSalt(i) {
   const hit = interpolateSalt(salt, kgL);
   if (!hit) {
     const rows = tableRows(salt);
-    return result(['The density is outside the ' + info.name.toLowerCase() + ' table range (' + rows[0][2] + ' to ' + rows[rows.length - 1][2] + ' ppg, ' + rows[0][0] + ' to ' + rows[rows.length - 1][0] + ' % w/w). The app does not extrapolate.'], w);
+    return result(['The density is outside the ' + info.name.toLowerCase() + ' table range (' + UF('density', rows[0][2]) + ' to ' + UF('density', rows[rows.length - 1][2]) + ', ' + rows[0][0] + ' to ' + rows[rows.length - 1][0] + ' % w/w). The app does not extrapolate.'], w);
   }
   const r = hit.row, saltPerBbl = r[5], waterPerBbl = r[6];
   const saltLb = i.volume_bbl * saltPerBbl / purity, saltKg = saltLb * C.KG_PER_LB;
   if (hit.interpolated) w.push('Interpolated between two table rows (' + (hit.f * 100).toFixed(1) + '% of the way). Result is marked interpolated.');
   if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
+  supplementWarn(info, r[0], r[7], r[9] > 0, w);
   w.push('Density is not additive in volume: quantities come from the table, not from adding salt and water volumes.');
   return result(e, w, { type: 'brine.' + salt, salt, interpolated: hit.interpolated, safety: SAFETY, r: {
     weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], anion_mgL: r[3], cation_mgL: r[4], chloride_mgL: anionName(salt) === 'Chloride' ? r[3] : null,
-    saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7],
+    saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7], crystallizationLimit: r[9] > 0,
     totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: i.volume_bbl * waterPerBbl,
     pack: packOf(saltKg, i.pack), purity } });
 }
@@ -234,8 +244,9 @@ function weightUpSalt(i) {
   w.push('Valid for a clear fluid. In a mud with solids or polymers the water phase changes and the final density differs: apply it to the water phase using the retort water.');
   w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
+  supplementWarn(info, b[0], b[7], b[9] > 0, w);
   return result(e, w, { type: 'weightUp.salt.' + salt, salt, interpolated: p1.interpolated || p2.interpolated, safety: SAFETY, r: {
-    initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7],
+    initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7], crystallizationLimit: b[9] > 0,
     totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, saltPerBblInitial_lb: saltLb / i.V1,
     finalVolume_bbl: Vf, volumeIncrease_bbl: Vf - i.V1, massBalanceResidual_pct: (mCalc - mFinal) / mFinal * 100, pack: packOf(saltKg, i.pack), purity } });
 }
@@ -1030,7 +1041,7 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
-root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
+root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;

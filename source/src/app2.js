@@ -3,6 +3,7 @@
 'use strict';
 const { S, FIELDS, esc, fmt, pad, entry, val, setValue, touch } = window.DFA;
 const { U, uL, unitOf, mass, conv, workNote } = window.DFA.U;
+const tct = (F, limit) => (F == null ? 'not available' : (limit ? '≤ ' : '') + U('temp', F, 1));
 const perVol = () => (unitOf('conc') === 'lb/bbl' ? 'bbl' : 'm³');
 const C = DF.C;
 const SAMPLE_KEYS = ['depth', 'temp', 'MW', 'fv', 'r600', 'r300', 'r200', 'r100', 'r6', 'r3', 'PV', 'YP', 'g10s', 'g10m', 'g30m', 'flApi', 'flHthp', 'cake', 'pH', 'Pf', 'Mf', 'Pm', 'Ca', 'MBT', 'sand', 'oil', 'water', 'solids', 'Cl', 'ES'];
@@ -42,12 +43,12 @@ const TABS = {
   },
   weightUpSalt: {
     name: 'Weight-up', get title() { return 'Weight-up with ' + DF.saltInfo(saltKey()).name.toLowerCase() + ' (' + DF.saltInfo(saltKey()).formula + ')'; }, pack: 'salt', table: true,
-    desc: 'Raises the density of a clear fluid with a soluble salt. Salt and water per bbl come from the manual\'s table (20 °C, 100% purity); the water is conserved and the volume grows.',
+    get desc() { return 'Raises the density of a clear fluid with a soluble salt. Salt and water per bbl come from ' + DF.saltRef(saltKey()) + ' (20 °C, 100% purity); the water is conserved and the volume grows.'; },
     ids: () => ['V1', 'W1', 'W2', 'wu.purity'], req: () => ['V1', 'W1', 'W2', 'wu.purity'],
     run() { return DF.weightUpSalt({ salt: saltKey(), V1: val('V1'), W1: val('W1'), W2: val('W2'), purity: val('wu.purity') / 100, pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
     head: (r) => ({ big: U('conc', r.r.saltPerBblInitial_lb, 1), note: DF.saltInfo(saltKey()).formula + ' per ' + perVol() + ' of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
     rows: (r) => { const x = r.r; return [['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', U('volume', x.volumeIncrease_bbl, 1)], ['Final volume', U('volume', x.finalVolume_bbl, 1)],
-      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point', x.finalCrystallization_F == null ? 'not printed' : U('temp', x.finalCrystallization_F, 1)], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
+      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point' + (DF.saltInfo(saltKey()).supplement ? ' (TYPICAL)' : ''), tct(x.finalCrystallization_F, x.crystallizationLimit)], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
     diff: [['Salt (lb/bbl)', 'saltPerBblInitial_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { const x = r.r; return 'The water in the fluid is conserved, so Vf = V1 × water per bbl (start) ÷ water per bbl (target)\n   = ' + fmt(val('V1'), 1) + ' × ... = ' + fmt(x.finalVolume_bbl, 2) + ' bbl\nSalt = Vf × salt per bbl (target) − V1 × salt per bbl (start)\n     = ' + fmt(x.totalSalt_lb * x.purity, 0) + ' lb at 100% purity\nDivided by the purity ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb = ' + fmt(x.totalSalt_MT, 2) + ' MT'; }
   },
@@ -86,13 +87,13 @@ const TABS = {
   },
   brine: {
     name: 'Brine', get title() { return DF.saltInfo(S.brineSalt).name + ' brine'; }, pack: 'salt', table: true,
-    get desc() { const m = DF.saltInfo(S.brineSalt); return 'Quantities come from Table ' + m.table + ' of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.'; },
+    get desc() { return 'Quantities come from ' + DF.saltRef(S.brineSalt) + ' (20 °C, 100% purity), read by density. Density is not additive in volume.'; },
     ids: () => ['brine.d', 'brine.V', 'brine.purity'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
     run() { return DF.brineSalt({ salt: S.brineSalt, density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
     head: (r) => ({ big: U('conc', r.r.saltPerBbl_lb, 1), note: DF.saltInfo(S.brineSalt).formula + ' per ' + perVol() + ' of brine' + (r.interpolated ? ' (interpolated)' : '') }),
     rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³') + ' of brine', fmt(x.waterPerBbl_bbl, 4) + (unitOf('volume') === 'bbl' ? ' bbl' : ' m³')], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
       ['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', U('volume', x.totalWater_bbl, 1)]];
-      if (x.crystallization_F != null) rows.push(['Crystallization point', U('temp', x.crystallization_F, 1)]); return rows; },
+      if (x.crystallization_F != null || DF.saltInfo(S.brineSalt).supplement) rows.push(['Crystallization point' + (DF.saltInfo(S.brineSalt).supplement ? ' (TYPICAL)' : ''), tct(x.crystallization_F, x.crystallizationLimit)]); return rows; },
     diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
   },
@@ -264,7 +265,7 @@ function build(tab, res) {
   const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
   return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : undefined)), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
-    inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.TABLES.source } : {}, flaggedRows: [],
+    inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.saltSource(tab === 'brine' ? S.brineSalt : saltKey()) } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
 }
 function saveCalc(tab) {

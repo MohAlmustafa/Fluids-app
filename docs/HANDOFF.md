@@ -1,7 +1,7 @@
-# Drilling Fluids App — Handoff (v0.6.0)
+# Drilling Fluids App — Handoff (v0.6.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.6.0** (unified units added) (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
+Current live version: **0.6.1** (unified units; bromide and formate brines) (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`7be6153`** for v0.5.0, v0.5.1 commit `ace0d00`; v0.5.2 adds the safety label to Pilot Test results).
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
@@ -12,8 +12,12 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js` (320), `tests/ui.js` (161), `tests/units.js` (777).
-- Next: 0.6.1 bromide and formate brines, see `docs/V6_PLAN_REVIEW.md` sections 7 and 8.
+- Tests, all must pass before a push: `tests/run.js` (387), `tests/ui.js` (161), `tests/units.js` (804).
+
+## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
+- Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
+- Always use `DF.saltSource(key)` or `DF.saltRef(key)` for the source text. Never label these tables as M-I.
+- Next: 0.6.2 contamination, see `docs/V6_PLAN_REVIEW.md` sections 1, 2 and 8. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
 
@@ -26,7 +30,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app (288,348 bytes locally)
-  sw.js                   # cache name: dfapp-v0.6.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.6.1 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -41,7 +45,7 @@ DrillingFluidsApp/
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.6.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.6.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

@@ -199,20 +199,20 @@ function saltTableHTML() {
   const body = rows.map((r) => {
     const txt = r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[5] + ' ' + raw('density', r[2]) + ' ' + raw('conc', r[5]);
     if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : N('temp', r[7], 1)) + '</td></tr>';
+    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : (r[9] > 0 ? '≤ ' : '') + N('temp', r[7], 1)) + '</td></tr>';
   }).filter(Boolean);
   if (!body.length) return '<div class="note">No matching rows for "' + esc(R.saltQ) + '".</div>';
-  return '<div class="cap">Table ' + info.table + ': ' + esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity (' + body.length + ' rows).</div>' +
+  return '<div class="cap">' + (info.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(info.name + ' (' + info.formula + '). ' + info.source) : 'Table ' + info.table + ': ' + esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity') + ' (' + body.length + ' rows).</div>' +
     '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>' + uL('density') + '</th><th>' + esc(anion) + ' mg/L</th><th>Salt ' + uL('conc') + '</th><th>Water ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³/m³') + '</th><th>TCT ' + uL('temp') + '</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
     (info.note ? '<div class="note">' + esc(info.note) + '</div>' : '');
 }
 
 function saltCard() {
   const salts = DF.TABLES.meta.filter((m) => m.available);
-  return '<div class="card"><h2>M-I salt & brine tables</h2>' +
+  return '<div class="card"><h2>Salt & brine tables</h2>' +
     '<div class="two">' +
       '<div class="fld"><label class="lab" for="refSalt">Salt table</label><select class="sel-lg" id="refSalt" data-rsel="salt">' +
-        salts.map((m) => '<option value="' + m.key + '"' + (R.salt === m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ') — T' + m.table) + '</option>').join('') +
+        salts.map((m) => '<option value="' + m.key + '"' + (R.salt === m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ') — ' + (m.supplement ? 'supplementary' : 'T' + m.table)) + '</option>').join('') +
       '</select></div>' +
       '<div class="fld"><label class="lab" for="refSaltQ">Filter wt%, SG or ppg</label><input class="inp" id="refSaltQ" data-ref="saltQ" value="' + esc(R.saltQ) + '" placeholder="e.g. 10, 9.5, 1.1"></div>' +
     '</div>' +

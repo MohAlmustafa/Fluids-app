@@ -308,5 +308,18 @@ eq('jcs', D.canonicalize({ b: 2, a: [1, { d: 1, c: 2 }], e: 'x' }), '{"a":[1,{"c
   const x = D.makeXlsx([{ name: 'T', rows: [['a', 'b'], ['x', 1.5]] }]); eq('xlsx zip sig', x[0] === 0x50 && x[1] === 0x4b, true);
   const outXlsx = require('path').join(require('os').tmpdir(), 'test.xlsx');
   require('fs').writeFileSync(outXlsx, Buffer.from(x));
-  console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+  /* v0.6.1 bromides and formates: published points, not values from the app's own table */
+{ const at = (salt, wt) => D.TABLES[salt].find((r) => r[0] === wt), bs = (salt, d, V, x) => D.brineSalt(Object.assign({ salt, density_ppg: d, volume_bbl: V || 100, pack: { size: 1, unit: 'MT' } }, x));
+  near('CaBr2 stock 52 % = 14.2 ppg (supplier sheets)', at('CaBr2', 52)[2], 14.2, 0.05); near('KCOOH 63 % = 1.46 SG (published grade)', at('KCOOH', 63)[1] / 0.9982, 1.46, 0.01); near('NaCOOH 47 % = 1.33 SG (solubility limit)', at('NaCOOH', 47)[1], 1.33, 0.006);
+  near('NaBr stock 12.5 ppg is 45 to 46 %', bs('NaBr', 12.5).r.weightPct, 45.7, 0.3);
+  ['NaBr', 'KBr', 'CaBr2', 'NaCOOH', 'KCOOH'].forEach((k) => { const R = D.TABLES[k];
+    eq(k + ' density rises', R.every((r, i) => !i || r[1] > R[i - 1][1]), true); eq(k + ' rows close by mass', R.every((r) => Math.abs(r[5] / 42 / 8.345 + r[6] - r[1]) < 2e-4), true); eq(k + ' ions add up', R.every((r) => Math.abs(r[3] + r[4] - r[0] * r[1] * 1e4) < 2), true);
+    const top = R[R.length - 1], u = D.weightUpSalt({ salt: k, V1: 100, W1: 8.345, W2: top[1] * 8.345 }); eq(k + ' from fresh water ok', u.ok, true); near(k + ' mass balance', u.r.massBalanceResidual_pct, 0, 0.02);
+    const wantLb = 100 * 42 * 8.345 * top[0] / (100 - top[0]); near(k + ' salt = water x w/(1-w)', u.r.totalSalt_lb / wantLb, 1, 3e-4);
+    eq(k + ' refuses above range', bs(k, top[1] * 8.345 + 0.05).ok, false); eq(k + ' says not M-I', /not from the M-I/.test(D.saltSource(k)), true); });
+  let q = bs('CaBr2', 14.2); eq('CaBr2 TYPICAL density warning', q.warnings.some((t) => /TYPICAL density/.test(t)), true); eq('CaBr2 TCT warning', q.warnings.some((t) => /about 0 °F to 20 °F/.test(t)), true); eq('CaBr2 bromide titration warning', q.warnings.some((t) => /silver nitrate/.test(t)), true); eq('bromide is not chloride', q.r.chloride_mgL, null); eq('label bromide', D.anionName('CaBr2'), 'Bromide');
+  q = bs('CaBr2', 12.5); eq('CaBr2 TCT upper limit flagged', q.r.crystallizationLimit, true); q = bs('KCOOH', 11); eq('KCOOH no TCT', q.r.crystallization_F, null); eq('KCOOH says so', q.warnings.some((t) => /No crystallization point/.test(t)), true);
+  q = bs('NaCOOH', 9.5); eq('NaCOOH checked range, no density flag', q.warnings.some((t) => /TYPICAL density/.test(t)), false); q = bs('NaCOOH', 11); eq('NaCOOH above 40 % flagged', q.warnings.some((t) => /TYPICAL density/.test(t)), true);
+  q = bs('NaBr', 11, 500, { purity: 0.95 }); near('purity raises salt', q.r.totalSalt_lb * 0.95, 500 * q.r.saltPerBbl_lb, 1e-6); eq('M-I salts unchanged source', D.saltSource('NaCl'), D.TABLES.source); eq('no TYPICAL text on NaCl', bs('NaCl', 9.5).warnings.some((t) => /TYPICAL/.test(t)), false); }
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

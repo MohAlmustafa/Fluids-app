@@ -10,6 +10,8 @@ css = read('style.css')
 tables = (
     read('tables.js').replace("if (typeof module !== 'undefined') module.exports = SALT_TABLES;", "")
     + '\n'
+    + read('brines.js').replace("if (typeof module !== 'undefined') module.exports = T;", "").replace("require('./tables.js')", 'null')
+    + '\n'
     + read('pipes.js').replace("if (typeof module !== 'undefined') module.exports = PIPE_TABLES;", "")
 )
 core = read('core.js')
