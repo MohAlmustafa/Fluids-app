@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.5.2 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.6.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,14 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.6.0 (Unified units: US and Hybrid)
+- Job setup, Units: choose US oilfield or Hybrid. In Hybrid each quantity has its own unit (length, diameter, volume, density, pressure, gradient, flow, velocity, capacity, pump output, concentration, mass, temperature, yield point, power). "Set all to metric" gives an all-metric app. The choice is kept on the device.
+- Applies to typed values, results, messages, drawings, saved records, Excel and PDF on every screen. US mode shows the same numbers as 0.5.2.
+- Display and typing only: the job file, stored values and calculations stay in oilfield units, so old jobs open unchanged and a unit switch never makes a result STALE.
+- A saved result keeps the units it was saved in. Nozzles stay in 1/32 in. (mm shown beside), nominal pipe sizes in inches, pipe weights in lb/ft. "The working" stays in oilfield units and says so.
+- New test: node source/tests/units.js compares every number on every screen, US against metric.
+- Bumped service worker cache to dfapp-v0.6.0.
 
 CHANGES IN 0.5.2 (Pilot Test safety label)
 - Pilot Test results now carry the "Engineering calculation for review, not an approved procedure" label.
@@ -102,7 +110,7 @@ LIMITS OF THIS BUILD (read before relying on it)
 - Hydraulics are Power Law quick estimates (API RP 13D / M-I Ch. 5). They exclude cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure, surface equipment losses, and tool-joint/MWD/motor pressure drops.
 - Bingham Plastic is not included (no Bingham source in the manual).
 - Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
-- Well and Hydraulics screens use fixed oilfield units (in, ft, bbl, ppg, gpm, psi). Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
+- The Reference unit converter and the manual's own notes keep their printed units. Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
 - Multiple jobs per workspace (Field and Practice stored separately). Export the job file to keep a backup copy; browser storage can be cleared by the device.
 - English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF uses the browser print dialog.
 

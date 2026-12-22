@@ -3,6 +3,7 @@
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
+const { U, N, uL, unitOf, raw, show, store } = A.U;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
 const KINDS = {
@@ -27,15 +28,17 @@ function frac(x) {
   for (const d of [2, 4, 8, 16, 32]) { const n = Math.round(f * d); if (Math.abs(f - n / d) < 0.0006) { if (n === 0) return String(w); if (n === d) return String(w + 1); return (w ? w + ' ' : '') + n + '/' + d; } }
   return String(x);
 }
+/* Nominal size stays in inches (9 5/8 in.). A size that is not a nominal fraction is shown in the chosen unit. */
+function size(x) { const f = frac(x); return /^[\d /]+$/.test(f) ? f + ' in.' : raw('dia', Number(x)) + ' ' + uL('dia'); }
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const tbl = (name) => P[name] || [];
 function optsFor(tableName, cur) {
   if (tableName === 'bhaOds') {
     const ods = P.bhaOds || [];
-    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(size(d) + ' OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
   }
   const rows = tbl(tableName), mi = (P.miCounts && P.miCounts[tableName]) || rows.length;
-  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2] + (tag ? ' [API]' : '')) + '</option>';
+  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + raw('dia', r[2]) + (unitOf('dia') === 'in.' ? '' : ' mm') + (tag ? ' [API]' : '')) + '</option>';
   const miHtml = rows.slice(0, mi).map((r, i) => opt(r, i, false)).join('');
   const apiHtml = rows.slice(mi).map((r, i) => opt(r, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
@@ -44,14 +47,14 @@ function optsFor(tableName, cur) {
 }
 function openOpts(cur) {
   const rows = P.openHole, mi = (P.miCounts && P.miCounts.openHole) || rows.length;
-  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')' + (tag ? ' [API]' : '')) + '</option>';
+  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + raw('dia', d) + (unitOf('dia') === 'in.' ? '' : ' mm') + ')' + (tag ? ' [API]' : '')) + '</option>';
   const miHtml = rows.slice(0, mi).map((d, i) => opt(d, i, false)).join('');
   const apiHtml = rows.slice(mi).map((d, i) => opt(d, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
     (apiHtml ? '<optgroup label="M-I Mud Manual (Table 2)">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
     '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
 }
-const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '" value="' + esc(v) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
+const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '"' + (extra && extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra && extra.q, v)) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
 const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 
@@ -60,8 +63,8 @@ function holeFrom(h) {
   return { type: h.type, top: num(h.top), bottom: num(h.bottom), id: num(h.id), washout: num(h.washout), caliper: num(h.caliper), custom: h.sel === 'custom' };
 }
 function compName(c) {
-  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + frac(c.od) + ' in.)';
-  return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
+  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + size(c.od) + ')';
+  return size(c.od) + ' ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
 }
 function stringFrom(c) {
   const bha = isBha(c.kind), idx = c.sel && c.sel[0] === 't' ? Number(c.sel.slice(1)) : -1;
@@ -88,12 +91,12 @@ function compute(opts) {
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
     if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
-    if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + (w.pump.output || '') + ' bbl/stk is used as entered. The 0.1194 reference is taken at 96.5 % efficiency: confirm it for this pump.');
+    if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);
     if (Number.isFinite(tvd)) {
       if (!(tvd > 0)) res.warnings.push('TVD must be greater than 0.');
-      else if (tvd > res.r.TD + 1e-6) res.warnings.push('TVD (' + fmt(tvd, 0) + ' ft) is greater than measured depth MD (' + fmt(res.r.TD, 0) + ' ft). Check the depths before running hydrostatic pressure or ECD.');
+      else if (tvd > res.r.TD + 1e-6) res.warnings.push('TVD (' + U('length', tvd, 0) + ') is greater than measured depth MD (' + U('length', res.r.TD, 0) + '). Check the depths before running hydrostatic pressure or ECD.');
     }
   }
   return { res, input };
@@ -108,28 +111,28 @@ function holeCard() {
     return '<div class="rowbox"><div class="rowhead"><b>Interval ' + (i + 1) + ': ' + HTYPES[h.type] + '</b><button class="btn btn-2 sm" data-wact="delhole" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.type', Object.keys(HTYPES).map((k) => '<option value="' + k + '"' + (h.type === k ? ' selected' : '') + '>' + HTYPES[k] + '</option>').join(''), 'Type') +
       sel('wsel', 'holes.' + i, table, isOpen ? 'Bit or hole size' : 'Casing size, weight (actual ID comes from the table)') +
-      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) : '') +
-      '<div class="two">' + inp(p + '.top', h.top, 'Top, ft MD', { badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ft MD', { badge: badge('F') }) + '</div>' +
-      (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, in.', { ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
+      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom ? badge('USER') : badge('STANDARD') }) : '') +
+      '<div class="two">' + inp(p + '.top', h.top, 'Top, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + '</div>' +
+      (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, ' + uL('dia'), { q: 'dia', ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
   return '<div class="card"><h2>Hole intervals</h2><div class="note">Enter casing, liner and open hole from surface down, in measured depth (MD).</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addhole">Add hole interval</button></div>' +
-    inp('tvd', w.tvd || '', 'True vertical depth at TD, ft TVD (for hydrostatic & ECD)', { badge: badge('F'), ph: 'optional for volumes' }) +
+    inp('tvd', w.tvd || '', 'True vertical depth at TD, ' + uL('length') + ' TVD (for hydrostatic & ECD)', { q: 'length', badge: badge('F'), ph: 'optional for volumes' }) +
     '<div class="cap">Volumes always use MD. TVD is used only on the Hydraulics and ECD screen (Version 3).</div></div>';
 }
 function stringCard() {
   const w = W();
   const rows = w.string.map((c, i) => {
     const p = 'string.' + i, custom = c.sel === 'custom', bha = isBha(c.kind);
-    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, in.', { badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, in.', { badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ft', { badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ft', { badge: badge('USER') }) + '</div>' : '';
+    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + '</div>' : '';
     const toolNote = (c.kind === 'mwd' || c.kind === 'motor') ? '<div class="cap">Internal ΔP across MWD/LWD sensors and mud motors is NOT modelled by pipe-friction formulas — check the vendor sheet and add it separately.</div>' : '';
     const toolNameInp = bha ? '<div class="fld"><label class="lab">Tool label (optional) ' + badge('USER') + '</label><input class="inp" data-w="' + p + '.toolName" value="' + esc(c.toolName || '') + '" placeholder="e.g. MWD + LWD, 6.75 PDM" aria-label="Tool label"></div>' : '';
     return '<div class="rowbox"><div class="rowhead"><b>Component ' + (i + 1) + ': ' + KINDS[c.kind][0] + '</b><button class="btn btn-2 sm" data-wact="delcomp" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
       sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
       toolNameInp +
-      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
-      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + toolNote + tjBox + '</div>';
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      inp(p + '.len', c.len, 'Length, ' + uL('length'), { q: 'length', badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addcomp">Add string component</button></div></div>';
@@ -142,28 +145,28 @@ function pumpCheckHTML() {
   const chk = DF.pumpTable7aCheck(liner, stroke, eff);
   if (!chk.ok) return '';
   const x = chk.r;
-  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + fmt(x.v100, 4) + ' bbl/stk</b></div>';
-  if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + fmt(x.vstk, 5) + ' bbl/stk</b></div>';
+  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + U('pumpout', x.v100, 4) + '</b></div>';
+  if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + U('pumpout', x.vstk, 5) + '</b></div>';
   if (x.isStroke95Flag) {
-    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + fmt(x.v100_925, 4) + ' bbl/stk at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + fmt(x.v100, 4) + ' bbl/stk). Confirm actual stroke length.</span></div>';
+    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + U('pumpout', x.v100_925, 4) + ' at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + U('pumpout', x.v100, 4) + '). Confirm actual stroke length.</span></div>';
   } else {
-    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within 0.0006 bbl/stk, except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
+    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within ' + U('pumpout', 0.0006, 4) + ', except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
   }
   return h;
 }
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
-  const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, bbl/stk', { badge: badge('TYPICAL') }) + '<div class="cap">0.1194 bbl/stk is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
-    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, in.', { badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, in.', { badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
+  const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
+    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
   return '<div class="card"><h2>Pump and rate</h2>' + mode + body + inp('spm', w.spm, 'Pump rate, strokes per minute', { badge: badge('F') }) + '</div>';
 }
 function surfaceCard() {
   const w = W(), s = w.surface;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Rectangular pits</span></div>';
   let body;
-  if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, bbl', { badge: badge('F') });
-  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ft') + inp('surface.pits.' + i + '.W', p.W, 'Width, ft') + inp('surface.pits.' + i + '.H', p.H, 'Height, ft') + inp('surface.pits.' + i + '.level', p.level, 'Mud level, in.') + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
+  if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, ' + uL('volume'), { q: 'volume', badge: badge('F') });
+  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
   return '<div class="card"><h2>Surface system</h2><div class="note">Surface volume is kept apart from the hole. It is added only to the total circulating volume.</div>' + mode + body + '</div>';
 }
 function settingsCard() {
@@ -174,13 +177,13 @@ function settingsCard() {
 function opsCard() {
   const w = W(), o = w.ops;
   const sOpts = w.string.map((c, i) => '<option value="s:' + i + '"' + (o.pipe === 's:' + i ? ' selected' : '') + '>String: ' + esc((stringFrom(c).name || 'component ' + (i + 1))) + '</option>').join('');
-  const groups = [['casing', 'Casing'], ['drillPipe', 'Drill pipe'], ['hwdp', 'HWDP'], ['collar', 'Drill collar'], ['tubing', 'Tubing']].map((g) => '<optgroup label="' + g[1] + ' table">' + tbl(g[0]).map((r, i) => '<option value="' + g[0] + ':' + i + '"' + (o.pipe === g[0] + ':' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2]) + '</option>').join('') + '</optgroup>').join('');
+  const groups = [['casing', 'Casing'], ['drillPipe', 'Drill pipe'], ['hwdp', 'HWDP'], ['collar', 'Drill collar'], ['tubing', 'Tubing']].map((g) => '<optgroup label="' + g[1] + ' table">' + tbl(g[0]).map((r, i) => '<option value="' + g[0] + ':' + i + '"' + (o.pipe === g[0] + ':' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + raw('dia', r[2]) + (unitOf('dia') === 'in.' ? '' : ' mm')) + '</option>').join('') + '</optgroup>').join('');
   const kinds = [['', 'Choose open end or closed end…'], ['pullDry', 'Pulling pipe out, dry'], ['pullWet', 'Pulling pipe out, wet'], ['runOpen', 'Running in, open end'], ['runClosed', 'Running in, closed end (float, plugged bit)']];
   return '<div class="card"><h2>Operations</h2><div class="note"><b>Trips and running pipe or casing.</b> The app does not assume open or closed end.</div>' +
     sel('wopt', 'ops.pipe', (sOpts ? '<optgroup label="Your string">' + sOpts + '</optgroup>' : '') + groups + '<option value="custom"' + (o.pipe === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>', 'Pipe') +
-    (o.pipe === 'custom' ? '<div class="two">' + inp('ops.od', o.od, 'OD, in.', { badge: badge('USER') }) + inp('ops.id', o.id, 'ID, in.', { badge: badge('USER') }) + '</div>' : '') +
-    inp('ops.len', o.len, 'Length, ft') + sel('wopt', 'ops.kind', kinds.map((k) => '<option value="' + k[0] + '"' + (o.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join(''), 'Operation') + '<div id="wellTrip"></div>' +
-    '<div class="note"><b>Spot a pill over an interval.</b> Uses the annular volume of the interval (needs a valid well).</div><div class="two">' + inp('ops.from', o.from, 'Pill from, ft MD') + inp('ops.to', o.to, 'Pill to, ft MD') + '</div>' + inp('ops.excess', o.excess, 'Excess, % of volume') + '<div id="wellSpot"></div></div>';
+    (o.pipe === 'custom' ? '<div class="two">' + inp('ops.od', o.od, 'OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp('ops.id', o.id, 'ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + '</div>' : '') +
+    inp('ops.len', o.len, 'Length, ' + uL('length'), { q: 'length' }) + sel('wopt', 'ops.kind', kinds.map((k) => '<option value="' + k[0] + '"' + (o.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join(''), 'Operation') + '<div id="wellTrip"></div>' +
+    '<div class="note"><b>Spot a pill over an interval.</b> Uses the annular volume of the interval (needs a valid well).</div><div class="two">' + inp('ops.from', o.from, 'Pill from, ' + uL('length') + ' MD', { q: 'length' }) + inp('ops.to', o.to, 'Pill to, ' + uL('length') + ' MD', { q: 'length' }) + '</div>' + inp('ops.excess', o.excess, 'Excess, % of volume') + '<div id="wellSpot"></div></div>';
 }
 function wellScreen() {
   return '<div class="col">' + holeCard() + stringCard() + pumpCard() + surfaceCard() + settingsCard() + '</div><div class="col"><div id="wellResults">' + resultsHTML() + '</div>' + opsCard() + '</div>';
@@ -188,17 +191,17 @@ function wellScreen() {
 
 /* ---------- results ---------- */
 const row = (a, b, lab) => '<div class="res"><span>' + esc(a) + '</span><span><b>' + esc(b) + '</b> ' + badge(lab || 'C') + '</span></div>';
-const bb = (x) => fmt(x, 1) + ' bbl';
+const bb = (x) => U('volume', x, 1);
 function timeText(c) { return (c.minutes != null ? fmt(c.minutes, 1) + ' min, ' : '') + fmt(c.strokes, 0) + ' stk'; }
 function summaryRows(x) {
   const rows = [
     ['Hole volume, string out (total wellbore volume)', bb(x.holeVolumeStringOut)], ['Internal string volume (string capacity)', bb(x.stringCapacity)], ['Annular volume', bb(x.annularVolume)],
     ['Hole volume with the string in', bb(x.holeVolumeStringIn)], ['Pipe metal displacement', bb(x.displacement)], ['Surface system volume', bb(x.surfaceVolume)], ['Total circulating volume', bb(x.totalCirculating)],
-    ['Pump output', fmt(x.vstk, 5) + ' bbl/stk']];
-  if (x.flow_bblmin != null) rows.push(['Flow rate', fmt(x.flow_bblmin, 3) + ' bbl/min (' + fmt(x.gpm, 1) + ' gpm)']);
+    ['Pump output', U('pumpout', x.vstk, 5)]];
+  if (x.flow_bblmin != null) rows.push(['Flow rate', unitOf('flow') === 'gpm' ? fmt(x.flow_bblmin, 3) + ' bbl/min (' + U('flow', x.gpm, 1) + ')' : U('flow', x.gpm, 1)]);
   rows.push(['Total circulation', timeText(x.totalCirc)], ['Hole cycle', timeText(x.holeCycle)], ['Bottoms-up (annular volume)', timeText(x.bottomsUp)], ['Surface to bit (string capacity)', timeText(x.surfaceToBit)]);
   if (x.belowBitVolume > 0.05) rows.push(['Open hole below the bit', bb(x.belowBitVolume)]);
-  x.segments.forEach((s) => rows.push(['Annulus ' + fmt(s.from, 0) + ' to ' + fmt(s.to, 0) + ' ft, ' + s.pipe, fmt(s.annCap, 5) + ' bbl/ft, ' + fmt(s.annVol, 1) + ' bbl' + (s.velocity != null ? ', ' + fmt(s.velocity, 1) + ' ft/min' : '')]));
+  x.segments.forEach((s) => rows.push(['Annulus ' + N('length', s.from, 0) + ' to ' + U('length', s.to, 0) + ', ' + s.pipe, U('lincap', s.annCap, 5) + ', ' + U('volume', s.annVol, 1) + (s.velocity != null ? ', ' + U('vel', s.velocity, 1) : '')]));
   return rows;
 }
 function wellSchematicSVG(x) {
@@ -211,7 +214,7 @@ function wellSchematicSVG(x) {
   const yOf = (d) => topY + (d / TD) * H;
   const hwOf = (d) => Math.max(8, (d / maxD) * maxHalfW);
   let g = '<line x1="' + (cx - maxHalfW - 14) + '" y1="' + topY + '" x2="' + (cx + maxHalfW + 14) + '" y2="' + topY + '" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>';
-  const marks = [{ d: 0, lbl: '0 ft' }];
+  const marks = [{ d: 0, lbl: '0 ' + uL('length') }];
   holes.forEach((h) => {
     const y1 = yOf(h.top), y2 = yOf(h.bottom), hw = hwOf(h.id);
     const isOpen = h.type === 'open';
@@ -220,7 +223,7 @@ function wellSchematicSVG(x) {
       // Casing/liner shoe triangles
       g += '<polygon points="' + (cx - hw - 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
       g += '<polygon points="' + (cx + hw + 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
-      marks.push({ d: h.bottom, lbl: fmt(h.bottom, 0) + ' ft (' + h.type + ')' });
+      marks.push({ d: h.bottom, lbl: U('length', h.bottom, 0) + ' (' + h.type + ')' });
     }
   });
   // Drill string components
@@ -231,8 +234,8 @@ function wellSchematicSVG(x) {
     g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (colMap[c.kind] || '#0B5CAD') + '" fill-opacity="0.82" rx="1"/>';
     z += c.len;
   });
-  marks.push({ d: TD, lbl: 'TD ' + fmt(TD, 0) + ' ft' });
-  if (!x.onBottom) marks.push({ d: x.bitDepth, lbl: 'Bit ' + fmt(x.bitDepth, 0) + ' ft' });
+  marks.push({ d: TD, lbl: 'TD ' + U('length', TD, 0) });
+  if (!x.onBottom) marks.push({ d: x.bitDepth, lbl: 'Bit ' + U('length', x.bitDepth, 0) });
   // Deduplicate nearby depth labels
   const seenY = [];
   marks.sort((a, b) => a.d - b.d).forEach((m) => {
@@ -252,16 +255,16 @@ function resultsHTML() {
   const { res } = compute();
   if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
   const x = res.r;
-  let h = '<div class="card"><h2>Volumes and circulation</h2><div class="note">Measured depth (MD). Bit depth ' + fmt(x.bitDepth, 0) + ' ft, hole TD ' + fmt(x.TD, 0) + ' ft' + (x.onBottom ? ', on bottom' : ', off bottom') + '. Pump: ' + esc(x.pumpSource) + '. Tool-joint correction: ' + (x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe') + '.</div><div>' +
+  let h = '<div class="card"><h2>Volumes and circulation</h2><div class="note">Measured depth (MD). Bit depth ' + U('length', x.bitDepth, 0) + ', hole TD ' + U('length', x.TD, 0) + (x.onBottom ? ', on bottom' : ', off bottom') + '. Pump: ' + esc(x.pumpSource) + '. Tool-joint correction: ' + (x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe') + '.</div><div>' +
     summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
-  h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + fmt(x.residual, 2) + ' bbl</b></span></div>';
+  h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + U('volume', x.residual, 2) + '</b></span></div>';
   x.notes.forEach((n) => { h += '<div class="note">' + esc(n) + '</div>'; });
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   h += wellSchematicSVG(x);
-  h += '<div class="card"><h2>String components</h2>' + x.components.map((c) => '<div class="res"><span>' + esc(c.name) + ' (' + esc(c.source) + (c.corrected ? ', with tool joints' : '') + ')</span><span><b>' + fmt(c.len, 0) + ' ft, ' + fmt(c.cap, 5) + ' bbl/ft cap, ' + fmt(c.disp, 5) + ' bbl/ft disp</b></span></div>').join('') + '</div>';
+  h += '<div class="card"><h2>String components</h2>' + x.components.map((c) => '<div class="res"><span>' + esc(c.name) + ' (' + esc(c.source) + (c.corrected ? ', with tool joints' : '') + ')</span><span><b>' + U('length', c.len, 0) + ', ' + U('lincap', c.cap, 5) + ' cap, ' + U('lincap', c.disp, 5) + ' disp</b></span></div>').join('') + '</div>';
   return h;
 }
 function opResults() {
@@ -298,12 +301,12 @@ function saveWell() {
   const { res, input } = compute(); if (!res.ok) return;
   const x = res.r, w = W(), inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + h.top + ' to ' + h.bottom + ' ft MD, ID ' + h.id + ' in.' + (h.type === 'open' ? (h.caliper ? ', caliper ' + h.caliper + ' in.' : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
-  input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + c.od + ', ID ' + c.id + ' in., ' + c.len + ' ft, source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + c.tj.od + ' ID ' + c.tj.id + ' TJ ' + c.tj.len + ' ft per ' + c.tj.joint + ' ft joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
-  add('w.pump', 'Pump', x.pumpSource + ', output ' + fmt(x.vstk, 5) + ' bbl/stk' + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
-  add('w.surface', 'Surface system', fmt(x.surfaceVolume, 1) + ' bbl', 'F');
+  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
+  input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + raw('dia', c.od) + ', ID ' + raw('dia', c.id) + ' ' + uL('dia') + ', ' + raw('length', c.len) + ' ' + uL('length') + ', source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + raw('dia', c.tj.od) + ' ID ' + raw('dia', c.tj.id) + ' ' + uL('dia') + ', TJ ' + raw('length', c.tj.len) + ' per ' + raw('length', c.tj.joint) + ' ' + uL('length') + ' joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
+  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
+  add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
-  if (w.tvd) add('w.tvd', 'TVD at TD', w.tvd + ' ft', 'F');
+  if (w.tvd) add('w.tvd', 'TVD at TD', show('length', w.tvd) + ' ' + uL('length'), 'F');
   const rec = { id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'well', title: 'Well volumes and circulation', type: 'volumes', formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6' }, flaggedRows: [], results: x, display: { head: null, rows: summaryRows(x) }, warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     wellSnapshot: JSON.parse(JSON.stringify(w)) };
@@ -319,7 +322,7 @@ function setPath(path, v) {
 }
 function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
-  setPath(t.dataset.w, t.value); touch(); refresh();
+  setPath(t.dataset.w, store(t.dataset.q, t.value)); touch(); refresh();
 }
 function fillFromTable(group, row) {
   if (group === 'bhaOds') {

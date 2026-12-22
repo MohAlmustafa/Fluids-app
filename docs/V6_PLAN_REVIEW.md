@@ -92,4 +92,4 @@ Rules:
 
 ## 8. Release order
 
-0.6.0 units only (largest regression risk) -> 0.6.1 bromide and formate brines -> 0.6.2 contamination -> 0.6.3 inventory and cost -> 0.6.4 daily mud report. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines -> 0.6.2 contamination -> 0.6.3 inventory and cost -> 0.6.4 daily mud report. One screen-test and saved-data migration run per release.

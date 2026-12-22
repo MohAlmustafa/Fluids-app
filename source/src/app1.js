@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.6.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -132,14 +132,16 @@ function entry(id) {
     const sp = FIELDS[id]; if (!sp) throw new Error('unknown field ' + id);
     e = j.register[id] = { id, q: sp.q, u: sp.u, label: sp.label, v: null, text: '', rev: 0, history: [] };
     if (sp.def != null) { e.v = toCanon(sp.q, sp.def, sp.u); e.text = String(sp.def); }
+    showIn(e, window.DFA.fieldUnit(id));
     e.cv = e.v;
   }
   return e;
 }
 const val = (id) => { const e = entry(id); return Number.isFinite(e.v) ? e.v : undefined; };
+/* u is the unit of the number passed in; the field keeps the unit it is shown in. */
 function setValue(id, num, u) {
-  const e = entry(id), sp = FIELDS[id]; if (u) e.u = u;
-  e.v = toCanon(e.q, num, e.u); e.text = String(num);
+  const e = entry(id), sp = FIELDS[id], from = u || e.u;
+  e.v = toCanon(e.q, num, from); e.text = from === e.u ? String(num) : shown(e, e.u);
   e.label = sp.std ? (Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9 ? sp.label : 'USER') : sp.label; commit(id);
 }
 function onInput(id, text) {
@@ -154,10 +156,9 @@ function commit(id) {
   if (!same) { e.rev += 1; e.history.push({ v: e.cv, t: new Date().toISOString() }); e.cv = e.v; touch(); }
 }
 function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
-function changeUnit(id, u) {
-  const e = entry(id); e.u = u;
-  if (Number.isFinite(e.v)) e.text = String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
-}
+const shown = (e, u) => String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
+function showIn(e, u) { if (e.u === u) return; e.u = u; if (Number.isFinite(e.v)) e.text = shown(e, u); }
+function changeUnit(id, u) { showIn(entry(id), u); }
 let pt = null;
 function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
 async function persist() {
@@ -187,5 +188,5 @@ function field(id, label, o) {
     '<div class="row"><input class="inp" id="f_' + id + '" inputmode="decimal" autocomplete="off" data-reg="' + id + '" value="' + esc(e.text) + '" placeholder="' + esc(o.ph || 'Enter value') + '">' + unit + '</div>' +
     (o.note ? '<div class="note">' + o.note + '</div>' : '') + '</div>';
 }
-window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, showIn, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
 })();

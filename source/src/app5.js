@@ -3,6 +3,7 @@
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
+const { U, N, uL, unitOf, raw, show, store, eg, workNote } = A.U;
 const SAFE = DF.SAFETY;
 const badge = (t, key) => '<span class="b b-' + t + '"' + (key ? ' data-hbadge="' + key + '"' : '') + '>' + t + '</span>';
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
@@ -41,7 +42,7 @@ function W() {
 function hydInp(path, v, label, extra) {
   extra = extra || {};
   return '<div class="fld"><label class="lab">' + label + (extra.badge ? ' ' + extra.badge : '') + '</label>' +
-    '<input class="inp" data-h="' + path + '" value="' + esc(v == null ? '' : v) + '" inputmode="' + (extra.text ? 'text' : 'decimal') + '"' +
+    '<input class="inp" data-h="' + path + '"' + (extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra.q, v == null ? '' : v)) + '" inputmode="' + (extra.text ? 'text' : 'decimal') + '"' +
     ' aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 }
 
@@ -125,8 +126,8 @@ function computeNozzleOpt(hyd) {
     if (spp > 0) {
       const paras = x.surfaceLoss_psi + x.totalPipe_psi + x.totalAnn_psi;
       targetDp = spp - paras;
-      goalLabel = 'available (SPP − ' + fmt(paras, 0) + ' psi losses)';
-      if (!(targetDp > 0)) return { error: 'Parasitic losses (' + fmt(paras, 0) + ' psi) already equal or exceed entered SPP (' + fmt(spp, 0) + ' psi). Lower flow rate or raise allowable SPP.' };
+      goalLabel = 'available (SPP − ' + U('pressure', paras, 0) + ' losses)';
+      if (!(targetDp > 0)) return { error: 'Parasitic losses (' + U('pressure', paras, 0) + ') already equal or exceed entered SPP (' + U('pressure', spp, 0) + '). Lower flow rate or raise allowable SPP.' };
     } else return { needSpp: true, goalLabel: 'available (SPP − losses)' };
   }
   const opt = DF.optimizeNozzles({
@@ -140,9 +141,9 @@ function inputsCard() {
   const h = H(), w = W(), well = getWellInfo(), geom = getWellGeom();
   const tvdStr = w && w.tvd != null ? w.tvd : '';
   const mdWell = geom || (well && !well.error ? well : null);
-  const mdText = mdWell ? fmt(mdWell.TD, 0) + ' ft MD' : 'not set (enter on Well and volumes)';
-  const wellQ = well && !well.error && Number.isFinite(well.gpm) ? fmt(well.gpm, 1) + ' gpm from pump rate' : 'enter gpm or set pump rate on Well screen';
-  const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + mdWell.segments[mdWell.segments.length - 1].holeId + ' in.' : 'e.g. 8.5';
+  const mdText = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
+  const wellQ = well && !well.error && Number.isFinite(well.gpm) ? U('flow', well.gpm, 1) + ' from pump rate' : 'enter ' + uL('flow') + ' or set pump rate on Well screen';
+  const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   const hasSamples = S.job.samples && S.job.samples.length > 0;
 
@@ -150,11 +151,11 @@ function inputsCard() {
     (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-hact="fillsample">Fill MW and rheology from latest sample</button></div>' : '') +
     (h.srcNote ? '<div class="cap">' + esc(h.srcNote) + '</div>' : '') +
     '<div class="two">' +
-      hydInp('mw', h.mw, 'Mud weight, ppg', { badge: badge('F'), ph: 'e.g. 12.0' }) +
-      hydInp('tvd', tvdStr, 'TVD at TD, ft', { badge: badge('F'), ph: 'shared with Well screen' }) +
+      hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) }) +
+      hydInp('tvd', tvdStr, 'TVD at TD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: 'shared with Well screen' }) +
     '</div>' +
     '<div class="res"><span>Measured depth (from Well screen)</span><b id="hydMdText">' + esc(mdText) + '</b></div>' +
-    hydInp('q', h.q, 'Flow rate override, gpm', { badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('C', 'q'), ph: wellQ }) +
+    hydInp('q', h.q, 'Flow rate override, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('C', 'q'), ph: wellQ }) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law — M-I Ch. 5 / API RP 13D)</h2>' +
       '<div class="note">Power Law only (no Bingham). Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
@@ -167,23 +168,23 @@ function inputsCard() {
     '<div class="card"><h2>Surface equipment (optional)</h2>' +
       '<div class="fld"><label class="lab" for="surfCase">Surface connection case ' + badge('STANDARD') + '</label>' +
       '<select class="sel-lg" id="surfCase" data-hsel="surfaceCase">' +
-        [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (2,600 ft eq. of 3.826 in.)'], ['2', 'Case 2 (946 ft eq. of 3.826 in.)'], ['3', 'Case 3 (610 ft eq. of 3.826 in.)'], ['4', 'Case 4 (424 ft eq. of 3.826 in.)']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
-      '</select></div><div class="cap">Verified M-I manual p. 5.24 (kelly rigs; top drives have no standard case — typically 86 ft standpipe + 86 ft hose).</div></div>' +
+        [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (' + U('length', 2600, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['2', 'Case 2 (' + U('length', 946, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['3', 'Case 3 (' + U('length', 610, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['4', 'Case 4 (' + U('length', 424, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+      '</select></div><div class="cap">Verified M-I manual p. 5.24 (kelly rigs; top drives have no standard case — typically ' + U('length', 86, 0) + ' standpipe + ' + U('length', 86, 0) + ' hose).</div></div>' +
     '<div class="card"><h2>Casing shoe check (optional)</h2>' +
       ((W() && W().holes && W().holes.some((x) => (x.type === 'casing' || x.type === 'liner') && num(x.bottom) > 0)) ? '<div class="btns"><button class="btn btn-2 sm" data-hact="fillshoe">Fill Shoe MD from deepest casing/liner</button></div>' : '') +
       '<div class="two">' +
-        hydInp('shoeMD', h.shoeMD, 'Shoe MD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
-        hydInp('shoeTVD', h.shoeTVD, 'Shoe TVD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
+        hydInp('shoeMD', h.shoeMD, 'Shoe MD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: eg('length', 10786) }) +
+        hydInp('shoeTVD', h.shoeTVD, 'Shoe TVD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: eg('length', 10786) }) +
       '</div>' +
-      hydInp('shoeFG', h.shoeFG, 'Shoe fracture gradient, ppg (optional)', { badge: badge('F'), ph: 'e.g. 14.5' }) +
+      hydInp('shoeFG', h.shoeFG, 'Shoe fracture gradient, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: eg('density', 14.5) }) +
       '<div class="cap">Checks ECD and Surge EMW at the casing shoe (usually the weakest point in open hole).</div></div>' +
     '<div class="card"><h2>Bit hydraulics and nozzle optimizer (optional)</h2>' +
       hydInp('nozzles', h.nozzles, 'Nozzles, 1/32 in.', { badge: badge('F'), text: true, ph: 'e.g. 12, 12, 12 or 3x12' }) +
       '<div class="two">' +
-        hydInp('bitDia', h.bitDia, 'Bit diameter, in.', { badge: Number.isFinite(num(h.bitDia)) ? badge('F', 'bitDia') : badge('C', 'bitDia'), ph: bitPh }) +
+        hydInp('bitDia', h.bitDia, 'Bit diameter, ' + uL('dia'), { q: 'dia', badge: Number.isFinite(num(h.bitDia)) ? badge('F', 'bitDia') : badge('C', 'bitDia'), ph: bitPh }) +
         hydInp('cd', h.cd, 'Discharge coefficient Cd', { badge: cdStd ? badge('STANDARD', 'cd') : badge('USER', 'cd'), ph: '0.95' }) +
-        hydInp('spp', h.spp, 'Surface SPP, psi (optional)', { badge: badge('F'), ph: 'for %HHP / optimizer' }) +
-        hydInp('targetDp', h.targetDp, 'Target ΔP bit, psi (optional)', { badge: badge('TARGET'), ph: 'for required TFA' }) +
+        hydInp('spp', h.spp, 'Surface SPP, ' + uL('pressure') + ' (optional)', { q: 'pressure', badge: badge('F'), ph: 'for %HHP / optimizer' }) +
+        hydInp('targetDp', h.targetDp, 'Target ΔP bit, ' + uL('pressure') + ' (optional)', { q: 'pressure', badge: badge('TARGET'), ph: 'for required TFA' }) +
       '</div>' +
       '<div class="two">' +
         '<div class="fld"><label class="lab" for="nozCount">Optimizer jets</label><select class="sel-lg" id="nozCount" data-hsel="nozCount">' +
@@ -196,7 +197,7 @@ function inputsCard() {
     '<div class="card"><h2>Swab and surge (optional — M-I Ch. 5)</h2>' +
       '<div class="note">Tripping pressures (works even with pumps off). Choose open end or closed end — the app does not assume one.</div>' +
       '<div class="two">' +
-        hydInp('ssStand', h.ssStand, 'Stand length, ft', { badge: badge('TYPICAL'), ph: '90' }) +
+        hydInp('ssStand', h.ssStand, 'Stand length, ' + uL('length'), { q: 'length', badge: badge('TYPICAL'), ph: raw('length', 90) }) +
         hydInp('ssSec', h.ssSec, 'Time per stand, sec', { badge: badge('F'), ph: 'e.g. 45' }) +
       '</div>' +
       '<div class="fld"><label class="lab" for="ssEnd">Pipe end condition ' + badge('F') + '</label>' +
@@ -204,37 +205,37 @@ function inputsCard() {
         [['', 'Choose open end or closed end…'], ['open', 'Open end (free flow through pipe)'], ['closed', 'Closed end (float valve / plugged bit)']].map((o) => '<option value="' + o[0] + '"' + (String(h.ssEnd || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
       '</select></div>' +
       '<div class="two">' +
-        hydInp('ssPP', h.ssPP, 'Pore pressure, ppg (optional)', { badge: badge('F'), ph: 'for swab margin' }) +
-        hydInp('ssFG', h.ssFG, 'Fracture gradient, ppg (optional)', { badge: badge('F'), ph: 'for surge margin' }) +
+        hydInp('ssPP', h.ssPP, 'Pore pressure, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: 'for swab margin' }) +
+        hydInp('ssFG', h.ssFG, 'Fracture gradient, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: 'for surge margin' }) +
       '</div></div>';
 }
 
 function summaryRows(x) {
   const rows = [
-    ['Hydrostatic gradient', fmt(x.gradient_psiFt, 4) + ' psi/ft'],
-    ['Hydrostatic pressure (at TVD)', fmt(x.hydrostatic_psi, 0) + ' psi'],
-    ['Surface equipment loss', fmt(x.surfaceLoss_psi, 2) + ' psi'],
-    ['Drill-string pipe loss (Power Law)', fmt(x.totalPipe_psi, 2) + ' psi'],
-    ['Annular pressure loss (Power Law)', fmt(x.totalAnn_psi, 2) + ' psi'],
-    ['ECD (at TD)', fmt(x.ECD_ppg, 3) + ' ppg'],
-    ['Circulating bottomhole pressure', fmt(x.BHP_circ_psi, 1) + ' psi']
+    ['Hydrostatic gradient', U('gradient', x.gradient_psiFt, 4)],
+    ['Hydrostatic pressure (at TVD)', U('pressure', x.hydrostatic_psi, 0)],
+    ['Surface equipment loss', U('pressure', x.surfaceLoss_psi, 2)],
+    ['Drill-string pipe loss (Power Law)', U('pressure', x.totalPipe_psi, 2)],
+    ['Annular pressure loss (Power Law)', U('pressure', x.totalAnn_psi, 2)],
+    ['ECD (at TD)', U('density', x.ECD_ppg, 3)],
+    ['Circulating bottomhole pressure', U('pressure', x.BHP_circ_psi, 1)]
   ];
   if (x.shoe) {
-    rows.push(['ECD at casing shoe (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.ECD_ppg, 3) + ' ppg (ann loss ' + fmt(x.shoe.annLoss_psi, 1) + ' psi)']);
-    if (x.shoe.margin_ppg != null) rows.push(['Shoe margin below FG (' + fmt(x.shoe.FG_ppg, 2) + ' ppg)', (x.shoe.margin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.shoe.margin_ppg), 3) + ' ppg']);
+    rows.push(['ECD at casing shoe (' + U('length', x.shoe.TVD, 0) + ' TVD)', U('density', x.shoe.ECD_ppg, 3) + ' (ann loss ' + U('pressure', x.shoe.annLoss_psi, 1) + ')']);
+    if (x.shoe.margin_ppg != null) rows.push(['Shoe margin below FG (' + U('density', x.shoe.FG_ppg, 2) + ')', (x.shoe.margin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.shoe.margin_ppg), 3)]);
   }
   if (x.bit) {
-    rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', fmt(x.bit.TFA_in2, 4) + ' in²']);
-    rows.push(['Nozzle jet velocity', fmt(x.bit.jetVelocity_fps, 1) + ' ft/s']);
-    rows.push(['Bit pressure drop (Cd ' + fmt(x.bit.Cd, 2) + ')', fmt(x.bit.dPbit_psi, 1) + ' psi']);
-    rows.push(['Bit hydraulic horsepower', fmt(x.bit.HHP_bit, 1) + ' hp']);
-    if (x.bit.HSI != null) rows.push(['HSI (bit ' + fmt(x.bit.bitDia_in, 3) + ' in.)', fmt(x.bit.HSI, 2) + ' hp/in²']);
-    rows.push(['Jet impact force', fmt(x.bit.impactForce_lbf, 0) + ' lb' + (x.bit.impactForce_psi != null ? ' (' + fmt(x.bit.impactForce_psi, 1) + ' psi)' : '')]);
+    rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', U('area', x.bit.TFA_in2, 4)]);
+    rows.push(['Nozzle jet velocity', U('velj', x.bit.jetVelocity_fps, 1)]);
+    rows.push(['Bit pressure drop (Cd ' + fmt(x.bit.Cd, 2) + ')', U('pressure', x.bit.dPbit_psi, 1)]);
+    rows.push(['Bit hydraulic horsepower', U('power', x.bit.HHP_bit, 1)]);
+    if (x.bit.HSI != null) rows.push(['HSI (bit ' + U('dia', x.bit.bitDia_in, 3) + ')', U('hsi', x.bit.HSI, 2)]);
+    rows.push(['Jet impact force', U('force', x.bit.impactForce_lbf, 0) + (x.bit.impactForce_psi != null ? ' (' + U('pressure', x.bit.impactForce_psi, 1) + ')' : '')]);
     if (x.pctHHP_ofEst != null) rows.push(['% of estimated total at bit', fmt(x.pctHHP_ofEst, 1) + ' %']);
     if (x.bit.pctHHP_bit != null) rows.push(['% of entered SPP at bit', fmt(x.bit.pctHHP_bit, 1) + ' %']);
-    if (x.bit.TFA_req_in2 != null) rows.push(['Required TFA (for ' + fmt(x.bit.targetDp_psi, 0) + ' psi)', fmt(x.bit.TFA_req_in2, 4) + ' in²']);
+    if (x.bit.TFA_req_in2 != null) rows.push(['Required TFA (for ' + U('pressure', x.bit.targetDp_psi, 0) + ')', U('area', x.bit.TFA_req_in2, 4)]);
   }
-  rows.push(['Estimated total system pressure', fmt(x.totalEstLoss_psi, 1) + ' psi']);
+  rows.push(['Estimated total system pressure', U('pressure', x.totalEstLoss_psi, 1)]);
   return rows;
 }
 function workingText(x) {
@@ -258,15 +259,15 @@ function regimeBadge(reg) {
 function nozzleOptHTML(hyd) {
   const noz = computeNozzleOpt(hyd);
   if (!noz) return '';
-  if (noz.needSpp) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="note">Enter Surface SPP (psi) to optimize for ' + esc(noz.goalLabel) + '.</div></div>';
+  if (noz.needSpp) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="note">Enter Surface SPP (' + uL('pressure') + ') to optimize for ' + esc(noz.goalLabel) + '.</div></div>';
   if (noz.error) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="warn"><span class="ic">!</span><span>' + esc(noz.error) + '</span></div></div>';
   if (!noz.opt || !noz.opt.ok) return '';
   const r = noz.opt.r;
   let h = '<div class="card"><h2>Bit nozzle suggestions (' + r.numNozzles + ' jets)</h2>' +
-    '<div class="note">Goal: ' + esc(noz.goalLabel) + ' = <b>' + fmt(r.targetDp_psi, 0) + ' psi</b> → Required TFA <b>' + fmt(r.TFA_req_in2, 4) + ' in²</b> (Cd ' + fmt(r.Cd, 2) + ').</div>';
-  h += r.options.map((o) => '<div class="res"><span><b>' + esc(o.text) + '</b> /32 in.<br><span class="cap">TFA ' + fmt(o.TFA_in2, 4) + ' in², ΔP ' + fmt(o.dPbit_psi, 0) + ' psi' +
-    (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + fmt(o.jetVelocity_fps, 0) + ' ft/s' +
-    (o.HSI != null ? ', HSI ' + fmt(o.HSI, 2) : '') + '</span></span>' +
+    '<div class="note">Goal: ' + esc(noz.goalLabel) + ' = <b>' + U('pressure', r.targetDp_psi, 0) + '</b> → Required TFA <b>' + U('area', r.TFA_req_in2, 4) + '</b> (Cd ' + fmt(r.Cd, 2) + ').</div>';
+  h += r.options.map((o) => '<div class="res"><span><b>' + esc(o.text) + '</b> /32 in.' + (unitOf('dia') === 'mm' ? ' (' + o.nozzles.map((z) => fmt(z * 25.4 / 32, 1)).join(', ') + ' mm)' : '') + '<br><span class="cap">TFA ' + U('area', o.TFA_in2, 4) + ', ΔP ' + U('pressure', o.dPbit_psi, 0) +
+    (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + U('velj', o.jetVelocity_fps, 0) +
+    (o.HSI != null ? ', HSI ' + (unitOf('hsi') === 'hp/in²' ? fmt(o.HSI, 2) : U('hsi', o.HSI, 2)) : '') + '</span></span>' +
     '<button class="btn btn-2 sm" data-hact="usenozzles" data-noz="' + esc(o.text) + '">Use</button></div>').join('');
   noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '</div>';
@@ -274,16 +275,16 @@ function nozzleOptHTML(hyd) {
 }
 function swabSummaryRows(x) {
   const rows = [
-    ['Peak pipe speed (1.5× avg)', fmt(x.vMax_fpm, 1) + ' ft/min (avg ' + fmt(x.vAvg_fpm, 1) + ')'],
+    ['Peak pipe speed (1.5× avg)', U('vel', x.vMax_fpm, 1) + ' (avg ' + N('vel', x.vAvg_fpm, 1) + ')'],
     ['Pipe end condition', x.pipeEnd === 'closed' ? 'Closed end (metal + capacity)' : 'Open end (metal only)'],
-    ['Swab / surge pressure (±ΔP)', '±' + fmt(x.swabSurge_psi, 1) + ' psi (±' + fmt(x.dEMW_ppg, 3) + ' ppg)'],
-    ['Swab EMW / BHP (pulling out)', fmt(x.swabEMW_ppg, 3) + ' ppg (' + fmt(x.swabBHP_psi, 0) + ' psi)'],
-    ['Surge EMW / BHP (running in)', fmt(x.surgeEMW_ppg, 3) + ' ppg (' + fmt(x.surgeBHP_psi, 0) + ' psi)']
+    ['Swab / surge pressure (±ΔP)', '±' + U('pressure', x.swabSurge_psi, 1) + ' (±' + U('density', x.dEMW_ppg, 3) + ')'],
+    ['Swab EMW / BHP (pulling out)', U('density', x.swabEMW_ppg, 3) + ' (' + U('pressure', x.swabBHP_psi, 0) + ')'],
+    ['Surge EMW / BHP (running in)', U('density', x.surgeEMW_ppg, 3) + ' (' + U('pressure', x.surgeBHP_psi, 0) + ')']
   ];
-  if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + fmt(x.porePressure_ppg, 2) + ' ppg)', (x.swabMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.swabMargin_ppg), 3) + ' ppg']);
-  if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + fmt(x.fracGrad_ppg, 2) + ' ppg)', (x.surgeMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.surgeMargin_ppg), 3) + ' ppg']);
+  if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
+  if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
   if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time (for PP–FG window)', '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
-  if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.swabEMW_ppg, 3) + ' / ' + fmt(x.shoe.surgeEMW_ppg, 3) + ' ppg']);
+  if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + U('length', x.shoe.TVD, 0) + ' TVD)', N('density', x.shoe.swabEMW_ppg, 3) + ' / ' + U('density', x.shoe.surgeEMW_ppg, 3)]);
   return rows;
 }
 function mwWindowSVG(x, ssRes) {
@@ -326,9 +327,9 @@ function mwWindowSVG(x, ssRes) {
     const vy = up ? barY - 18 : barY + barH + 26;
     g += '<line x1="' + xp.toFixed(1) + '" y1="' + (barY - 3) + '" x2="' + xp.toFixed(1) + '" y2="' + (barY + barH + 3) + '" stroke="' + p.c + '" stroke-width="2.2"/>';
     g += '<text x="' + xp.toFixed(1) + '" y="' + ly + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + p.c + '">' + esc(p.lbl) + '</text>';
-    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + fmt(p.v, 2) + '</text>';
+    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + N('density', p.v, 2) + '</text>';
   });
-  return '<div class="card"><h2>Mud weight window (ppg)</h2>' +
+  return '<div class="card"><h2>Mud weight window (' + uL('density') + ')</h2>' +
     '<svg viewBox="0 0 360 104" role="img" aria-label="Mud weight window chart" style="width:100%;height:auto;display:block">' + g + '</svg>' +
     '<div class="cap">Green = safe operating window; red zones = below Pore Pressure (kick/swab) or above Fracture Gradient (losses).</div></div>';
 }
@@ -340,10 +341,10 @@ function swabSurgeHTML() {
   }
   const x = ss.res.r;
   let h = '<div class="card"><h2>Swab and surge (M-I Ch. 5)</h2>' +
-    '<div><div class="big">±' + fmt(x.dEMW_ppg, 3) + ' ppg</div><div class="note">Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + '</div></div>' +
+    '<div><div class="big">±' + U('density', x.dEMW_ppg, 3) + '</div><div class="note">Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) + ' at ' + U('length', x.TVD, 0) + ' TVD ' + badge('C') + '</div></div>' +
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
-    x.annSegments.map((s) => '<div class="res"><span>' + esc(fmt(s.from, 0) + '–' + fmt(s.to, 0) + ' ft, ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + fmt(s.vel_fpm, 1) + ' ft/min, μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + fmt(s.dP_psi, 1) + ' psi</b></div>').join('');
+    x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
   ss.res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button></div>';
@@ -368,7 +369,7 @@ function resultsHTML() {
   const x = res.r;
   const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
-    '<div><div class="big">' + fmt(x.ECD_ppg, 3) + ' ppg</div><div class="note">Equivalent circulating density at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
+    '<div><div class="big">' + U('density', x.ECD_ppg, 3) + '</div><div class="note">Equivalent circulating density at ' + U('length', x.TVD, 0) + ' TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
@@ -381,17 +382,17 @@ function resultsHTML() {
   h += nozzleOptHTML(hyd);
 
   h += '<div class="card"><h2>Annular loss breakdown</h2>' +
-    x.annSegments.map((s) => '<div class="res"><span>' + esc(fmt(s.from, 0) + '–' + fmt(s.to, 0) + ' ft, ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + fmt(s.vel_fpm, 1) + ' ft/min (Vc ' + fmt(s.vc_fpm, 1) + ', Qc ' + fmt(s.qc_gpm, 0) + ' gpm), μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>' + fmt(s.dP_psi, 1) + ' psi</b></div>').join('') +
-    '<div class="res"><b>Total annular loss</b><b>' + fmt(x.totalAnn_psi, 1) + ' psi</b></div></div>';
+    x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ' (Vc ' + N('vel', s.vc_fpm, 1) + ', Qc ' + U('flow', s.qc_gpm, 0) + '), μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>' + U('pressure', s.dP_psi, 1) + '</b></div>').join('') +
+    '<div class="res"><b>Total annular loss</b><b>' + U('pressure', x.totalAnn_psi, 1) + '</b></div></div>';
 
   if (x.pipeComponents.length) {
     h += '<div class="card"><h2>Drill-string loss breakdown</h2>' +
-      x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + fmt(c.len, 0) + ' ft, ' + fmt(c.vel_fpm, 1) + ' ft/min (Vc ' + fmt(c.vc_fpm, 1) + ', Qc ' + fmt(c.qc_gpm, 0) + ' gpm), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + fmt(c.dP_psi, 1) + ' psi</b></div>').join('') +
-      '<div class="res"><b>Total pipe loss</b><b>' + fmt(x.totalPipe_psi, 1) + ' psi</b></div></div>';
+      x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + U('length', c.len, 0) + ', ' + U('vel', c.vel_fpm, 1) + ' (Vc ' + N('vel', c.vc_fpm, 1) + ', Qc ' + U('flow', c.qc_gpm, 0) + '), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + U('pressure', c.dP_psi, 1) + '</b></div>').join('') +
+      '<div class="res"><b>Total pipe loss</b><b>' + U('pressure', x.totalPipe_psi, 1) + '</b></div></div>';
   }
   h += ssHtml;
   if (learning || S.showWorking) {
-    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workingText(x)) + '</div>' +
+    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
       (learning ? '<div class="why">Power Law constants use API RP 13D / M-I Ch. 5. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
   }
   return h;
@@ -406,24 +407,24 @@ function refresh() {
   const h = H(), well = getWellInfo(), geom = getWellGeom();
   const mdWell = geom || (well && !well.error ? well : null);
   const mdEl = document.getElementById('hydMdText');
-  if (mdEl) mdEl.textContent = mdWell ? fmt(mdWell.TD, 0) + ' ft MD' : 'not set (enter on Well and volumes)';
+  if (mdEl) mdEl.textContent = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
   const setBadge = (k, t) => { const b = document.querySelector('[data-hbadge="' + k + '"]'); if (b) { b.textContent = t; b.className = 'b b-' + t; } };
   setBadge('q', Number.isFinite(num(h.q)) ? 'USER' : 'C');
   setBadge('bitDia', Number.isFinite(num(h.bitDia)) ? 'F' : 'C');
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   setBadge('cd', cdStd ? 'STANDARD' : 'USER');
   const bd = document.querySelector('[data-h="bitDia"]');
-  if (bd) bd.placeholder = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + mdWell.segments[mdWell.segments.length - 1].holeId + ' in.' : 'e.g. 8.5';
+  if (bd) bd.placeholder = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
 }
 
 function saveHyd() {
   const { res } = computeHyd(); if (!res.ok) return;
   const x = res.r, h = H(), inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  add('h.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
-  add('h.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
-  if (x.MD) add('h.md', 'MD at TD', fmt(x.MD, 0) + ' ft', 'F');
-  add('h.q', 'Flow rate', fmt(x.Q_gpm, 1) + ' gpm', num(h.q) ? 'USER' : 'C');
+  add('h.mw', 'Mud weight', U('density', x.MW, 2), 'F');
+  add('h.tvd', 'TVD at TD', U('length', x.TVD, 0), 'F');
+  if (x.MD) add('h.md', 'MD at TD', U('length', x.MD, 0), 'F');
+  add('h.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C');
   add('h.rheo', 'Power Law rheology', 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
   if (x.bit) add('h.bit', 'Bit nozzles', x.bit.nozzles.join(', ') + '/32 in., Cd ' + fmt(x.bit.Cd, 2), Math.abs(x.bit.Cd - 0.95) < 1e-9 ? 'STANDARD' : 'USER');
   const rec = {
@@ -431,7 +432,7 @@ function saveHyd() {
     tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.0',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, bitK: 12031, cd: x.bit ? x.bit.Cd : 0.95 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'API RP 13D / M-I Ch. 5 (Power Law)' },
-    flaggedRows: [], results: x, display: { head: { big: fmt(x.ECD_ppg, 3) + ' ppg', note: 'ECD at ' + fmt(x.TVD, 0) + ' ft TVD (quick estimate)' }, rows: summaryRows(x) },
+    flaggedRows: [], results: x, display: { head: { big: U('density', x.ECD_ppg, 3), note: 'ECD at ' + U('length', x.TVD, 0) + ' TVD (quick estimate)' }, rows: summaryRows(x) },
     warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
   };
@@ -467,9 +468,9 @@ function fillFromSample() {
 
 function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.h === undefined) return;
-  const k = t.dataset.h;
-  if (k === 'tvd') { if (!S.job.well) S.job.well = { tvd: '', holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false, ops: {} }; S.job.well.tvd = t.value; }
-  else { H()[k] = t.value; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
+  const k = t.dataset.h, v = store(t.dataset.q, t.value);
+  if (k === 'tvd') { if (!S.job.well) S.job.well = { tvd: '', holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false, ops: {} }; S.job.well.tvd = v; }
+  else { H()[k] = v; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
   touch(); refresh();
 }
 function swabSnap() {
@@ -485,19 +486,19 @@ function saveSwab() {
   const ss = computeSwabSurge(); if (!ss.active || !ss.res || !ss.res.ok) return;
   const x = ss.res.r, inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  add('s.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
-  add('s.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
-  if (x.MD) add('s.md', 'MD at TD', fmt(x.MD, 0) + ' ft', 'F');
-  add('s.trip', 'Tripping speed', fmt(x.standLen_ft, 0) + ' ft stand in ' + fmt(x.secPerStand, 0) + ' sec (' + x.pipeEnd + ' end)', 'F');
+  add('s.mw', 'Mud weight', U('density', x.MW, 2), 'F');
+  add('s.tvd', 'TVD at TD', U('length', x.TVD, 0), 'F');
+  if (x.MD) add('s.md', 'MD at TD', U('length', x.MD, 0), 'F');
+  add('s.trip', 'Tripping speed', U('length', x.standLen_ft, 0) + ' stand in ' + fmt(x.secPerStand, 0) + ' sec (' + x.pipeEnd + ' end)', 'F');
   add('s.rheo', 'Power Law rheology', 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
-  if (x.porePressure_ppg != null) add('s.pp', 'Pore pressure', fmt(x.porePressure_ppg, 2) + ' ppg', 'F');
-  if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', fmt(x.fracGrad_ppg, 2) + ' ppg', 'F');
+  if (x.porePressure_ppg != null) add('s.pp', 'Pore pressure', U('density', x.porePressure_ppg, 2), 'F');
+  if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', U('density', x.fracGrad_ppg, 2), 'F');
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
     tab: 'hyd', title: 'Swab and surge (M-I Ch. 5)', type: 'hydraulics.swabSurge', formulaVersion: '1.0',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, peakFactor: 1.5 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
-    flaggedRows: [], results: x, display: { head: { big: '±' + fmt(x.dEMW_ppg, 3) + ' ppg', note: 'Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg' }, rows: swabSummaryRows(x) },
+    flaggedRows: [], results: x, display: { head: { big: '±' + U('density', x.dEMW_ppg, 3), note: 'Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) }, rows: swabSummaryRows(x) },
     warnings: ss.res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     swabSnapshot: JSON.parse(JSON.stringify(swabSnap()))
   };

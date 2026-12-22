@@ -24,6 +24,17 @@ const UNITS = {
   dia:     { canon: 'in.', u: { 'in.': 1, mm: 1 / 25.4 } },
   pct:     { canon: '%', u: { '%': 1 } },
   volt:    { canon: 'V', u: { V: 1 } },
+  pressure:{ canon: 'psi', u: { psi: 1, kPa: 1 / 6.894757293, bar: 14.503773773 } },
+  gradient:{ canon: 'psi/ft', u: { 'psi/ft': 1, 'kPa/m': 0.3048 / 6.894757293 } },
+  flow:    { canon: 'gpm', u: { gpm: 1, 'L/min': 1 / 3.785411784, 'm3/min': 1000 / 3.785411784, 'bbl/min': 42 } },
+  vel:     { canon: 'ft/min', u: { 'ft/min': 1, 'm/min': 1 / 0.3048 } },
+  velj:    { canon: 'ft/s', u: { 'ft/s': 1, 'm/s': 1 / 0.3048 } },
+  lincap:  { canon: 'bbl/ft', u: { 'bbl/ft': 1, 'L/m': 0.3048 / (C.M3_PER_BBL * 1000), 'm3/m': 0.3048 / C.M3_PER_BBL } },
+  pumpout: { canon: 'bbl/stk', u: { 'bbl/stk': 1, 'L/stk': 1 / (C.M3_PER_BBL * 1000), 'm3/stk': 1 / C.M3_PER_BBL } },
+  area:    { canon: 'in²', u: { 'in²': 1, 'mm²': 1 / 645.16 } },
+  power:   { canon: 'hp', u: { hp: 1, kW: 1 / 0.745699872 } },
+  force:   { canon: 'lb', u: { lb: 1, N: 1 / 4.4482216153 } },
+  hsi:     { canon: 'hp/in²', u: { 'hp/in²': 1, 'W/mm²': 645.16 / 745.699872 } },
   none:    { canon: '', u: { '': 1 } }
 };
 function toCanon(q, v, u) {
@@ -38,6 +49,10 @@ function fromCanon(q, v, u) {
   const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
   return v / d.u[u];
 }
+/* Unit text inside engine messages. The default is oilfield units; the UI may install a formatter. Never used in a calculation. */
+const defaultUF = (q, v, dp) => (dp == null ? String(v) : v.toFixed(dp)) + ' ' + UNITS[q].canon;
+let UF = defaultUF;
+function setUnitFormat(fn) { UF = typeof fn === 'function' ? fn : defaultUF; }
 function convert(q, v, from, to) { return fromCanon(q, toCanon(q, v, from), to); }
 function unitList(q) { return Object.keys(UNITS[q].u); }
 
@@ -68,13 +83,13 @@ function weightUpAdd(i) {
   const rho = i.sg * C.PPG_PER_SG;
   if (i.W2 < i.W1) e.push('The target is below the initial weight. Use dilution or weight reduction.');
   else if (i.W2 === i.W1) e.push('The target equals the initial weight. Nothing to add.');
-  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg). No amount of agent can reach it.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + UF('density', rho, 3) + '). No amount of agent can reach it.');
   if (e.length) return result(e, w);
   const lbPerBbl = C.GAL_PER_BBL * rho * (i.W2 - i.W1) / (rho - i.W2);
   const totalLb = lbPerBbl * i.V1, totalKg = totalLb * C.KG_PER_LB, totalMT = totalKg / 1000;
   const volAdded = totalLb / (C.GAL_PER_BBL * rho), finalVolume = i.V1 + volAdded;
   const Wcalc = (i.V1 * C.GAL_PER_BBL * i.W1 + totalLb) / (finalVolume * C.GAL_PER_BBL);
-  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + finalVolume.toFixed(1) + ' bbl is above the pit capacity ' + i.pit + ' bbl. Use dump and weight.');
+  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + UF('volume', finalVolume, 1) + ' is above the pit capacity ' + UF('volume', i.pit) + '. Use dump and weight.');
   w.push(SOLIDS_NOTE);
   return result(e, w, { type: 'weightUp.addMaterial', safety: SAFETY, r: {
     agentDensity_ppg: rho, lbPerBbl, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalMT,
@@ -86,12 +101,12 @@ function dumpAndWeight(i) {
   if (e.length) return result(e, w);
   const rho = i.sg * C.PPG_PER_SG;
   if (i.W2 <= i.W1) e.push('The target must be above the initial weight.');
-  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg).');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + UF('density', rho, 3) + ').');
   if (e.length) return result(e, w);
   const Vb = i.V1 * (i.W2 - i.W1) / (rho - i.W1), keep = i.V1 - Vb;
   const totalLb = C.GAL_PER_BBL * rho * Vb, totalKg = totalLb * C.KG_PER_LB;
   const Wcalc = (keep * i.W1 + Vb * rho) / i.V1;
-  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + keep.toFixed(1) + ' bbl) is below the minimum the pits must keep.');
+  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + UF('volume', keep, 1) + ') is below the minimum the pits must keep.');
   w.push('The dumped mud is a cost and a disposal volume.'); w.push(SOLIDS_NOTE);
   return result(e, w, { type: 'weightUp.dumpAndWeight', safety: SAFETY, r: {
     agentDensity_ppg: rho, volumeDumped_bbl: Vb, volumeKept_bbl: keep, totalMass_lb: totalLb, totalMass_kg: totalKg,
@@ -204,11 +219,11 @@ function weightUpSalt(i) {
   if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
   if (e.length) return result(e, w);
   const salt = info.key, rows = tableRows(salt), top = rows[rows.length - 1];
-  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (8.345 ppg).');
+  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (' + UF('density', 8.345, 3) + ').');
   if (i.W2 <= i.W1) e.push(i.W2 < i.W1 ? 'The target is below the initial density. Use dilution to lower it.' : 'The target equals the initial density. Nothing to add.');
   const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG);
-  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg).');
-  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg, ' + top[0] + ' % w/w). The app does not extrapolate.');
+  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ').');
+  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ', ' + top[0] + ' % w/w). The app does not extrapolate.');
   if (e.length) return result(e, w);
   const a = p1.row, b = p2.row;
   const Vf = i.V1 * a[6] / b[6];
@@ -259,7 +274,7 @@ function solidsWBM(i) {
     } else {
       const bent = (i.MBT - F * LGSlb) / (1 - F);
       if (bent < -1e-9) {
-        w.push('Bentonite came out negative (' + bent.toFixed(1) + ' lb/bbl). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
+        w.push('Bentonite came out negative (' + UF('conc', bent, 1) + '). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
       } else {
         const bentPos = Math.max(bent, 0), Vb = bentPos / (i.rhoLGS * 0.42); // lb/bbl per % v/v = density (ppg) x 42 / 100
         r.bentonite_lbPerBbl = bentPos; r.bentonite_pct = Vb; r.drillSolids_pct = VLGS - Vb; r.drillSolids_lbPerBbl = LGSlb - bentPos;
@@ -343,7 +358,7 @@ function pumpTable7aCheck(liner, stroke, eff) {
   const vstk = effOk ? v100 * eff / 100 : null;
   const w = [];
   if (isStroke95Flag) {
-    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + v100_925.toFixed(4) + ' bbl/stk at 100% vs ' + v100.toFixed(4) + ' bbl/stk for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
+    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + UF('pumpout', v100_925, 4) + ' at 100% vs ' + UF('pumpout', v100, 4) + ' for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
   }
   return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
 }
@@ -379,9 +394,9 @@ function wellVolumes(i) {
   const pump = pumpOutput(i.pump); if (!pump.ok) return result(pump.errors, w);
   if (i.mdTvdTrap) e.push('Volumes use measured depth (MD). Enter MD, not TVD.');
   const TD = holes[holes.length - 1].bottom, bit = str.reduce((s, c) => s + c.len, 0);
-  if (bit > TD + 1e-9) e.push('The string (' + bit.toFixed(0) + ' ft) is longer than the hole (' + TD.toFixed(0) + ' ft MD). Check the lengths.');
-  if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + holes[0].top + ' ft, not at surface.');
-  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + g.toFixed(0) + ' ft between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + (-g).toFixed(0) + ' ft.'); }
+  if (bit > TD + 1e-9) e.push('The string (' + UF('length', bit, 0) + ') is longer than the hole (' + UF('length', TD, 0) + ' MD). Check the lengths.');
+  if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + UF('length', holes[0].top) + ', not at surface.');
+  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + UF('length', g, 0) + ' between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + UF('length', -g, 0) + '.'); }
   if (e.length) return result(e, w);
   // effective hole capacity (bbl/ft) per interval
   let gauge = false;
@@ -408,7 +423,7 @@ function wellVolumes(i) {
   for (let n = 0; n < pts.length - 1; n++) {
     const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
     const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
-    if (c.od >= h.id - 1e-9) { e.push('The ' + c.od + ' in. string component does not fit inside the ' + h.id + ' in. hole at ' + a.toFixed(0) + ' to ' + b.toFixed(0) + ' ft.'); continue; }
+    if (c.od >= h.id - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', h.id) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
@@ -425,7 +440,7 @@ function wellVolumes(i) {
   const circ = (vol, round) => ({ vol, strokes: round === 'up' ? Math.ceil(vol / vstk - 1e-9) : Math.round(vol / vstk), minutes: hasRate ? vol / Q : null });
   const hwdp = S.some((c) => c.kind === 'hwdp');
   const notes = [];
-  if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to 0.0 bbl.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
+  if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to ' + UF('volume', 0, 1) + '.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
   if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
   else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
   if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
@@ -603,8 +618,8 @@ function bitHydraulics(i) {
   const e = [], w = [];
   const noz = parseNozzles(i.nozzles);
   if (noz === null || !noz.length) e.push('Enter nozzle sizes in 1/32 in. (for example: 11, 11, 11 or 3x11).');
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
-  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0 (ppg).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
+  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0.');
   const Cd = i.Cd == null ? 0.95 : i.Cd;
   if (!(pos(Cd) && Cd <= 1)) e.push('Nozzle discharge coefficient (Cd) must be above 0 and at most 1.');
   if (e.length) return result(e, w);
@@ -618,7 +633,7 @@ function bitHydraulics(i) {
     bitArea = (Math.PI / 4) * i.bitDia * i.bitDia;
     hsi = AREA_INV * hhpBit / (i.bitDia * i.bitDia);
     fjPsi = AREA_INV * fj / (i.bitDia * i.bitDia);
-    if (hsi > 5.0) w.push('Horsepower per square inch (HSI ' + hsi.toFixed(2) + ') is above 5.0 hp/in².');
+    if (hsi > 5.0) w.push('Horsepower per square inch (HSI ' + UF('hsi', hsi, 2) + ') is above ' + UF('hsi', 5, 1) + '.');
   }
   let hhpSys = null, pctHhp = null;
   if (pos(i.spp)) {
@@ -682,7 +697,7 @@ function hydraulicsPowerLaw(i) {
   const e = [], w = [];
   const hydro = hydrostaticPressure({ MW: i.MW, TVD: i.TVD, MD: i.MD });
   if (!hydro.ok) e.push(...hydro.errors); else w.push(...hydro.warnings);
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
@@ -720,7 +735,7 @@ function hydraulicsPowerLaw(i) {
       const shFG = pos(i.shoeFG) ? i.shoeFG : null;
       const shMargin = shFG != null ? shFG - shECD : null;
       shoe = { MD: i.shoeMD, TVD: i.shoeTVD, FG_ppg: shFG, annLoss_psi: shAnn, hydro_psi: shHydro, BHP_circ_psi: shHydro + shAnn, ECD_ppg: shECD, margin_ppg: shMargin };
-      if (shFG != null && shECD >= shFG) w.push('Casing shoe ECD (' + shECD.toFixed(3) + ' ppg) reaches or exceeds shoe fracture gradient (' + shFG.toFixed(2) + ' ppg): high risk of lost circulation at the shoe.');
+      if (shFG != null && shECD >= shFG) w.push('Casing shoe ECD (' + UF('density', shECD, 3) + ') reaches or exceeds shoe fracture gradient (' + UF('density', shFG, 2) + '): high risk of lost circulation at the shoe.');
     }
   }
   let bit = null;
@@ -749,9 +764,9 @@ function hydraulicsPowerLaw(i) {
 /* ---------- Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31) ---------- */
 function optimizeNozzles(i) {
   const e = [], w = [];
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
-  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0 (ppg).');
-  if (!pos(i.targetDp_psi)) e.push('Enter a target bit pressure drop greater than 0 (psi).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
+  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0.');
+  if (!pos(i.targetDp_psi)) e.push('Enter a target bit pressure drop greater than 0.');
   const nJets = i.numNozzles == null ? 3 : Math.round(Number(i.numNozzles));
   if (!(Number.isInteger(nJets) && nJets >= 2 && nJets <= 8)) e.push('Number of nozzles must be between 2 and 8.');
   const Cd = i.Cd == null ? 0.95 : i.Cd;
@@ -787,8 +802,8 @@ function optimizeNozzles(i) {
   if (!options.length) return result(['No valid nozzle combination found in range ' + minSz + '–' + maxSz + '/32 in.'], w);
   const best = options[0];
   if (best.nozzles[best.nozzles.length - 1] < 10) w.push('Closest nozzle size is under 10/32 in.: small nozzles may plug if LCM is pumped (M-I p. 5.28–5.29 — consider blanking one jet to use larger nozzles).');
-  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) exceeds 450 ft/s: risk of bit cutting-structure erosion (M-I p. 5.27 recommends 250–450 ft/s).');
-  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) is below 250 ft/s (M-I p. 5.27 recommends 250–450 ft/s).');
+  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') exceeds ' + UF('velj', 450, 0) + ': risk of bit cutting-structure erosion (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
+  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') is below ' + UF('velj', 250, 0) + ' (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
   return result(e, w, { type: 'hydraulics.nozzleOpt', safety: SAFETY, r: {
     Q_gpm: i.Q_gpm, MW: i.MW, targetDp_psi: i.targetDp_psi, numNozzles: nJets, Cd,
     TFA_req_in2: tfaReq, options } });
@@ -848,7 +863,7 @@ function swabSurge(i) {
     const shSwab = MW - shDEMW, shSurge = MW + shDEMW;
     const shFG = pos(i.shoeFG) ? i.shoeFG : null;
     shoe = { MD: i.shoeMD, TVD: i.shoeTVD, FG_ppg: shFG, dP_psi: shDp, dEMW_ppg: shDEMW, swabEMW_ppg: shSwab, surgeEMW_ppg: shSurge, margin_ppg: shFG != null ? shFG - shSurge : null };
-    if (shFG != null && shSurge >= shFG) w.push('Casing shoe surge EMW (' + shSurge.toFixed(3) + ' ppg) reaches or exceeds shoe fracture gradient (' + shFG.toFixed(2) + ' ppg): slow running speed.');
+    if (shFG != null && shSurge >= shFG) w.push('Casing shoe surge EMW (' + UF('density', shSurge, 3) + ') reaches or exceeds shoe fracture gradient (' + UF('density', shFG, 2) + '): slow running speed.');
   }
 
   const pp = pos(i.porePressure_ppg) ? i.porePressure_ppg : null;
@@ -856,12 +871,12 @@ function swabSurge(i) {
   const swabMargin = pp != null ? swabEMW - pp : null;
   const surgeMargin = fg != null ? fg - surgeEMW : null;
   let minSafeSecPerStand = null;
-  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + swabEMW.toFixed(3) + ' ppg) is at or below pore pressure (' + pp.toFixed(2) + ' ppg): risk of swabbing formation fluids. Increase seconds per stand.');
-  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + surgeEMW.toFixed(3) + ' ppg) reaches or exceeds fracture gradient (' + fg.toFixed(2) + ' ppg): risk of lost circulation. Increase seconds per stand.');
+  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + UF('density', swabEMW, 3) + ') is at or below pore pressure (' + UF('density', pp, 2) + '): risk of swabbing formation fluids. Increase seconds per stand.');
+  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + UF('density', surgeEMW, 3) + ') reaches or exceeds fracture gradient (' + UF('density', fg, 2) + '): risk of lost circulation. Increase seconds per stand.');
   if (pp != null || fg != null) {
     const allow = Math.min(pp != null ? MW - pp : Infinity, fg != null ? fg - MW : Infinity);
     if (allow <= 0) {
-      w.push('Static mud weight (' + MW.toFixed(2) + ' ppg) is already outside the entered pore pressure / fracture gradient window.');
+      w.push('Static mud weight (' + UF('density', MW, 2) + ') is already outside the entered pore pressure / fracture gradient window.');
     } else {
       // Binary search for minimum whole seconds/stand keeping dEMW < allow
       let lo = 1, hi = 3600;
@@ -928,12 +943,12 @@ function pipeSlug(i) {
       const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
       build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
     } else {
-      w.push('Slug weight (' + i.Ws.toFixed(2) + ' ppg) equals or exceeds weighting material density (' + rho.toFixed(2) + ' ppg): choose a heavier weighting material.');
+      w.push('Slug weight (' + UF('density', i.Ws, 2) + ') equals or exceeds weighting material density (' + UF('density', rho, 2) + '): choose a heavier weighting material.');
     }
   }
-  if (diff < 0.5) w.push('Slug weight is less than 0.5 ppg above active mud weight: a large slug volume is required.');
-  if (slugLen > 3000) w.push('Slug length (' + slugLen.toFixed(0) + ' ft) exceeds 3,000 ft: consider a heavier slug weight.');
-  w.push('Watch for U-tubing to stop and confirm actual pit gain matches expected U-tube gain (' + utubeGain.toFixed(1) + ' bbl) before pulling out.');
+  if (diff < 0.5) w.push('Slug weight is less than ' + UF('density', 0.5, 1) + ' above active mud weight: a large slug volume is required.');
+  if (slugLen > 3000) w.push('Slug length (' + UF('length', slugLen, 0) + ') exceeds ' + UF('length', 3000, 0) + ': consider a heavier slug weight.');
+  w.push('Watch for U-tubing to stop and confirm actual pit gain matches expected U-tube gain (' + UF('volume', utubeGain, 1) + ') before pulling out.');
   return result(e, w, { type: 'slug.' + mode, safety: SAFETY, r: {
     mode, MW: i.MW, Ws: i.Ws, pipeCap_bblFt: cap, dryPipe_ft: Ldry, slugLen_ft: slugLen,
     slugVol_bbl: slugVol, hydroDrop_psi: hydroDrop, utubeGain_bbl: utubeGain, totalPitGain_bbl: totalPitGain, build } });
@@ -1015,7 +1030,7 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
-root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
+root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;

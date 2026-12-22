@@ -273,6 +273,17 @@ const UNITS = {
   dia:     { canon: 'in.', u: { 'in.': 1, mm: 1 / 25.4 } },
   pct:     { canon: '%', u: { '%': 1 } },
   volt:    { canon: 'V', u: { V: 1 } },
+  pressure:{ canon: 'psi', u: { psi: 1, kPa: 1 / 6.894757293, bar: 14.503773773 } },
+  gradient:{ canon: 'psi/ft', u: { 'psi/ft': 1, 'kPa/m': 0.3048 / 6.894757293 } },
+  flow:    { canon: 'gpm', u: { gpm: 1, 'L/min': 1 / 3.785411784, 'm3/min': 1000 / 3.785411784, 'bbl/min': 42 } },
+  vel:     { canon: 'ft/min', u: { 'ft/min': 1, 'm/min': 1 / 0.3048 } },
+  velj:    { canon: 'ft/s', u: { 'ft/s': 1, 'm/s': 1 / 0.3048 } },
+  lincap:  { canon: 'bbl/ft', u: { 'bbl/ft': 1, 'L/m': 0.3048 / (C.M3_PER_BBL * 1000), 'm3/m': 0.3048 / C.M3_PER_BBL } },
+  pumpout: { canon: 'bbl/stk', u: { 'bbl/stk': 1, 'L/stk': 1 / (C.M3_PER_BBL * 1000), 'm3/stk': 1 / C.M3_PER_BBL } },
+  area:    { canon: 'in²', u: { 'in²': 1, 'mm²': 1 / 645.16 } },
+  power:   { canon: 'hp', u: { hp: 1, kW: 1 / 0.745699872 } },
+  force:   { canon: 'lb', u: { lb: 1, N: 1 / 4.4482216153 } },
+  hsi:     { canon: 'hp/in²', u: { 'hp/in²': 1, 'W/mm²': 645.16 / 745.699872 } },
   none:    { canon: '', u: { '': 1 } }
 };
 function toCanon(q, v, u) {
@@ -287,6 +298,10 @@ function fromCanon(q, v, u) {
   const d = UNITS[q]; if (!d || !(u in d.u)) throw new Error('unknown unit ' + q + ':' + u);
   return v / d.u[u];
 }
+/* Unit text inside engine messages. The default is oilfield units; the UI may install a formatter. Never used in a calculation. */
+const defaultUF = (q, v, dp) => (dp == null ? String(v) : v.toFixed(dp)) + ' ' + UNITS[q].canon;
+let UF = defaultUF;
+function setUnitFormat(fn) { UF = typeof fn === 'function' ? fn : defaultUF; }
 function convert(q, v, from, to) { return fromCanon(q, toCanon(q, v, from), to); }
 function unitList(q) { return Object.keys(UNITS[q].u); }
 
@@ -317,13 +332,13 @@ function weightUpAdd(i) {
   const rho = i.sg * C.PPG_PER_SG;
   if (i.W2 < i.W1) e.push('The target is below the initial weight. Use dilution or weight reduction.');
   else if (i.W2 === i.W1) e.push('The target equals the initial weight. Nothing to add.');
-  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg). No amount of agent can reach it.');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + UF('density', rho, 3) + '). No amount of agent can reach it.');
   if (e.length) return result(e, w);
   const lbPerBbl = C.GAL_PER_BBL * rho * (i.W2 - i.W1) / (rho - i.W2);
   const totalLb = lbPerBbl * i.V1, totalKg = totalLb * C.KG_PER_LB, totalMT = totalKg / 1000;
   const volAdded = totalLb / (C.GAL_PER_BBL * rho), finalVolume = i.V1 + volAdded;
   const Wcalc = (i.V1 * C.GAL_PER_BBL * i.W1 + totalLb) / (finalVolume * C.GAL_PER_BBL);
-  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + finalVolume.toFixed(1) + ' bbl is above the pit capacity ' + i.pit + ' bbl. Use dump and weight.');
+  if (pos(i.pit) && finalVolume > i.pit) w.push('Final volume ' + UF('volume', finalVolume, 1) + ' is above the pit capacity ' + UF('volume', i.pit) + '. Use dump and weight.');
   w.push(SOLIDS_NOTE);
   return result(e, w, { type: 'weightUp.addMaterial', safety: SAFETY, r: {
     agentDensity_ppg: rho, lbPerBbl, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalMT,
@@ -335,12 +350,12 @@ function dumpAndWeight(i) {
   if (e.length) return result(e, w);
   const rho = i.sg * C.PPG_PER_SG;
   if (i.W2 <= i.W1) e.push('The target must be above the initial weight.');
-  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + rho.toFixed(3) + ' ppg).');
+  if (i.W2 >= rho) e.push('The target must stay below the weighting agent density (' + UF('density', rho, 3) + ').');
   if (e.length) return result(e, w);
   const Vb = i.V1 * (i.W2 - i.W1) / (rho - i.W1), keep = i.V1 - Vb;
   const totalLb = C.GAL_PER_BBL * rho * Vb, totalKg = totalLb * C.KG_PER_LB;
   const Wcalc = (keep * i.W1 + Vb * rho) / i.V1;
-  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + keep.toFixed(1) + ' bbl) is below the minimum the pits must keep.');
+  if (pos(i.minKeep) && keep < i.minKeep) w.push('The mud kept (' + UF('volume', keep, 1) + ') is below the minimum the pits must keep.');
   w.push('The dumped mud is a cost and a disposal volume.'); w.push(SOLIDS_NOTE);
   return result(e, w, { type: 'weightUp.dumpAndWeight', safety: SAFETY, r: {
     agentDensity_ppg: rho, volumeDumped_bbl: Vb, volumeKept_bbl: keep, totalMass_lb: totalLb, totalMass_kg: totalKg,
@@ -453,11 +468,11 @@ function weightUpSalt(i) {
   if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
   if (e.length) return result(e, w);
   const salt = info.key, rows = tableRows(salt), top = rows[rows.length - 1];
-  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (8.345 ppg).');
+  if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (' + UF('density', 8.345, 3) + ').');
   if (i.W2 <= i.W1) e.push(i.W2 < i.W1 ? 'The target is below the initial density. Use dilution to lower it.' : 'The target equals the initial density. Nothing to add.');
   const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG);
-  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg).');
-  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + top[2] + ' ppg, ' + top[0] + ' % w/w). The app does not extrapolate.');
+  if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ').');
+  if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ', ' + top[0] + ' % w/w). The app does not extrapolate.');
   if (e.length) return result(e, w);
   const a = p1.row, b = p2.row;
   const Vf = i.V1 * a[6] / b[6];
@@ -508,7 +523,7 @@ function solidsWBM(i) {
     } else {
       const bent = (i.MBT - F * LGSlb) / (1 - F);
       if (bent < -1e-9) {
-        w.push('Bentonite came out negative (' + bent.toFixed(1) + ' lb/bbl). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
+        w.push('Bentonite came out negative (' + UF('conc', bent, 1) + '). Check the MBT against the CEC of the drill solids and the low-gravity solids result.');
       } else {
         const bentPos = Math.max(bent, 0), Vb = bentPos / (i.rhoLGS * 0.42); // lb/bbl per % v/v = density (ppg) x 42 / 100
         r.bentonite_lbPerBbl = bentPos; r.bentonite_pct = Vb; r.drillSolids_pct = VLGS - Vb; r.drillSolids_lbPerBbl = LGSlb - bentPos;
@@ -592,7 +607,7 @@ function pumpTable7aCheck(liner, stroke, eff) {
   const vstk = effOk ? v100 * eff / 100 : null;
   const w = [];
   if (isStroke95Flag) {
-    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + v100_925.toFixed(4) + ' bbl/stk at 100% vs ' + v100.toFixed(4) + ' bbl/stk for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
+    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + UF('pumpout', v100_925, 4) + ' at 100% vs ' + UF('pumpout', v100, 4) + ' for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
   }
   return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
 }
@@ -628,9 +643,9 @@ function wellVolumes(i) {
   const pump = pumpOutput(i.pump); if (!pump.ok) return result(pump.errors, w);
   if (i.mdTvdTrap) e.push('Volumes use measured depth (MD). Enter MD, not TVD.');
   const TD = holes[holes.length - 1].bottom, bit = str.reduce((s, c) => s + c.len, 0);
-  if (bit > TD + 1e-9) e.push('The string (' + bit.toFixed(0) + ' ft) is longer than the hole (' + TD.toFixed(0) + ' ft MD). Check the lengths.');
-  if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + holes[0].top + ' ft, not at surface.');
-  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + g.toFixed(0) + ' ft between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + (-g).toFixed(0) + ' ft.'); }
+  if (bit > TD + 1e-9) e.push('The string (' + UF('length', bit, 0) + ') is longer than the hole (' + UF('length', TD, 0) + ' MD). Check the lengths.');
+  if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + UF('length', holes[0].top) + ', not at surface.');
+  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + UF('length', g, 0) + ' between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + UF('length', -g, 0) + '.'); }
   if (e.length) return result(e, w);
   // effective hole capacity (bbl/ft) per interval
   let gauge = false;
@@ -657,7 +672,7 @@ function wellVolumes(i) {
   for (let n = 0; n < pts.length - 1; n++) {
     const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
     const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
-    if (c.od >= h.id - 1e-9) { e.push('The ' + c.od + ' in. string component does not fit inside the ' + h.id + ' in. hole at ' + a.toFixed(0) + ' to ' + b.toFixed(0) + ' ft.'); continue; }
+    if (c.od >= h.id - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', h.id) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
@@ -674,7 +689,7 @@ function wellVolumes(i) {
   const circ = (vol, round) => ({ vol, strokes: round === 'up' ? Math.ceil(vol / vstk - 1e-9) : Math.round(vol / vstk), minutes: hasRate ? vol / Q : null });
   const hwdp = S.some((c) => c.kind === 'hwdp');
   const notes = [];
-  if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to 0.0 bbl.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
+  if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to ' + UF('volume', 0, 1) + '.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
   if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
   else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
   if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
@@ -852,8 +867,8 @@ function bitHydraulics(i) {
   const e = [], w = [];
   const noz = parseNozzles(i.nozzles);
   if (noz === null || !noz.length) e.push('Enter nozzle sizes in 1/32 in. (for example: 11, 11, 11 or 3x11).');
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
-  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0 (ppg).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
+  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0.');
   const Cd = i.Cd == null ? 0.95 : i.Cd;
   if (!(pos(Cd) && Cd <= 1)) e.push('Nozzle discharge coefficient (Cd) must be above 0 and at most 1.');
   if (e.length) return result(e, w);
@@ -867,7 +882,7 @@ function bitHydraulics(i) {
     bitArea = (Math.PI / 4) * i.bitDia * i.bitDia;
     hsi = AREA_INV * hhpBit / (i.bitDia * i.bitDia);
     fjPsi = AREA_INV * fj / (i.bitDia * i.bitDia);
-    if (hsi > 5.0) w.push('Horsepower per square inch (HSI ' + hsi.toFixed(2) + ') is above 5.0 hp/in².');
+    if (hsi > 5.0) w.push('Horsepower per square inch (HSI ' + UF('hsi', hsi, 2) + ') is above ' + UF('hsi', 5, 1) + '.');
   }
   let hhpSys = null, pctHhp = null;
   if (pos(i.spp)) {
@@ -931,7 +946,7 @@ function hydraulicsPowerLaw(i) {
   const e = [], w = [];
   const hydro = hydrostaticPressure({ MW: i.MW, TVD: i.TVD, MD: i.MD });
   if (!hydro.ok) e.push(...hydro.errors); else w.push(...hydro.warnings);
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
@@ -969,7 +984,7 @@ function hydraulicsPowerLaw(i) {
       const shFG = pos(i.shoeFG) ? i.shoeFG : null;
       const shMargin = shFG != null ? shFG - shECD : null;
       shoe = { MD: i.shoeMD, TVD: i.shoeTVD, FG_ppg: shFG, annLoss_psi: shAnn, hydro_psi: shHydro, BHP_circ_psi: shHydro + shAnn, ECD_ppg: shECD, margin_ppg: shMargin };
-      if (shFG != null && shECD >= shFG) w.push('Casing shoe ECD (' + shECD.toFixed(3) + ' ppg) reaches or exceeds shoe fracture gradient (' + shFG.toFixed(2) + ' ppg): high risk of lost circulation at the shoe.');
+      if (shFG != null && shECD >= shFG) w.push('Casing shoe ECD (' + UF('density', shECD, 3) + ') reaches or exceeds shoe fracture gradient (' + UF('density', shFG, 2) + '): high risk of lost circulation at the shoe.');
     }
   }
   let bit = null;
@@ -998,9 +1013,9 @@ function hydraulicsPowerLaw(i) {
 /* ---------- Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31) ---------- */
 function optimizeNozzles(i) {
   const e = [], w = [];
-  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0 (gpm).');
-  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0 (ppg).');
-  if (!pos(i.targetDp_psi)) e.push('Enter a target bit pressure drop greater than 0 (psi).');
+  if (!pos(i.Q_gpm)) e.push('Enter a flow rate greater than 0.');
+  if (!pos(i.MW)) e.push('Enter a mud weight greater than 0.');
+  if (!pos(i.targetDp_psi)) e.push('Enter a target bit pressure drop greater than 0.');
   const nJets = i.numNozzles == null ? 3 : Math.round(Number(i.numNozzles));
   if (!(Number.isInteger(nJets) && nJets >= 2 && nJets <= 8)) e.push('Number of nozzles must be between 2 and 8.');
   const Cd = i.Cd == null ? 0.95 : i.Cd;
@@ -1036,8 +1051,8 @@ function optimizeNozzles(i) {
   if (!options.length) return result(['No valid nozzle combination found in range ' + minSz + '–' + maxSz + '/32 in.'], w);
   const best = options[0];
   if (best.nozzles[best.nozzles.length - 1] < 10) w.push('Closest nozzle size is under 10/32 in.: small nozzles may plug if LCM is pumped (M-I p. 5.28–5.29 — consider blanking one jet to use larger nozzles).');
-  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) exceeds 450 ft/s: risk of bit cutting-structure erosion (M-I p. 5.27 recommends 250–450 ft/s).');
-  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + best.jetVelocity_fps.toFixed(0) + ' ft/s) is below 250 ft/s (M-I p. 5.27 recommends 250–450 ft/s).');
+  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') exceeds ' + UF('velj', 450, 0) + ': risk of bit cutting-structure erosion (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
+  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') is below ' + UF('velj', 250, 0) + ' (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
   return result(e, w, { type: 'hydraulics.nozzleOpt', safety: SAFETY, r: {
     Q_gpm: i.Q_gpm, MW: i.MW, targetDp_psi: i.targetDp_psi, numNozzles: nJets, Cd,
     TFA_req_in2: tfaReq, options } });
@@ -1097,7 +1112,7 @@ function swabSurge(i) {
     const shSwab = MW - shDEMW, shSurge = MW + shDEMW;
     const shFG = pos(i.shoeFG) ? i.shoeFG : null;
     shoe = { MD: i.shoeMD, TVD: i.shoeTVD, FG_ppg: shFG, dP_psi: shDp, dEMW_ppg: shDEMW, swabEMW_ppg: shSwab, surgeEMW_ppg: shSurge, margin_ppg: shFG != null ? shFG - shSurge : null };
-    if (shFG != null && shSurge >= shFG) w.push('Casing shoe surge EMW (' + shSurge.toFixed(3) + ' ppg) reaches or exceeds shoe fracture gradient (' + shFG.toFixed(2) + ' ppg): slow running speed.');
+    if (shFG != null && shSurge >= shFG) w.push('Casing shoe surge EMW (' + UF('density', shSurge, 3) + ') reaches or exceeds shoe fracture gradient (' + UF('density', shFG, 2) + '): slow running speed.');
   }
 
   const pp = pos(i.porePressure_ppg) ? i.porePressure_ppg : null;
@@ -1105,12 +1120,12 @@ function swabSurge(i) {
   const swabMargin = pp != null ? swabEMW - pp : null;
   const surgeMargin = fg != null ? fg - surgeEMW : null;
   let minSafeSecPerStand = null;
-  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + swabEMW.toFixed(3) + ' ppg) is at or below pore pressure (' + pp.toFixed(2) + ' ppg): risk of swabbing formation fluids. Increase seconds per stand.');
-  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + surgeEMW.toFixed(3) + ' ppg) reaches or exceeds fracture gradient (' + fg.toFixed(2) + ' ppg): risk of lost circulation. Increase seconds per stand.');
+  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + UF('density', swabEMW, 3) + ') is at or below pore pressure (' + UF('density', pp, 2) + '): risk of swabbing formation fluids. Increase seconds per stand.');
+  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + UF('density', surgeEMW, 3) + ') reaches or exceeds fracture gradient (' + UF('density', fg, 2) + '): risk of lost circulation. Increase seconds per stand.');
   if (pp != null || fg != null) {
     const allow = Math.min(pp != null ? MW - pp : Infinity, fg != null ? fg - MW : Infinity);
     if (allow <= 0) {
-      w.push('Static mud weight (' + MW.toFixed(2) + ' ppg) is already outside the entered pore pressure / fracture gradient window.');
+      w.push('Static mud weight (' + UF('density', MW, 2) + ') is already outside the entered pore pressure / fracture gradient window.');
     } else {
       // Binary search for minimum whole seconds/stand keeping dEMW < allow
       let lo = 1, hi = 3600;
@@ -1177,12 +1192,12 @@ function pipeSlug(i) {
       const totalLb = C.GAL_PER_BBL * rho * Vagent, totalKg = totalLb * C.KG_PER_LB;
       build = { sg, baseMud_bbl: Vbase, agentVol_bbl: Vagent, totalMass_lb: totalLb, totalMass_kg: totalKg, totalMass_MT: totalKg / 1000, pack: packOf(totalKg, i.pack) };
     } else {
-      w.push('Slug weight (' + i.Ws.toFixed(2) + ' ppg) equals or exceeds weighting material density (' + rho.toFixed(2) + ' ppg): choose a heavier weighting material.');
+      w.push('Slug weight (' + UF('density', i.Ws, 2) + ') equals or exceeds weighting material density (' + UF('density', rho, 2) + '): choose a heavier weighting material.');
     }
   }
-  if (diff < 0.5) w.push('Slug weight is less than 0.5 ppg above active mud weight: a large slug volume is required.');
-  if (slugLen > 3000) w.push('Slug length (' + slugLen.toFixed(0) + ' ft) exceeds 3,000 ft: consider a heavier slug weight.');
-  w.push('Watch for U-tubing to stop and confirm actual pit gain matches expected U-tube gain (' + utubeGain.toFixed(1) + ' bbl) before pulling out.');
+  if (diff < 0.5) w.push('Slug weight is less than ' + UF('density', 0.5, 1) + ' above active mud weight: a large slug volume is required.');
+  if (slugLen > 3000) w.push('Slug length (' + UF('length', slugLen, 0) + ') exceeds ' + UF('length', 3000, 0) + ': consider a heavier slug weight.');
+  w.push('Watch for U-tubing to stop and confirm actual pit gain matches expected U-tube gain (' + UF('volume', utubeGain, 1) + ') before pulling out.');
   return result(e, w, { type: 'slug.' + mode, safety: SAFETY, r: {
     mode, MW: i.MW, Ws: i.Ws, pipeCap_bblFt: cap, dryPipe_ft: Ldry, slugLen_ft: slugLen,
     slugVol_bbl: slugVol, hydroDrop_psi: hydroDrop, utubeGain_bbl: utubeGain, totalPitGain_bbl: totalPitGain, build } });
@@ -1264,7 +1279,7 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
-root.DF = { C, UNITS, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
+root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
@@ -1274,7 +1289,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.6.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1404,14 +1419,16 @@ function entry(id) {
     const sp = FIELDS[id]; if (!sp) throw new Error('unknown field ' + id);
     e = j.register[id] = { id, q: sp.q, u: sp.u, label: sp.label, v: null, text: '', rev: 0, history: [] };
     if (sp.def != null) { e.v = toCanon(sp.q, sp.def, sp.u); e.text = String(sp.def); }
+    showIn(e, window.DFA.fieldUnit(id));
     e.cv = e.v;
   }
   return e;
 }
 const val = (id) => { const e = entry(id); return Number.isFinite(e.v) ? e.v : undefined; };
+/* u is the unit of the number passed in; the field keeps the unit it is shown in. */
 function setValue(id, num, u) {
-  const e = entry(id), sp = FIELDS[id]; if (u) e.u = u;
-  e.v = toCanon(e.q, num, e.u); e.text = String(num);
+  const e = entry(id), sp = FIELDS[id], from = u || e.u;
+  e.v = toCanon(e.q, num, from); e.text = from === e.u ? String(num) : shown(e, e.u);
   e.label = sp.std ? (Math.abs(e.v - toCanon(sp.q, sp.def, sp.u)) < 1e-9 ? sp.label : 'USER') : sp.label; commit(id);
 }
 function onInput(id, text) {
@@ -1426,10 +1443,9 @@ function commit(id) {
   if (!same) { e.rev += 1; e.history.push({ v: e.cv, t: new Date().toISOString() }); e.cv = e.v; touch(); }
 }
 function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
-function changeUnit(id, u) {
-  const e = entry(id); e.u = u;
-  if (Number.isFinite(e.v)) e.text = String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
-}
+const shown = (e, u) => String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
+function showIn(e, u) { if (e.u === u) return; e.u = u; if (Number.isFinite(e.v)) e.text = shown(e, u); }
+function changeUnit(id, u) { showIn(entry(id), u); }
 let pt = null;
 function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
 async function persist() {
@@ -1459,13 +1475,75 @@ function field(id, label, o) {
     '<div class="row"><input class="inp" id="f_' + id + '" inputmode="decimal" autocomplete="off" data-reg="' + id + '" value="' + esc(e.text) + '" placeholder="' + esc(o.ph || 'Enter value') + '">' + unit + '</div>' +
     (o.note ? '<div class="note">' + o.note + '</div>' : '') + '</div>';
 }
-window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, showIn, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+})();
+
+/* Drilling Fluids App: unit layer (US and Hybrid). Display and typing only.
+   Everything is stored and calculated in canonical oilfield units, so switching units never changes a result or a saved job. */
+(function () {
+'use strict';
+const A = window.DFA, { S, fmt, parseNum, FIELDS } = A;
+/* Quantities the user can set: key, name, linked quantities that follow it, unit options as [stored key, metric twin for the links]. */
+const QS = [
+  ['length', 'Depth and length', []], ['dia', 'Diameter (nozzle area follows)', ['area']], ['volume', 'Volume', []], ['density', 'Mud weight and density', []],
+  ['pressure', 'Pressure', []], ['gradient', 'Pressure gradient', []], ['flow', 'Flow rate', []], ['vel', 'Velocity (jet velocity follows)', ['velj']],
+  ['lincap', 'Pipe and annular capacity', []], ['pumpout', 'Pump output', []], ['conc', 'Concentration', []], ['mass', 'Total mass (shown beside MT)', []],
+  ['temp', 'Temperature', []], ['yp', 'Yield point and gels', []], ['power', 'Power (impact force and HSI follow)', ['force', 'hsi']]];
+const METRIC = { length: 'm', dia: 'mm', volume: 'm3', density: 'kg/m3', pressure: 'kPa', gradient: 'kPa/m', flow: 'L/min', vel: 'm/min', lincap: 'L/m', pumpout: 'L/stk', conc: 'kg/m3', mass: 'kg', temp: '°C', yp: 'Pa', power: 'kW' };
+const LINK = { area: ['dia', 'mm', 'mm²'], velj: ['vel', 'm/min', 'm/s'], force: ['power', 'kW', 'N'], hsi: ['power', 'kW', 'W/mm²'] };
+const LABEL = { m3: 'm³', 'kg/m3': 'kg/m³', 'lb/ft3': 'lb/ft³', 'm3/min': 'm³/min', 'm3/m': 'm³/m', 'm3/stk': 'm³/stk' };
+/* Decimals to add to the oilfield number of decimals so that no precision is lost on screen. */
+const DP = { m: 1, mm: -2, m3: 1, L: -1, gal: 0, 'kg/m3': -2, 'kg/L': 1, 'lb/ft3': 0, kPa: 0, bar: 2, 'kPa/m': -1, 'L/min': 0, 'm3/min': 3, 'bbl/min': 2, 'm/min': 1, 'm/s': 1, 'L/m': -3, 'm3/m': 0, 'L/stk': -2, 'm3/stk': 1, 'mm²': -3, kW: 1, N: 0, 'W/mm²': 0, '°C': 0, Pa: 1, kg: 0 };
+const canon = (q) => DF.UNITS[q].canon;
+const cfg = () => { const p = S.prefs; if (!p.units || !p.units.h) p.units = { sys: 'us', h: {} }; return p.units; };
+const hybrid = () => cfg().sys === 'hybrid';
+function unitOf(q) {
+  if (!hybrid()) return canon(q);
+  if (LINK[q]) { const l = LINK[q]; return unitOf(l[0]) === l[1] ? l[2] : canon(q); }
+  const u = cfg().h[q]; return u && u in DF.UNITS[q].u ? u : canon(q);
+}
+const label = (u) => LABEL[u] || u;
+const uL = (q) => label(unitOf(q));
+const conv = (q, v) => (unitOf(q) === canon(q) ? v : DF.fromCanon(q, v, unitOf(q)));
+const dpOf = (q, dp) => { const u = unitOf(q); if (u === canon(q)) return dp; if (q === 'conc') return dp; return Math.max(0, Math.min(6, dp + (DP[u] || 0))); };
+/* number only, and number with unit */
+const N = (q, v, dp) => fmt(Number.isFinite(v) ? conv(q, v) : v, dpOf(q, dp));
+const U = (q, v, dp) => N(q, v, dp) + ' ' + uL(q);
+/* full-precision number for labels and engine messages */
+const raw = (q, v) => (unitOf(q) === canon(q) ? String(v) : String(parseFloat(conv(q, v).toPrecision(6))));
+const mass = (MT, lb) => fmt(MT, 2) + ' MT (' + U('mass', lb, 0) + ')';
+/* typed text <-> canonical text kept in the job */
+function show(q, text) { const n = parseNum(text); return !q || unitOf(q) === canon(q) || !Number.isFinite(n) ? (text == null ? '' : String(text)) : String(parseFloat(conv(q, n).toPrecision(8))); }
+function store(q, text) { const n = parseNum(text); return !q || unitOf(q) === canon(q) || !Number.isFinite(n) ? text : String(parseFloat(DF.toCanon(q, n, unitOf(q)).toPrecision(12))); }
+const eg = (q, v) => 'e.g. ' + raw(q, v);
+DF.setUnitFormat((q, v, dp) => (unitOf(q) === canon(q) ? (dp == null ? String(v) : v.toFixed(dp)) : dp == null ? raw(q, v) : conv(q, v).toFixed(dpOf(q, dp))) + ' ' + uL(q));
+
+/* Register fields keep their own unit chip. A change here moves every field of that quantity to the new unit; pack sizes keep theirs. */
+const follows = (id) => !/^pack\./.test(id) && QS.some((x) => x[0] === FIELDS[id].q);
+function apply(job) { if (!job || !job.register) return; Object.keys(job.register).forEach((id) => { if (FIELDS[id] && follows(id)) A.showIn(job.register[id], unitOf(FIELDS[id].q)); }); }
+function applyAll() { [S.job, S.jobs.field, S.jobs.practice].concat(S.jobLists.field, S.jobLists.practice).forEach(apply); }
+function setSystem(sys) { cfg().sys = sys === 'hybrid' ? 'hybrid' : 'us'; applyAll(); }
+function setUnit(q, u) { if (DF.UNITS[q] && u in DF.UNITS[q].u) { cfg().h[q] = u; applyAll(); } }
+function setAll(metric) { QS.forEach((x) => { cfg().h[x[0]] = metric ? METRIC[x[0]] : canon(x[0]); }); applyAll(); }
+A.fieldUnit = (id) => (follows(id) ? unitOf(FIELDS[id].q) : FIELDS[id].u);
+
+function unitsCard() {
+  const hy = hybrid(), b = (on, act, v, t) => '<span class="' + (on ? 'on' : '') + '" data-act="' + act + '" data-v="' + v + '" role="button" tabindex="0">' + t + '</span>';
+  let h = '<div class="card"><h2>Units</h2><div class="seg" style="align-self:flex-start" role="group" aria-label="Unit system">' + b(!hy, 'unitsys', 'us', 'US oilfield') + b(hy, 'unitsys', 'hybrid', 'Hybrid') + '</div>';
+  if (hy) h += '<div class="note">Choose a unit for each quantity. The choice applies to every screen, result and export on this device.</div><div class="btns"><button class="btn btn-2 sm" data-act="unitall" data-v="metric">Set all to metric</button><button class="btn btn-2 sm" data-act="unitall" data-v="us">Set all to US</button></div><div class="two">' +
+    QS.map((x) => '<div class="fld"><label class="lab" for="uq_' + x[0] + '">' + x[1] + '</label><select class="sel-lg" id="uq_' + x[0] + '" data-uq="' + x[0] + '">' + Object.keys(DF.UNITS[x[0]].u).filter((u) => !(x[0] === 'mass' && u === 'MT')).map((u) => '<option value="' + u + '"' + (unitOf(x[0]) === u ? ' selected' : '') + '>' + label(u) + '</option>').join('') + '</select></div>').join('') + '</div>';
+  return h + '<div class="note">Values are stored in one fixed unit and converted only for display, so switching units never changes a result. Input fields with a unit chip can still be changed one at a time. Nozzles stay in 1/32 in.; pipe weights stay in lb/ft.</div></div>';
+}
+const workNote = () => (hybrid() ? 'Worked in oilfield units (bbl, ft, in., ppg, psi, gpm). The result is then converted to your units.\n\n' : '');
+A.U = { N, U, uL, unitOf, hybrid, show, store, raw, eg, mass, conv, dpOf, label, apply, setSystem, setUnit, setAll, unitsCard, workNote, QS };
 })();
 
 /* Drilling Fluids App: UI part 2 (calculation tabs, results, saved calculations). */
 (function () {
 'use strict';
 const { S, FIELDS, esc, fmt, pad, entry, val, setValue, touch } = window.DFA;
+const { U, uL, unitOf, mass, conv, workNote } = window.DFA.U;
+const perVol = () => (unitOf('conc') === 'lb/bbl' ? 'bbl' : 'm³');
 const C = DF.C;
 const SAMPLE_KEYS = ['depth', 'temp', 'MW', 'fv', 'r600', 'r300', 'r200', 'r100', 'r6', 'r3', 'PV', 'YP', 'g10s', 'g10m', 'g30m', 'flApi', 'flHthp', 'cake', 'pH', 'Pf', 'Mf', 'Pm', 'Ca', 'MBT', 'sand', 'oil', 'water', 'solids', 'Cl', 'ES'];
 const AGENTS = [
@@ -1487,7 +1565,7 @@ const BAG_LABEL = { barite: 'barite bag', hematite: 'hematite bag', caco3: 'calc
 const packText = (k) => { const kind = k || packKind(); const e = entry('pack.' + kind); return e.text + ' ' + e.u + ' ' + (BAG_LABEL[kind] || 'bag'); };
 const bagRow = (x, kind) => (x.pack ? ['Bags (' + packText(kind) + '), rounded up', String(x.pack.count)] : null);
 const rowsClean = (a) => a.filter(Boolean);
-const mbRow = (target, resid) => ['Mass-balance check', fmt(target + resid, 2) + ' ppg'];
+const mbRow = (target, resid) => ['Mass-balance check', U('density', target + resid, 2)];
 
 const TABS = {
   weightUp: {
@@ -1495,8 +1573,8 @@ const TABS = {
     desc: 'Adds dry material to the active volume. If the pits are full, use dump and weight.',
     ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
     run() { return DF.weightUpAdd({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pit: val('pit'), pack: packVal() }); },
-    head: (r) => ({ big: fmt(r.r.lbPerBbl, 1) + ' lb/bbl', note: agentShort() + ' per bbl of initial mud' }),
-    rows: (r) => rowsClean([['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), ['Volume of ' + agentShort() + ' added', fmt(r.r.volumeAdded_bbl, 1) + ' bbl'], ['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    head: (r) => ({ big: U('conc', r.r.lbPerBbl, 1), note: agentShort() + ' per ' + perVol() + ' of initial mud' }),
+    rows: (r) => rowsClean([['Total ' + agentShort(), mass(r.r.totalMass_MT, r.r.totalMass_lb)], bagRow(r.r), ['Volume of ' + agentShort() + ' added', U('volume', r.r.volumeAdded_bbl, 1)], ['Final volume', U('volume', r.r.finalVolume_bbl, 1)], mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
     diff: [['Agent (lb/bbl)', 'lbPerBbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { const x = r.r, W1 = val('W1'), W2 = val('W2'), sg = val(agentSgId()), V1 = val('V1');
       return 'Agent density = ' + fmt(sg, 2) + ' × 8.345 = ' + fmt(x.agentDensity_ppg, 3) + ' ppg\nlb/bbl = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × (' + fmt(W2, 1) + ' − ' + fmt(W1, 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(W2, 1) + ')\n       = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl\nTotal  = ' + fmt(V1, 1) + ' bbl × ' + fmt(x.lbPerBbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb = ' + fmt(x.totalMass_MT, 2) + ' MT' +
@@ -1507,9 +1585,9 @@ const TABS = {
     desc: 'Raises the density of a clear fluid with a soluble salt. Salt and water per bbl come from the manual\'s table (20 °C, 100% purity); the water is conserved and the volume grows.',
     ids: () => ['V1', 'W1', 'W2', 'wu.purity'], req: () => ['V1', 'W1', 'W2', 'wu.purity'],
     run() { return DF.weightUpSalt({ salt: saltKey(), V1: val('V1'), W1: val('W1'), W2: val('W2'), purity: val('wu.purity') / 100, pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
-    head: (r) => ({ big: fmt(r.r.saltPerBblInitial_lb, 1) + ' lb/bbl', note: DF.saltInfo(saltKey()).formula + ' per bbl of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
-    rows: (r) => { const x = r.r; return [['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', fmt(x.volumeIncrease_bbl, 1) + ' bbl'], ['Final volume', fmt(x.finalVolume_bbl, 1) + ' bbl'],
-      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point', x.finalCrystallization_F == null ? 'not printed' : fmt(x.finalCrystallization_F, 1) + ' °F'], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
+    head: (r) => ({ big: U('conc', r.r.saltPerBblInitial_lb, 1), note: DF.saltInfo(saltKey()).formula + ' per ' + perVol() + ' of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r; return [['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', U('volume', x.volumeIncrease_bbl, 1)], ['Final volume', U('volume', x.finalVolume_bbl, 1)],
+      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point', x.finalCrystallization_F == null ? 'not printed' : U('temp', x.finalCrystallization_F, 1)], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
     diff: [['Salt (lb/bbl)', 'saltPerBblInitial_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { const x = r.r; return 'The water in the fluid is conserved, so Vf = V1 × water per bbl (start) ÷ water per bbl (target)\n   = ' + fmt(val('V1'), 1) + ' × ... = ' + fmt(x.finalVolume_bbl, 2) + ' bbl\nSalt = Vf × salt per bbl (target) − V1 × salt per bbl (start)\n     = ' + fmt(x.totalSalt_lb * x.purity, 0) + ' lb at 100% purity\nDivided by the purity ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb = ' + fmt(x.totalSalt_MT, 2) + ' MT'; }
   },
@@ -1518,8 +1596,8 @@ const TABS = {
     desc: 'Use when the pits are full. Mud is dumped and replaced by agent so the final volume stays the same.',
     ids: () => ['V1', 'W1', 'W2', agentSgId()], req: () => ['V1', 'W1', 'W2', agentSgId()],
     run() { return DF.dumpAndWeight({ V1: val('V1'), W1: val('W1'), W2: val('W2'), sg: val(agentSgId()), pack: packVal() }); },
-    head: (r) => ({ big: fmt(r.r.volumeDumped_bbl, 1) + ' bbl', note: 'to dump and replace with agent' }),
-    rows: (r) => rowsClean([['Mud kept', fmt(r.r.volumeKept_bbl, 1) + ' bbl'], ['Total ' + agentShort(), fmt(r.r.totalMass_MT, 2) + ' MT (' + fmt(r.r.totalMass_lb, 0) + ' lb)'], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
+    head: (r) => ({ big: U('volume', r.r.volumeDumped_bbl, 1), note: 'to dump and replace with agent' }),
+    rows: (r) => rowsClean([['Mud kept', U('volume', r.r.volumeKept_bbl, 1)], ['Total ' + agentShort(), mass(r.r.totalMass_MT, r.r.totalMass_lb)], bagRow(r.r), mbRow(val('W2'), r.r.massBalanceResidual_ppg)]),
     diff: [['Volume dumped (bbl)', 'volumeDumped_bbl', 1], ['Total agent (MT)', 'totalMass_MT', 2], ['Bags', 'pack.count', 0]],
     work(r) { const x = r.r; return 'V agent = V1 × (W2 − W1) ÷ (agent density − W1)\n       = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W2'), 1) + ' − ' + fmt(val('W1'), 1) + ') ÷ (' + fmt(x.agentDensity_ppg, 3) + ' − ' + fmt(val('W1'), 1) + ') = ' + fmt(x.volumeDumped_bbl, 2) + ' bbl\nMass   = 42 × ' + fmt(x.agentDensity_ppg, 3) + ' × ' + fmt(x.volumeDumped_bbl, 2) + ' = ' + fmt(x.totalMass_lb, 0) + ' lb'; }
   },
@@ -1528,8 +1606,8 @@ const TABS = {
     desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
     ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
     run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd'), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic' }); },
-    head: (r) => ({ big: fmt(r.r.diluentVolume_bbl, 1) + ' bbl', note: 'diluent to add' }),
-    rows: (r) => [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
+    head: (r) => ({ big: U('volume', r.r.diluentVolume_bbl, 1), note: 'diluent to add' }),
+    rows: (r) => [['Final volume', U('volume', r.r.finalVolume_bbl, 1)], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
     diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { return 'Vd = V1 × (W1 − W2) ÷ (W2 − Wd)\n   = ' + fmt(val('V1'), 1) + ' × (' + fmt(val('W1'), 1) + ' − ' + fmt(val('W2'), 1) + ') ÷ (' + fmt(val('W2'), 1) + ' − ' + fmt(val('Wd'), 3) + ') = ' + fmt(r.r.diluentVolume_bbl, 2) + ' bbl'; }
   },
@@ -1540,8 +1618,8 @@ const TABS = {
     req() { return this.ids().filter((i) => i !== 'mix.dV'); },
     run() { return S.mixMode === 'target' ? DF.mixTwo({ mode: 'target', V1: val('mix.V1'), W1: val('mix.W1'), W2: val('mix.W2'), Wt: val('mix.Wt') })
       : DF.mixTwo({ V1: val('mix.V1'), W1: val('mix.W1'), V2: val('mix.V2'), W2: val('mix.W2'), dV: val('mix.dV') || 0, pit: val('pit') }); },
-    head: (r) => (S.mixMode === 'target' ? { big: fmt(r.r.volumeOfSecond_bbl, 1) + ' bbl', note: 'of mud 2 needed' } : { big: fmt(r.r.finalWeight_ppg, 2) + ' ppg', note: 'final mud weight' }),
-    rows: (r) => (S.mixMode === 'target' ? [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl'], ['Final weight', fmt(r.r.finalWeight_ppg, 2) + ' ppg']] : [['Final volume', fmt(r.r.finalVolume_bbl, 1) + ' bbl']]),
+    head: (r) => (S.mixMode === 'target' ? { big: U('volume', r.r.volumeOfSecond_bbl, 1), note: 'of mud 2 needed' } : { big: U('density', r.r.finalWeight_ppg, 2), note: 'final mud weight' }),
+    rows: (r) => (S.mixMode === 'target' ? [['Final volume', U('volume', r.r.finalVolume_bbl, 1)], ['Final weight', U('density', r.r.finalWeight_ppg, 2)]] : [['Final volume', U('volume', r.r.finalVolume_bbl, 1)]]),
     diff: [['Final weight (ppg)', 'finalWeight_ppg', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1], ['Mud 2 needed (bbl)', 'volumeOfSecond_bbl', 1]],
     work(r) { return S.mixMode === 'target' ? 'V2 = V1 × (Wt − W1) ÷ (W2 − Wt)\n   = ' + fmt(val('mix.V1'), 1) + ' × (' + fmt(val('mix.Wt'), 2) + ' − ' + fmt(val('mix.W1'), 2) + ') ÷ (' + fmt(val('mix.W2'), 2) + ' − ' + fmt(val('mix.Wt'), 2) + ') = ' + fmt(r.r.volumeOfSecond_bbl, 2) + ' bbl'
       : 'Wf = (V1 × W1 + V2 × W2) ÷ (V1 + V2 − ΔV)\n   = (' + fmt(val('mix.V1'), 1) + ' × ' + fmt(val('mix.W1'), 2) + ' + ' + fmt(val('mix.V2'), 1) + ' × ' + fmt(val('mix.W2'), 2) + ') ÷ ' + fmt(r.r.finalVolume_bbl, 1) + ' = ' + fmt(r.r.finalWeight_ppg, 3) + ' ppg'; }
@@ -1551,10 +1629,10 @@ const TABS = {
     get desc() { const m = DF.saltInfo(S.brineSalt); return 'Quantities come from Table ' + m.table + ' of the M-I Mud Manual (20 °C, 100% purity), read by density. Density is not additive in volume.'; },
     ids: () => ['brine.d', 'brine.V', 'brine.purity'], req: () => ['brine.d', 'brine.V', 'brine.purity'],
     run() { return DF.brineSalt({ salt: S.brineSalt, density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
-    head: (r) => ({ big: fmt(r.r.saltPerBbl_lb, 1) + ' lb/bbl', note: DF.saltInfo(S.brineSalt).formula + ' per bbl of brine' + (r.interpolated ? ' (interpolated)' : '') }),
-    rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per bbl of brine', fmt(x.waterPerBbl_bbl, 4) + ' bbl'], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
-      ['Total salt', fmt(x.totalSalt_MT, 2) + ' MT (' + fmt(x.totalSalt_lb, 0) + ' lb)'], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', fmt(x.totalWater_bbl, 1) + ' bbl']];
-      if (x.crystallization_F != null) rows.push(['Crystallization point', fmt(x.crystallization_F, 1) + ' °F']); return rows; },
+    head: (r) => ({ big: U('conc', r.r.saltPerBbl_lb, 1), note: DF.saltInfo(S.brineSalt).formula + ' per ' + perVol() + ' of brine' + (r.interpolated ? ' (interpolated)' : '') }),
+    rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³') + ' of brine', fmt(x.waterPerBbl_bbl, 4) + (unitOf('volume') === 'bbl' ? ' bbl' : ' m³')], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
+      ['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Total water', U('volume', x.totalWater_bbl, 1)]];
+      if (x.crystallization_F != null) rows.push(['Crystallization point', U('temp', x.crystallization_F, 1)]); return rows; },
     diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb'; }
   },
@@ -1569,17 +1647,17 @@ const TABS = {
         pipeId: val('slug.pipeId'), sg: val(agentSgId()), pack: packVal()
       });
     },
-    head: (r) => (S.slugMode === 'dryPipe' ? { big: fmt(r.r.dryPipe_ft, 0) + ' ft', note: 'dry pipe length' } : { big: fmt(r.r.slugVol_bbl, 1) + ' bbl', note: 'heavy slug volume' }),
+    head: (r) => (S.slugMode === 'dryPipe' ? { big: U('length', r.r.dryPipe_ft, 0), note: 'dry pipe length' } : { big: U('volume', r.r.slugVol_bbl, 1), note: 'heavy slug volume' }),
     rows: (r) => {
       const x = r.r, out = [
-        ['Slug length in pipe', fmt(x.slugLen_ft, 0) + ' ft (pipe cap ' + fmt(x.pipeCap_bblFt, 5) + ' bbl/ft)'],
-        [S.slugMode === 'dryPipe' ? 'Slug volume' : 'Dry pipe length', S.slugMode === 'dryPipe' ? fmt(x.slugVol_bbl, 1) + ' bbl' : fmt(x.dryPipe_ft, 0) + ' ft'],
-        ['Hydrostatic drop needed', fmt(x.hydroDrop_psi, 0) + ' psi'],
-        ['Expected U-tube pit gain (after pumping stops)', fmt(x.utubeGain_bbl, 1) + ' bbl'],
-        ['Total pit gain (if pumped from separate slug tank)', fmt(x.totalPitGain_bbl, 1) + ' bbl']
+        ['Slug length in pipe', U('length', x.slugLen_ft, 0) + ' (pipe cap ' + U('lincap', x.pipeCap_bblFt, 5) + ')'],
+        [S.slugMode === 'dryPipe' ? 'Slug volume' : 'Dry pipe length', S.slugMode === 'dryPipe' ? U('volume', x.slugVol_bbl, 1) : U('length', x.dryPipe_ft, 0)],
+        ['Hydrostatic drop needed', U('pressure', x.hydroDrop_psi, 0)],
+        ['Expected U-tube pit gain (after pumping stops)', U('volume', x.utubeGain_bbl, 1)],
+        ['Total pit gain (if pumped from separate slug tank)', U('volume', x.totalPitGain_bbl, 1)]
       ];
       if (x.build) {
-        out.push(['To build slug: base mud + ' + agentShort() + ' (SG ' + fmt(x.build.sg, 2) + ')', fmt(x.build.baseMud_bbl, 1) + ' bbl + ' + fmt(x.build.totalMass_MT, 2) + ' MT (' + fmt(x.build.totalMass_lb, 0) + ' lb)']);
+        out.push(['To build slug: base mud + ' + agentShort() + ' (SG ' + fmt(x.build.sg, 2) + ')', U('volume', x.build.baseMud_bbl, 1) + ' + ' + mass(x.build.totalMass_MT, x.build.totalMass_lb)]);
         const b = bagRow(x.build);
         if (b) out.push(b);
       }
@@ -1607,23 +1685,23 @@ const TABS = {
         pack: { size: entry('pack.salt').v, unit: 'lb' }
       });
     },
-    head: (r) => (r.r.oilAdd_bbl > 0 ? { big: fmt(r.r.oilAdd_bbl, 1) + ' bbl', note: 'base oil to add' } : { big: fmt(r.r.brineAdd_bbl, 1) + ' bbl', note: r.r.cacl2WtPct > 0 ? 'CaCl2 brine to add' : 'water to add' }),
+    head: (r) => (r.r.oilAdd_bbl > 0 ? { big: U('volume', r.r.oilAdd_bbl, 1), note: 'base oil to add' } : { big: U('volume', r.r.brineAdd_bbl, 1), note: r.r.cacl2WtPct > 0 ? 'CaCl2 brine to add' : 'water to add' }),
     rows: (r) => {
       const x = r.r, out = [
         ['Current OWR → Target OWR', fmt(x.curOWR, 1) + ':' + fmt(100 - x.curOWR, 1) + ' → ' + fmt(x.targetOWR, 1) + ':' + fmt(100 - x.targetOWR, 1)]
       ];
-      if (x.oilAdd_bbl > 0) out.push(['Base oil to add', fmt(x.oilAdd_bbl, 1) + ' bbl']);
+      if (x.oilAdd_bbl > 0) out.push(['Base oil to add', U('volume', x.oilAdd_bbl, 1)]);
       else {
-        out.push(['Fresh water needed', fmt(x.waterAdd_bbl, 1) + ' bbl']);
+        out.push(['Fresh water needed', U('volume', x.waterAdd_bbl, 1)]);
         if (x.cacl2WtPct > 0) {
-          out.push(['CaCl2 salt (' + fmt(x.cacl2WtPct, 1) + ' % w/w, SG ' + fmt(x.brineSG, 3) + ')', fmt(x.cacl2_MT, 2) + ' MT (' + fmt(x.cacl2_lb, 0) + ' lb)']);
+          out.push(['CaCl2 salt (' + fmt(x.cacl2WtPct, 1) + ' % w/w, SG ' + fmt(x.brineSG, 3) + ')', mass(x.cacl2_MT, x.cacl2_lb)]);
           if (x.pack) out.push(['Salt bags (' + packText('salt') + '), rounded up', String(x.pack.count)]);
-          out.push(['Total CaCl2 brine added', fmt(x.brineAdd_bbl, 1) + ' bbl']);
+          out.push(['Total CaCl2 brine added', U('volume', x.brineAdd_bbl, 1)]);
         }
       }
-      out.push(['Final mud volume', fmt(x.finalVol_bbl, 1) + ' bbl']);
+      out.push(['Final mud volume', U('volume', x.finalVol_bbl, 1)]);
       out.push(['New retort oil / water / solids', fmt(x.newOilPct, 1) + ' / ' + fmt(x.newWaterPct, 1) + ' / ' + fmt(x.newSolidsPct, 1) + ' % v/v']);
-      if (x.estFinalMW_ppg != null) out.push(['Estimated final mud weight', fmt(x.estFinalMW_ppg, 2) + ' ppg']);
+      if (x.estFinalMW_ppg != null) out.push(['Estimated final mud weight', U('density', x.estFinalMW_ppg, 2)]);
       return out;
     },
     diff: [['Base oil add (bbl)', 'oilAdd_bbl', 1], ['Brine/water add (bbl)', 'brineAdd_bbl', 1], ['Final volume (bbl)', 'finalVol_bbl', 1]],
@@ -1645,20 +1723,20 @@ const TABS = {
         pack: { size: entry('pack.sack').v, unit: 'lb' }, drum_gal: entry('pack.drum').v * 42
       });
     },
-    head: (r) => (r.r.mode === 'dry' ? { big: fmt(r.r.lbPerBbl, 2) + ' lb/bbl', note: fmt(r.r.kgPerM3, 2) + ' kg/m³ field dosage' } : { big: fmt(r.r.galPerBbl, 3) + ' gal/bbl', note: fmt(r.r.volPct, 2) + ' % v/v (' + fmt(r.r.LPerM3, 1) + ' L/m³)' }),
+    head: (r) => (r.r.mode === 'dry' ? { big: U('conc', r.r.lbPerBbl, 2), note: (perVol() === 'bbl' ? fmt(r.r.kgPerM3, 2) + ' kg/m³' : fmt(r.r.lbPerBbl, 2) + ' lb/bbl') + ' field dosage' } : { big: fmt(r.r.galPerBbl, 3) + ' gal/bbl', note: fmt(r.r.volPct, 2) + ' % v/v (' + fmt(r.r.LPerM3, 1) + ' L/m³)' }),
     rows: (r) => {
       const x = r.r, out = [];
       if (x.mode === 'dry') {
-        out.push(['Field concentration', fmt(x.lbPerBbl, 2) + ' lb/bbl (' + fmt(x.kgPerM3, 2) + ' kg/m³)']);
+        out.push(['Field concentration', U('conc', x.lbPerBbl, 2) + ' (' + (perVol() === 'bbl' ? fmt(x.kgPerM3, 2) + ' kg/m³' : fmt(x.lbPerBbl, 2) + ' lb/bbl') + ')']);
         if (x.total_lb != null) {
-          out.push(['Total for ' + fmt(x.sysVol_bbl, 1) + ' bbl', fmt(x.total_kg, 1) + ' kg (' + fmt(x.total_lb, 0) + ' lb, ' + fmt(x.total_MT, 3) + ' MT)']);
+          out.push(['Total for ' + U('volume', x.sysVol_bbl, 1), fmt(x.total_kg, 1) + ' kg (' + fmt(x.total_lb, 0) + ' lb, ' + fmt(x.total_MT, 3) + ' MT)']);
           if (x.pack) out.push(['Sacks (' + packText('sack') + '), rounded up', String(x.pack.count)]);
         }
       } else {
         out.push(['Volume fraction', fmt(x.volPct, 2) + ' % v/v (' + fmt(x.LPerM3, 1) + ' L/m³)']);
         out.push(['Dosage per barrel', fmt(x.galPerBbl, 3) + ' US gal/bbl']);
         if (x.total_gal != null) {
-          out.push(['Total for ' + fmt(x.sysVol_bbl, 1) + ' bbl', fmt(x.total_gal, 1) + ' gal (' + fmt(x.total_bbl, 2) + ' bbl, ' + fmt(x.total_L, 0) + ' L)']);
+          out.push(['Total for ' + U('volume', x.sysVol_bbl, 1), fmt(x.total_gal, 1) + ' gal (' + U('volume', x.total_bbl, 2) + ', ' + fmt(x.total_L, 0) + ' L)']);
           if (x.drums) out.push(['Drums (' + fmt(x.drums.size, 0) + ' gal), rounded up', String(x.drums.count)]);
         }
       }
@@ -1684,10 +1762,10 @@ const TABS = {
     },
     head: null,
     rows(r) { const x = r.r;
-      if (r.type === 'solids.oilBased') return [['Oil:water ratio', fmt(x.OWR_oil, 0) + ':' + fmt(x.OWR_water, 0)], ['CaCl2 in water phase', fmt(x.saltWeightPct, 2) + ' % w/w (' + fmt(x.saltMgPerL, 0) + ' mg/l)'], ['Brine density', fmt(x.brineSG, 4) + ' SG (' + fmt(x.brineDensity_ppg, 2) + ' ppg)'], ['CaCl2 in whole mud', fmt(x.saltLbPerBbl, 1) + ' lb/bbl'], ['Water-phase chloride', fmt(x.waterPhaseChloride_mgl, 0) + ' mg/l'], ['Dissolved salt volume', fmt(x.saltVol_pct, 2) + ' % v/v'], ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
-      const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + fmt(x.naclLbPerBbl, 2) + ' lb/bbl)'],
-      ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + fmt(x.HGS_lbPerBbl, 1) + ' lb/bbl)'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + fmt(x.LGS_lbPerBbl, 1) + ' lb/bbl)'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
-      if (x.bentonite_lbPerBbl != null) a.push(['Bentonite', fmt(x.bentonite_lbPerBbl, 1) + ' lb/bbl (' + fmt(x.bentonite_pct, 2) + ' % v/v)'], ['Drill solids', fmt(x.drillSolids_pct, 2) + ' % v/v (' + fmt(x.drillSolids_lbPerBbl, 1) + ' lb/bbl)'], ...(Number.isFinite(x.dsBentRatio) ? [['Drill solids to bentonite ratio', fmt(x.dsBentRatio, 2)]] : []));
+      if (r.type === 'solids.oilBased') return [['Oil:water ratio', fmt(x.OWR_oil, 0) + ':' + fmt(x.OWR_water, 0)], ['CaCl2 in water phase', fmt(x.saltWeightPct, 2) + ' % w/w (' + fmt(x.saltMgPerL, 0) + ' mg/l)'], ['Brine density', fmt(x.brineSG, 4) + ' SG (' + U('density', x.brineDensity_ppg, 2) + ')'], ['CaCl2 in whole mud', U('conc', x.saltLbPerBbl, 1)], ['Water-phase chloride', fmt(x.waterPhaseChloride_mgl, 0) + ' mg/l'], ['Dissolved salt volume', fmt(x.saltVol_pct, 2) + ' % v/v'], ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + U('conc', x.HGS_lbPerBbl, 1) + ')'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + U('conc', x.LGS_lbPerBbl, 1) + ')'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      const a = [['Saltwater specific gravity', fmt(x.saltwaterSG, 4)], ['NaCl in saltwater', fmt(x.naclWeightPct, 2) + ' % w/w'], ['Salt', fmt(x.saltVol_pct, 2) + ' % v/v (' + U('conc', x.naclLbPerBbl, 2) + ')'],
+      ['High-gravity solids', fmt(x.HGS_pct, 2) + ' % v/v (' + U('conc', x.HGS_lbPerBbl, 1) + ')'], ['Low-gravity solids', fmt(x.LGS_pct, 2) + ' % v/v (' + U('conc', x.LGS_lbPerBbl, 1) + ')'], ['Suspended solids (HGS + LGS)', fmt(x.suspendedSolids_pct, 2) + ' % v/v']];
+      if (x.bentonite_lbPerBbl != null) a.push(['Bentonite', U('conc', x.bentonite_lbPerBbl, 1) + ' (' + fmt(x.bentonite_pct, 2) + ' % v/v)'], ['Drill solids', fmt(x.drillSolids_pct, 2) + ' % v/v (' + U('conc', x.drillSolids_lbPerBbl, 1) + ')'], ...(Number.isFinite(x.dsBentRatio) ? [['Drill solids to bentonite ratio', fmt(x.dsBentRatio, 2)]] : []));
       return a; },
     diff: [['HGS (% v/v)', 'HGS_pct', 2], ['LGS (% v/v)', 'LGS_pct', 2], ['Salt (% v/v)', 'saltVol_pct', 2]],
     work(r) { const x = r.r;
@@ -1745,7 +1823,10 @@ function previewRecompute(rec) {
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
   const flat = (o) => { const f = {}; Object.keys(o || {}).forEach((k) => { if (o[k] && typeof o[k] === 'object') Object.keys(o[k]).forEach((j) => { f[k + '.' + j] = o[k][j]; }); else f[k] = o[k]; }); return f; };
   const a = flat(rec.results), b = res.ok ? flat(res.r) : {};
-  const rows = T.diff.filter((d) => d[1] in a || d[1] in b).map((d) => ({ label: d[0], dp: d[2], before: a[d[1]], after: b[d[1]] }));
+  const rows = T.diff.filter((d) => d[1] in a || d[1] in b).map((d) => {
+    const q = { bbl: 'volume', ppg: 'density', ft: 'length', 'lb/bbl': 'conc' }[(/\(([^()]*)\)$/.exec(d[0]) || [])[1]], cv = (v) => (q && Number.isFinite(v) ? conv(q, v) : v);
+    return { label: q ? d[0].replace(/\([^()]*\)$/, '(' + uL(q) + ')') : d[0], dp: q ? window.DFA.U.dpOf(q, d[2]) : d[2], before: cv(a[d[1]]), after: cv(b[d[1]]) };
+  });
   const changed = Object.keys(rec.inputs).map((id) => { const e = entry(id), i = rec.inputs[id]; return (e.v !== i.v) ? { name: FIELDS[id].name, before: i.text + ' ' + i.u, after: e.text + ' ' + e.u } : null; }).filter(Boolean);
   return { id: rec.id, res, rows, changed };
 }
@@ -1767,7 +1848,7 @@ function unweightedCard() {
   if (!u.ok) return '';
   return '<div class="card"><h2>Unweighted freshwater mud check</h2>' +
     '<div class="res"><span>Estimated low-gravity solids (no barite, salt or oil)</span><b>' + fmt(u.r.LGS_pct, 2) + ' % v/v</b></div>' +
-    '<div class="note">' + esc(u.warnings[0]) + ' Formula: 100 × (MW − 8.345) ÷ (ρ_LGS − 8.345).</div></div>';
+    '<div class="note">' + esc(u.warnings[0]) + ' Formula: 100 × (MW − 8.345) ÷ (ρ_LGS − 8.345), in ppg.</div></div>';
 }
 function resultsHTML(tab) {
   const T = TABS[tab];
@@ -1789,7 +1870,7 @@ function resultsHTML(tab) {
   if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   if (tab === 'solids') h += solidsExtra(res) + unweightedCard();
-  if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
+  if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
   return h;
 }
 function solidsExtra(res) {
@@ -1808,6 +1889,7 @@ Object.assign(window.DFA, { packKind, AGENTS, isSalt, saltKey, dryAgent, agentSh
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
+const { U, N, uL, unitOf, raw, show, store } = A.U;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
 const KINDS = {
@@ -1832,15 +1914,17 @@ function frac(x) {
   for (const d of [2, 4, 8, 16, 32]) { const n = Math.round(f * d); if (Math.abs(f - n / d) < 0.0006) { if (n === 0) return String(w); if (n === d) return String(w + 1); return (w ? w + ' ' : '') + n + '/' + d; } }
   return String(x);
 }
+/* Nominal size stays in inches (9 5/8 in.). A size that is not a nominal fraction is shown in the chosen unit. */
+function size(x) { const f = frac(x); return /^[\d /]+$/.test(f) ? f + ' in.' : raw('dia', Number(x)) + ' ' + uL('dia'); }
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const tbl = (name) => P[name] || [];
 function optsFor(tableName, cur) {
   if (tableName === 'bhaOds') {
     const ods = P.bhaOds || [];
-    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
+    return '<option value="">Choose OD preset…</option>' + ods.map((d, i) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(size(d) + ' OD (enter actual ID)') + '</option>').join('') + '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
   }
   const rows = tbl(tableName), mi = (P.miCounts && P.miCounts[tableName]) || rows.length;
-  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2] + (tag ? ' [API]' : '')) + '</option>';
+  const opt = (r, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + raw('dia', r[2]) + (unitOf('dia') === 'in.' ? '' : ' mm') + (tag ? ' [API]' : '')) + '</option>';
   const miHtml = rows.slice(0, mi).map((r, i) => opt(r, i, false)).join('');
   const apiHtml = rows.slice(mi).map((r, i) => opt(r, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
@@ -1849,14 +1933,14 @@ function optsFor(tableName, cur) {
 }
 function openOpts(cur) {
   const rows = P.openHole, mi = (P.miCounts && P.miCounts.openHole) || rows.length;
-  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + d + ')' + (tag ? ' [API]' : '')) + '</option>';
+  const opt = (d, i, tag) => '<option value="t' + i + '"' + (cur === 't' + i ? ' selected' : '') + '>' + esc(frac(d) + ' in. (' + raw('dia', d) + (unitOf('dia') === 'in.' ? '' : ' mm') + ')' + (tag ? ' [API]' : '')) + '</option>';
   const miHtml = rows.slice(0, mi).map((d, i) => opt(d, i, false)).join('');
   const apiHtml = rows.slice(mi).map((d, i) => opt(d, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
     (apiHtml ? '<optgroup label="M-I Mud Manual (Table 2)">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
     '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
 }
-const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '" value="' + esc(v) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
+const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '"' + (extra && extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra && extra.q, v)) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
 const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 
@@ -1865,8 +1949,8 @@ function holeFrom(h) {
   return { type: h.type, top: num(h.top), bottom: num(h.bottom), id: num(h.id), washout: num(h.washout), caliper: num(h.caliper), custom: h.sel === 'custom' };
 }
 function compName(c) {
-  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + frac(c.od) + ' in.)';
-  return frac(c.od) + ' in. ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
+  if (c.toolName && String(c.toolName).trim()) return String(c.toolName).trim() + ' (' + size(c.od) + ')';
+  return size(c.od) + ' ' + (KINDS[c.kind] ? KINDS[c.kind][0].toLowerCase() : c.kind) + (c.wt ? ' ' + c.wt + ' lb/ft' : '');
 }
 function stringFrom(c) {
   const bha = isBha(c.kind), idx = c.sel && c.sel[0] === 't' ? Number(c.sel.slice(1)) : -1;
@@ -1893,12 +1977,12 @@ function compute(opts) {
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
     if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
-    if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + (w.pump.output || '') + ' bbl/stk is used as entered. The 0.1194 reference is taken at 96.5 % efficiency: confirm it for this pump.');
+    if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);
     if (Number.isFinite(tvd)) {
       if (!(tvd > 0)) res.warnings.push('TVD must be greater than 0.');
-      else if (tvd > res.r.TD + 1e-6) res.warnings.push('TVD (' + fmt(tvd, 0) + ' ft) is greater than measured depth MD (' + fmt(res.r.TD, 0) + ' ft). Check the depths before running hydrostatic pressure or ECD.');
+      else if (tvd > res.r.TD + 1e-6) res.warnings.push('TVD (' + U('length', tvd, 0) + ') is greater than measured depth MD (' + U('length', res.r.TD, 0) + '). Check the depths before running hydrostatic pressure or ECD.');
     }
   }
   return { res, input };
@@ -1913,28 +1997,28 @@ function holeCard() {
     return '<div class="rowbox"><div class="rowhead"><b>Interval ' + (i + 1) + ': ' + HTYPES[h.type] + '</b><button class="btn btn-2 sm" data-wact="delhole" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.type', Object.keys(HTYPES).map((k) => '<option value="' + k + '"' + (h.type === k ? ' selected' : '') + '>' + HTYPES[k] + '</option>').join(''), 'Type') +
       sel('wsel', 'holes.' + i, table, isOpen ? 'Bit or hole size' : 'Casing size, weight (actual ID comes from the table)') +
-      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, in.', { badge: custom ? badge('USER') : badge('STANDARD') }) : '') +
-      '<div class="two">' + inp(p + '.top', h.top, 'Top, ft MD', { badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ft MD', { badge: badge('F') }) + '</div>' +
-      (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, in.', { ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
+      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom ? badge('USER') : badge('STANDARD') }) : '') +
+      '<div class="two">' + inp(p + '.top', h.top, 'Top, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + '</div>' +
+      (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, ' + uL('dia'), { q: 'dia', ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
   return '<div class="card"><h2>Hole intervals</h2><div class="note">Enter casing, liner and open hole from surface down, in measured depth (MD).</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addhole">Add hole interval</button></div>' +
-    inp('tvd', w.tvd || '', 'True vertical depth at TD, ft TVD (for hydrostatic & ECD)', { badge: badge('F'), ph: 'optional for volumes' }) +
+    inp('tvd', w.tvd || '', 'True vertical depth at TD, ' + uL('length') + ' TVD (for hydrostatic & ECD)', { q: 'length', badge: badge('F'), ph: 'optional for volumes' }) +
     '<div class="cap">Volumes always use MD. TVD is used only on the Hydraulics and ECD screen (Version 3).</div></div>';
 }
 function stringCard() {
   const w = W();
   const rows = w.string.map((c, i) => {
     const p = 'string.' + i, custom = c.sel === 'custom', bha = isBha(c.kind);
-    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, in.', { badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, in.', { badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ft', { badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ft', { badge: badge('USER') }) + '</div>' : '';
+    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + '</div>' : '';
     const toolNote = (c.kind === 'mwd' || c.kind === 'motor') ? '<div class="cap">Internal ΔP across MWD/LWD sensors and mud motors is NOT modelled by pipe-friction formulas — check the vendor sheet and add it separately.</div>' : '';
     const toolNameInp = bha ? '<div class="fld"><label class="lab">Tool label (optional) ' + badge('USER') + '</label><input class="inp" data-w="' + p + '.toolName" value="' + esc(c.toolName || '') + '" placeholder="e.g. MWD + LWD, 6.75 PDM" aria-label="Tool label"></div>' : '';
     return '<div class="rowbox"><div class="rowhead"><b>Component ' + (i + 1) + ': ' + KINDS[c.kind][0] + '</b><button class="btn btn-2 sm" data-wact="delcomp" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
       sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
       toolNameInp +
-      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, in.', { badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
-      inp(p + '.len', c.len, 'Length, ft', { badge: badge('F') }) + toolNote + tjBox + '</div>';
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      inp(p + '.len', c.len, 'Length, ' + uL('length'), { q: 'length', badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addcomp">Add string component</button></div></div>';
@@ -1947,28 +2031,28 @@ function pumpCheckHTML() {
   const chk = DF.pumpTable7aCheck(liner, stroke, eff);
   if (!chk.ok) return '';
   const x = chk.r;
-  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + fmt(x.v100, 4) + ' bbl/stk</b></div>';
-  if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + fmt(x.vstk, 5) + ' bbl/stk</b></div>';
+  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + U('pumpout', x.v100, 4) + '</b></div>';
+  if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + U('pumpout', x.vstk, 5) + '</b></div>';
   if (x.isStroke95Flag) {
-    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + fmt(x.v100_925, 4) + ' bbl/stk at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + fmt(x.v100, 4) + ' bbl/stk). Confirm actual stroke length.</span></div>';
+    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + U('pumpout', x.v100_925, 4) + ' at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + U('pumpout', x.v100, 4) + '). Confirm actual stroke length.</span></div>';
   } else {
-    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within 0.0006 bbl/stk, except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
+    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within ' + U('pumpout', 0.0006, 4) + ', except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
   }
   return h;
 }
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
-  const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, bbl/stk', { badge: badge('TYPICAL') }) + '<div class="cap">0.1194 bbl/stk is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
-    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, in.', { badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, in.', { badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
+  const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
+    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
   return '<div class="card"><h2>Pump and rate</h2>' + mode + body + inp('spm', w.spm, 'Pump rate, strokes per minute', { badge: badge('F') }) + '</div>';
 }
 function surfaceCard() {
   const w = W(), s = w.surface;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Rectangular pits</span></div>';
   let body;
-  if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, bbl', { badge: badge('F') });
-  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ft') + inp('surface.pits.' + i + '.W', p.W, 'Width, ft') + inp('surface.pits.' + i + '.H', p.H, 'Height, ft') + inp('surface.pits.' + i + '.level', p.level, 'Mud level, in.') + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
+  if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, ' + uL('volume'), { q: 'volume', badge: badge('F') });
+  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
   return '<div class="card"><h2>Surface system</h2><div class="note">Surface volume is kept apart from the hole. It is added only to the total circulating volume.</div>' + mode + body + '</div>';
 }
 function settingsCard() {
@@ -1979,13 +2063,13 @@ function settingsCard() {
 function opsCard() {
   const w = W(), o = w.ops;
   const sOpts = w.string.map((c, i) => '<option value="s:' + i + '"' + (o.pipe === 's:' + i ? ' selected' : '') + '>String: ' + esc((stringFrom(c).name || 'component ' + (i + 1))) + '</option>').join('');
-  const groups = [['casing', 'Casing'], ['drillPipe', 'Drill pipe'], ['hwdp', 'HWDP'], ['collar', 'Drill collar'], ['tubing', 'Tubing']].map((g) => '<optgroup label="' + g[1] + ' table">' + tbl(g[0]).map((r, i) => '<option value="' + g[0] + ':' + i + '"' + (o.pipe === g[0] + ':' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + r[2]) + '</option>').join('') + '</optgroup>').join('');
+  const groups = [['casing', 'Casing'], ['drillPipe', 'Drill pipe'], ['hwdp', 'HWDP'], ['collar', 'Drill collar'], ['tubing', 'Tubing']].map((g) => '<optgroup label="' + g[1] + ' table">' + tbl(g[0]).map((r, i) => '<option value="' + g[0] + ':' + i + '"' + (o.pipe === g[0] + ':' + i ? ' selected' : '') + '>' + esc(frac(r[0]) + ' in., ' + r[1] + ' lb/ft, ID ' + raw('dia', r[2]) + (unitOf('dia') === 'in.' ? '' : ' mm')) + '</option>').join('') + '</optgroup>').join('');
   const kinds = [['', 'Choose open end or closed end…'], ['pullDry', 'Pulling pipe out, dry'], ['pullWet', 'Pulling pipe out, wet'], ['runOpen', 'Running in, open end'], ['runClosed', 'Running in, closed end (float, plugged bit)']];
   return '<div class="card"><h2>Operations</h2><div class="note"><b>Trips and running pipe or casing.</b> The app does not assume open or closed end.</div>' +
     sel('wopt', 'ops.pipe', (sOpts ? '<optgroup label="Your string">' + sOpts + '</optgroup>' : '') + groups + '<option value="custom"' + (o.pipe === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>', 'Pipe') +
-    (o.pipe === 'custom' ? '<div class="two">' + inp('ops.od', o.od, 'OD, in.', { badge: badge('USER') }) + inp('ops.id', o.id, 'ID, in.', { badge: badge('USER') }) + '</div>' : '') +
-    inp('ops.len', o.len, 'Length, ft') + sel('wopt', 'ops.kind', kinds.map((k) => '<option value="' + k[0] + '"' + (o.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join(''), 'Operation') + '<div id="wellTrip"></div>' +
-    '<div class="note"><b>Spot a pill over an interval.</b> Uses the annular volume of the interval (needs a valid well).</div><div class="two">' + inp('ops.from', o.from, 'Pill from, ft MD') + inp('ops.to', o.to, 'Pill to, ft MD') + '</div>' + inp('ops.excess', o.excess, 'Excess, % of volume') + '<div id="wellSpot"></div></div>';
+    (o.pipe === 'custom' ? '<div class="two">' + inp('ops.od', o.od, 'OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp('ops.id', o.id, 'ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + '</div>' : '') +
+    inp('ops.len', o.len, 'Length, ' + uL('length'), { q: 'length' }) + sel('wopt', 'ops.kind', kinds.map((k) => '<option value="' + k[0] + '"' + (o.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join(''), 'Operation') + '<div id="wellTrip"></div>' +
+    '<div class="note"><b>Spot a pill over an interval.</b> Uses the annular volume of the interval (needs a valid well).</div><div class="two">' + inp('ops.from', o.from, 'Pill from, ' + uL('length') + ' MD', { q: 'length' }) + inp('ops.to', o.to, 'Pill to, ' + uL('length') + ' MD', { q: 'length' }) + '</div>' + inp('ops.excess', o.excess, 'Excess, % of volume') + '<div id="wellSpot"></div></div>';
 }
 function wellScreen() {
   return '<div class="col">' + holeCard() + stringCard() + pumpCard() + surfaceCard() + settingsCard() + '</div><div class="col"><div id="wellResults">' + resultsHTML() + '</div>' + opsCard() + '</div>';
@@ -1993,17 +2077,17 @@ function wellScreen() {
 
 /* ---------- results ---------- */
 const row = (a, b, lab) => '<div class="res"><span>' + esc(a) + '</span><span><b>' + esc(b) + '</b> ' + badge(lab || 'C') + '</span></div>';
-const bb = (x) => fmt(x, 1) + ' bbl';
+const bb = (x) => U('volume', x, 1);
 function timeText(c) { return (c.minutes != null ? fmt(c.minutes, 1) + ' min, ' : '') + fmt(c.strokes, 0) + ' stk'; }
 function summaryRows(x) {
   const rows = [
     ['Hole volume, string out (total wellbore volume)', bb(x.holeVolumeStringOut)], ['Internal string volume (string capacity)', bb(x.stringCapacity)], ['Annular volume', bb(x.annularVolume)],
     ['Hole volume with the string in', bb(x.holeVolumeStringIn)], ['Pipe metal displacement', bb(x.displacement)], ['Surface system volume', bb(x.surfaceVolume)], ['Total circulating volume', bb(x.totalCirculating)],
-    ['Pump output', fmt(x.vstk, 5) + ' bbl/stk']];
-  if (x.flow_bblmin != null) rows.push(['Flow rate', fmt(x.flow_bblmin, 3) + ' bbl/min (' + fmt(x.gpm, 1) + ' gpm)']);
+    ['Pump output', U('pumpout', x.vstk, 5)]];
+  if (x.flow_bblmin != null) rows.push(['Flow rate', unitOf('flow') === 'gpm' ? fmt(x.flow_bblmin, 3) + ' bbl/min (' + U('flow', x.gpm, 1) + ')' : U('flow', x.gpm, 1)]);
   rows.push(['Total circulation', timeText(x.totalCirc)], ['Hole cycle', timeText(x.holeCycle)], ['Bottoms-up (annular volume)', timeText(x.bottomsUp)], ['Surface to bit (string capacity)', timeText(x.surfaceToBit)]);
   if (x.belowBitVolume > 0.05) rows.push(['Open hole below the bit', bb(x.belowBitVolume)]);
-  x.segments.forEach((s) => rows.push(['Annulus ' + fmt(s.from, 0) + ' to ' + fmt(s.to, 0) + ' ft, ' + s.pipe, fmt(s.annCap, 5) + ' bbl/ft, ' + fmt(s.annVol, 1) + ' bbl' + (s.velocity != null ? ', ' + fmt(s.velocity, 1) + ' ft/min' : '')]));
+  x.segments.forEach((s) => rows.push(['Annulus ' + N('length', s.from, 0) + ' to ' + U('length', s.to, 0) + ', ' + s.pipe, U('lincap', s.annCap, 5) + ', ' + U('volume', s.annVol, 1) + (s.velocity != null ? ', ' + U('vel', s.velocity, 1) : '')]));
   return rows;
 }
 function wellSchematicSVG(x) {
@@ -2016,7 +2100,7 @@ function wellSchematicSVG(x) {
   const yOf = (d) => topY + (d / TD) * H;
   const hwOf = (d) => Math.max(8, (d / maxD) * maxHalfW);
   let g = '<line x1="' + (cx - maxHalfW - 14) + '" y1="' + topY + '" x2="' + (cx + maxHalfW + 14) + '" y2="' + topY + '" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>';
-  const marks = [{ d: 0, lbl: '0 ft' }];
+  const marks = [{ d: 0, lbl: '0 ' + uL('length') }];
   holes.forEach((h) => {
     const y1 = yOf(h.top), y2 = yOf(h.bottom), hw = hwOf(h.id);
     const isOpen = h.type === 'open';
@@ -2025,7 +2109,7 @@ function wellSchematicSVG(x) {
       // Casing/liner shoe triangles
       g += '<polygon points="' + (cx - hw - 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
       g += '<polygon points="' + (cx + hw + 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
-      marks.push({ d: h.bottom, lbl: fmt(h.bottom, 0) + ' ft (' + h.type + ')' });
+      marks.push({ d: h.bottom, lbl: U('length', h.bottom, 0) + ' (' + h.type + ')' });
     }
   });
   // Drill string components
@@ -2036,8 +2120,8 @@ function wellSchematicSVG(x) {
     g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (colMap[c.kind] || '#0B5CAD') + '" fill-opacity="0.82" rx="1"/>';
     z += c.len;
   });
-  marks.push({ d: TD, lbl: 'TD ' + fmt(TD, 0) + ' ft' });
-  if (!x.onBottom) marks.push({ d: x.bitDepth, lbl: 'Bit ' + fmt(x.bitDepth, 0) + ' ft' });
+  marks.push({ d: TD, lbl: 'TD ' + U('length', TD, 0) });
+  if (!x.onBottom) marks.push({ d: x.bitDepth, lbl: 'Bit ' + U('length', x.bitDepth, 0) });
   // Deduplicate nearby depth labels
   const seenY = [];
   marks.sort((a, b) => a.d - b.d).forEach((m) => {
@@ -2057,16 +2141,16 @@ function resultsHTML() {
   const { res } = compute();
   if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
   const x = res.r;
-  let h = '<div class="card"><h2>Volumes and circulation</h2><div class="note">Measured depth (MD). Bit depth ' + fmt(x.bitDepth, 0) + ' ft, hole TD ' + fmt(x.TD, 0) + ' ft' + (x.onBottom ? ', on bottom' : ', off bottom') + '. Pump: ' + esc(x.pumpSource) + '. Tool-joint correction: ' + (x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe') + '.</div><div>' +
+  let h = '<div class="card"><h2>Volumes and circulation</h2><div class="note">Measured depth (MD). Bit depth ' + U('length', x.bitDepth, 0) + ', hole TD ' + U('length', x.TD, 0) + (x.onBottom ? ', on bottom' : ', off bottom') + '. Pump: ' + esc(x.pumpSource) + '. Tool-joint correction: ' + (x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe') + '.</div><div>' +
     summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
-  h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + fmt(x.residual, 2) + ' bbl</b></span></div>';
+  h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + U('volume', x.residual, 2) + '</b></span></div>';
   x.notes.forEach((n) => { h += '<div class="note">' + esc(n) + '</div>'; });
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   h += wellSchematicSVG(x);
-  h += '<div class="card"><h2>String components</h2>' + x.components.map((c) => '<div class="res"><span>' + esc(c.name) + ' (' + esc(c.source) + (c.corrected ? ', with tool joints' : '') + ')</span><span><b>' + fmt(c.len, 0) + ' ft, ' + fmt(c.cap, 5) + ' bbl/ft cap, ' + fmt(c.disp, 5) + ' bbl/ft disp</b></span></div>').join('') + '</div>';
+  h += '<div class="card"><h2>String components</h2>' + x.components.map((c) => '<div class="res"><span>' + esc(c.name) + ' (' + esc(c.source) + (c.corrected ? ', with tool joints' : '') + ')</span><span><b>' + U('length', c.len, 0) + ', ' + U('lincap', c.cap, 5) + ' cap, ' + U('lincap', c.disp, 5) + ' disp</b></span></div>').join('') + '</div>';
   return h;
 }
 function opResults() {
@@ -2103,12 +2187,12 @@ function saveWell() {
   const { res, input } = compute(); if (!res.ok) return;
   const x = res.r, w = W(), inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + h.top + ' to ' + h.bottom + ' ft MD, ID ' + h.id + ' in.' + (h.type === 'open' ? (h.caliper ? ', caliper ' + h.caliper + ' in.' : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
-  input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + c.od + ', ID ' + c.id + ' in., ' + c.len + ' ft, source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + c.tj.od + ' ID ' + c.tj.id + ' TJ ' + c.tj.len + ' ft per ' + c.tj.joint + ' ft joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
-  add('w.pump', 'Pump', x.pumpSource + ', output ' + fmt(x.vstk, 5) + ' bbl/stk' + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
-  add('w.surface', 'Surface system', fmt(x.surfaceVolume, 1) + ' bbl', 'F');
+  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
+  input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + raw('dia', c.od) + ', ID ' + raw('dia', c.id) + ' ' + uL('dia') + ', ' + raw('length', c.len) + ' ' + uL('length') + ', source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + raw('dia', c.tj.od) + ' ID ' + raw('dia', c.tj.id) + ' ' + uL('dia') + ', TJ ' + raw('length', c.tj.len) + ' per ' + raw('length', c.tj.joint) + ' ' + uL('length') + ' joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
+  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
+  add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
-  if (w.tvd) add('w.tvd', 'TVD at TD', w.tvd + ' ft', 'F');
+  if (w.tvd) add('w.tvd', 'TVD at TD', show('length', w.tvd) + ' ' + uL('length'), 'F');
   const rec = { id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'well', title: 'Well volumes and circulation', type: 'volumes', formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6' }, flaggedRows: [], results: x, display: { head: null, rows: summaryRows(x) }, warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     wellSnapshot: JSON.parse(JSON.stringify(w)) };
@@ -2124,7 +2208,7 @@ function setPath(path, v) {
 }
 function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
-  setPath(t.dataset.w, t.value); touch(); refresh();
+  setPath(t.dataset.w, store(t.dataset.q, t.value)); touch(); refresh();
 }
 function fillFromTable(group, row) {
   if (group === 'bhaOds') {
@@ -2178,6 +2262,7 @@ A.wellScreen = wellScreen; A.wellRefresh = refresh; A.wellCompute = compute;
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
+const { U, N, uL, unitOf, raw, show, store, eg, workNote } = A.U;
 const SAFE = DF.SAFETY;
 const badge = (t, key) => '<span class="b b-' + t + '"' + (key ? ' data-hbadge="' + key + '"' : '') + '>' + t + '</span>';
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
@@ -2216,7 +2301,7 @@ function W() {
 function hydInp(path, v, label, extra) {
   extra = extra || {};
   return '<div class="fld"><label class="lab">' + label + (extra.badge ? ' ' + extra.badge : '') + '</label>' +
-    '<input class="inp" data-h="' + path + '" value="' + esc(v == null ? '' : v) + '" inputmode="' + (extra.text ? 'text' : 'decimal') + '"' +
+    '<input class="inp" data-h="' + path + '"' + (extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra.q, v == null ? '' : v)) + '" inputmode="' + (extra.text ? 'text' : 'decimal') + '"' +
     ' aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 }
 
@@ -2300,8 +2385,8 @@ function computeNozzleOpt(hyd) {
     if (spp > 0) {
       const paras = x.surfaceLoss_psi + x.totalPipe_psi + x.totalAnn_psi;
       targetDp = spp - paras;
-      goalLabel = 'available (SPP − ' + fmt(paras, 0) + ' psi losses)';
-      if (!(targetDp > 0)) return { error: 'Parasitic losses (' + fmt(paras, 0) + ' psi) already equal or exceed entered SPP (' + fmt(spp, 0) + ' psi). Lower flow rate or raise allowable SPP.' };
+      goalLabel = 'available (SPP − ' + U('pressure', paras, 0) + ' losses)';
+      if (!(targetDp > 0)) return { error: 'Parasitic losses (' + U('pressure', paras, 0) + ') already equal or exceed entered SPP (' + U('pressure', spp, 0) + '). Lower flow rate or raise allowable SPP.' };
     } else return { needSpp: true, goalLabel: 'available (SPP − losses)' };
   }
   const opt = DF.optimizeNozzles({
@@ -2315,9 +2400,9 @@ function inputsCard() {
   const h = H(), w = W(), well = getWellInfo(), geom = getWellGeom();
   const tvdStr = w && w.tvd != null ? w.tvd : '';
   const mdWell = geom || (well && !well.error ? well : null);
-  const mdText = mdWell ? fmt(mdWell.TD, 0) + ' ft MD' : 'not set (enter on Well and volumes)';
-  const wellQ = well && !well.error && Number.isFinite(well.gpm) ? fmt(well.gpm, 1) + ' gpm from pump rate' : 'enter gpm or set pump rate on Well screen';
-  const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + mdWell.segments[mdWell.segments.length - 1].holeId + ' in.' : 'e.g. 8.5';
+  const mdText = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
+  const wellQ = well && !well.error && Number.isFinite(well.gpm) ? U('flow', well.gpm, 1) + ' from pump rate' : 'enter ' + uL('flow') + ' or set pump rate on Well screen';
+  const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   const hasSamples = S.job.samples && S.job.samples.length > 0;
 
@@ -2325,11 +2410,11 @@ function inputsCard() {
     (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-hact="fillsample">Fill MW and rheology from latest sample</button></div>' : '') +
     (h.srcNote ? '<div class="cap">' + esc(h.srcNote) + '</div>' : '') +
     '<div class="two">' +
-      hydInp('mw', h.mw, 'Mud weight, ppg', { badge: badge('F'), ph: 'e.g. 12.0' }) +
-      hydInp('tvd', tvdStr, 'TVD at TD, ft', { badge: badge('F'), ph: 'shared with Well screen' }) +
+      hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) }) +
+      hydInp('tvd', tvdStr, 'TVD at TD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: 'shared with Well screen' }) +
     '</div>' +
     '<div class="res"><span>Measured depth (from Well screen)</span><b id="hydMdText">' + esc(mdText) + '</b></div>' +
-    hydInp('q', h.q, 'Flow rate override, gpm', { badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('C', 'q'), ph: wellQ }) +
+    hydInp('q', h.q, 'Flow rate override, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('C', 'q'), ph: wellQ }) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law — M-I Ch. 5 / API RP 13D)</h2>' +
       '<div class="note">Power Law only (no Bingham). Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
@@ -2342,23 +2427,23 @@ function inputsCard() {
     '<div class="card"><h2>Surface equipment (optional)</h2>' +
       '<div class="fld"><label class="lab" for="surfCase">Surface connection case ' + badge('STANDARD') + '</label>' +
       '<select class="sel-lg" id="surfCase" data-hsel="surfaceCase">' +
-        [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (2,600 ft eq. of 3.826 in.)'], ['2', 'Case 2 (946 ft eq. of 3.826 in.)'], ['3', 'Case 3 (610 ft eq. of 3.826 in.)'], ['4', 'Case 4 (424 ft eq. of 3.826 in.)']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
-      '</select></div><div class="cap">Verified M-I manual p. 5.24 (kelly rigs; top drives have no standard case — typically 86 ft standpipe + 86 ft hose).</div></div>' +
+        [['0', 'None (exclude surface equipment)'], ['1', 'Case 1 (' + U('length', 2600, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['2', 'Case 2 (' + U('length', 946, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['3', 'Case 3 (' + U('length', 610, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')'], ['4', 'Case 4 (' + U('length', 424, 0) + ' eq. of ' + U('dia', 3.826, 3) + ')']].map((o) => '<option value="' + o[0] + '"' + (String(h.surfaceCase || '0') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
+      '</select></div><div class="cap">Verified M-I manual p. 5.24 (kelly rigs; top drives have no standard case — typically ' + U('length', 86, 0) + ' standpipe + ' + U('length', 86, 0) + ' hose).</div></div>' +
     '<div class="card"><h2>Casing shoe check (optional)</h2>' +
       ((W() && W().holes && W().holes.some((x) => (x.type === 'casing' || x.type === 'liner') && num(x.bottom) > 0)) ? '<div class="btns"><button class="btn btn-2 sm" data-hact="fillshoe">Fill Shoe MD from deepest casing/liner</button></div>' : '') +
       '<div class="two">' +
-        hydInp('shoeMD', h.shoeMD, 'Shoe MD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
-        hydInp('shoeTVD', h.shoeTVD, 'Shoe TVD, ft', { badge: badge('F'), ph: 'e.g. 10786' }) +
+        hydInp('shoeMD', h.shoeMD, 'Shoe MD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: eg('length', 10786) }) +
+        hydInp('shoeTVD', h.shoeTVD, 'Shoe TVD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: eg('length', 10786) }) +
       '</div>' +
-      hydInp('shoeFG', h.shoeFG, 'Shoe fracture gradient, ppg (optional)', { badge: badge('F'), ph: 'e.g. 14.5' }) +
+      hydInp('shoeFG', h.shoeFG, 'Shoe fracture gradient, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: eg('density', 14.5) }) +
       '<div class="cap">Checks ECD and Surge EMW at the casing shoe (usually the weakest point in open hole).</div></div>' +
     '<div class="card"><h2>Bit hydraulics and nozzle optimizer (optional)</h2>' +
       hydInp('nozzles', h.nozzles, 'Nozzles, 1/32 in.', { badge: badge('F'), text: true, ph: 'e.g. 12, 12, 12 or 3x12' }) +
       '<div class="two">' +
-        hydInp('bitDia', h.bitDia, 'Bit diameter, in.', { badge: Number.isFinite(num(h.bitDia)) ? badge('F', 'bitDia') : badge('C', 'bitDia'), ph: bitPh }) +
+        hydInp('bitDia', h.bitDia, 'Bit diameter, ' + uL('dia'), { q: 'dia', badge: Number.isFinite(num(h.bitDia)) ? badge('F', 'bitDia') : badge('C', 'bitDia'), ph: bitPh }) +
         hydInp('cd', h.cd, 'Discharge coefficient Cd', { badge: cdStd ? badge('STANDARD', 'cd') : badge('USER', 'cd'), ph: '0.95' }) +
-        hydInp('spp', h.spp, 'Surface SPP, psi (optional)', { badge: badge('F'), ph: 'for %HHP / optimizer' }) +
-        hydInp('targetDp', h.targetDp, 'Target ΔP bit, psi (optional)', { badge: badge('TARGET'), ph: 'for required TFA' }) +
+        hydInp('spp', h.spp, 'Surface SPP, ' + uL('pressure') + ' (optional)', { q: 'pressure', badge: badge('F'), ph: 'for %HHP / optimizer' }) +
+        hydInp('targetDp', h.targetDp, 'Target ΔP bit, ' + uL('pressure') + ' (optional)', { q: 'pressure', badge: badge('TARGET'), ph: 'for required TFA' }) +
       '</div>' +
       '<div class="two">' +
         '<div class="fld"><label class="lab" for="nozCount">Optimizer jets</label><select class="sel-lg" id="nozCount" data-hsel="nozCount">' +
@@ -2371,7 +2456,7 @@ function inputsCard() {
     '<div class="card"><h2>Swab and surge (optional — M-I Ch. 5)</h2>' +
       '<div class="note">Tripping pressures (works even with pumps off). Choose open end or closed end — the app does not assume one.</div>' +
       '<div class="two">' +
-        hydInp('ssStand', h.ssStand, 'Stand length, ft', { badge: badge('TYPICAL'), ph: '90' }) +
+        hydInp('ssStand', h.ssStand, 'Stand length, ' + uL('length'), { q: 'length', badge: badge('TYPICAL'), ph: raw('length', 90) }) +
         hydInp('ssSec', h.ssSec, 'Time per stand, sec', { badge: badge('F'), ph: 'e.g. 45' }) +
       '</div>' +
       '<div class="fld"><label class="lab" for="ssEnd">Pipe end condition ' + badge('F') + '</label>' +
@@ -2379,37 +2464,37 @@ function inputsCard() {
         [['', 'Choose open end or closed end…'], ['open', 'Open end (free flow through pipe)'], ['closed', 'Closed end (float valve / plugged bit)']].map((o) => '<option value="' + o[0] + '"' + (String(h.ssEnd || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
       '</select></div>' +
       '<div class="two">' +
-        hydInp('ssPP', h.ssPP, 'Pore pressure, ppg (optional)', { badge: badge('F'), ph: 'for swab margin' }) +
-        hydInp('ssFG', h.ssFG, 'Fracture gradient, ppg (optional)', { badge: badge('F'), ph: 'for surge margin' }) +
+        hydInp('ssPP', h.ssPP, 'Pore pressure, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: 'for swab margin' }) +
+        hydInp('ssFG', h.ssFG, 'Fracture gradient, ' + uL('density') + ' (optional)', { q: 'density', badge: badge('F'), ph: 'for surge margin' }) +
       '</div></div>';
 }
 
 function summaryRows(x) {
   const rows = [
-    ['Hydrostatic gradient', fmt(x.gradient_psiFt, 4) + ' psi/ft'],
-    ['Hydrostatic pressure (at TVD)', fmt(x.hydrostatic_psi, 0) + ' psi'],
-    ['Surface equipment loss', fmt(x.surfaceLoss_psi, 2) + ' psi'],
-    ['Drill-string pipe loss (Power Law)', fmt(x.totalPipe_psi, 2) + ' psi'],
-    ['Annular pressure loss (Power Law)', fmt(x.totalAnn_psi, 2) + ' psi'],
-    ['ECD (at TD)', fmt(x.ECD_ppg, 3) + ' ppg'],
-    ['Circulating bottomhole pressure', fmt(x.BHP_circ_psi, 1) + ' psi']
+    ['Hydrostatic gradient', U('gradient', x.gradient_psiFt, 4)],
+    ['Hydrostatic pressure (at TVD)', U('pressure', x.hydrostatic_psi, 0)],
+    ['Surface equipment loss', U('pressure', x.surfaceLoss_psi, 2)],
+    ['Drill-string pipe loss (Power Law)', U('pressure', x.totalPipe_psi, 2)],
+    ['Annular pressure loss (Power Law)', U('pressure', x.totalAnn_psi, 2)],
+    ['ECD (at TD)', U('density', x.ECD_ppg, 3)],
+    ['Circulating bottomhole pressure', U('pressure', x.BHP_circ_psi, 1)]
   ];
   if (x.shoe) {
-    rows.push(['ECD at casing shoe (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.ECD_ppg, 3) + ' ppg (ann loss ' + fmt(x.shoe.annLoss_psi, 1) + ' psi)']);
-    if (x.shoe.margin_ppg != null) rows.push(['Shoe margin below FG (' + fmt(x.shoe.FG_ppg, 2) + ' ppg)', (x.shoe.margin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.shoe.margin_ppg), 3) + ' ppg']);
+    rows.push(['ECD at casing shoe (' + U('length', x.shoe.TVD, 0) + ' TVD)', U('density', x.shoe.ECD_ppg, 3) + ' (ann loss ' + U('pressure', x.shoe.annLoss_psi, 1) + ')']);
+    if (x.shoe.margin_ppg != null) rows.push(['Shoe margin below FG (' + U('density', x.shoe.FG_ppg, 2) + ')', (x.shoe.margin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.shoe.margin_ppg), 3)]);
   }
   if (x.bit) {
-    rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', fmt(x.bit.TFA_in2, 4) + ' in²']);
-    rows.push(['Nozzle jet velocity', fmt(x.bit.jetVelocity_fps, 1) + ' ft/s']);
-    rows.push(['Bit pressure drop (Cd ' + fmt(x.bit.Cd, 2) + ')', fmt(x.bit.dPbit_psi, 1) + ' psi']);
-    rows.push(['Bit hydraulic horsepower', fmt(x.bit.HHP_bit, 1) + ' hp']);
-    if (x.bit.HSI != null) rows.push(['HSI (bit ' + fmt(x.bit.bitDia_in, 3) + ' in.)', fmt(x.bit.HSI, 2) + ' hp/in²']);
-    rows.push(['Jet impact force', fmt(x.bit.impactForce_lbf, 0) + ' lb' + (x.bit.impactForce_psi != null ? ' (' + fmt(x.bit.impactForce_psi, 1) + ' psi)' : '')]);
+    rows.push(['Bit TFA (' + x.bit.nozzleCount + ' jets)', U('area', x.bit.TFA_in2, 4)]);
+    rows.push(['Nozzle jet velocity', U('velj', x.bit.jetVelocity_fps, 1)]);
+    rows.push(['Bit pressure drop (Cd ' + fmt(x.bit.Cd, 2) + ')', U('pressure', x.bit.dPbit_psi, 1)]);
+    rows.push(['Bit hydraulic horsepower', U('power', x.bit.HHP_bit, 1)]);
+    if (x.bit.HSI != null) rows.push(['HSI (bit ' + U('dia', x.bit.bitDia_in, 3) + ')', U('hsi', x.bit.HSI, 2)]);
+    rows.push(['Jet impact force', U('force', x.bit.impactForce_lbf, 0) + (x.bit.impactForce_psi != null ? ' (' + U('pressure', x.bit.impactForce_psi, 1) + ')' : '')]);
     if (x.pctHHP_ofEst != null) rows.push(['% of estimated total at bit', fmt(x.pctHHP_ofEst, 1) + ' %']);
     if (x.bit.pctHHP_bit != null) rows.push(['% of entered SPP at bit', fmt(x.bit.pctHHP_bit, 1) + ' %']);
-    if (x.bit.TFA_req_in2 != null) rows.push(['Required TFA (for ' + fmt(x.bit.targetDp_psi, 0) + ' psi)', fmt(x.bit.TFA_req_in2, 4) + ' in²']);
+    if (x.bit.TFA_req_in2 != null) rows.push(['Required TFA (for ' + U('pressure', x.bit.targetDp_psi, 0) + ')', U('area', x.bit.TFA_req_in2, 4)]);
   }
-  rows.push(['Estimated total system pressure', fmt(x.totalEstLoss_psi, 1) + ' psi']);
+  rows.push(['Estimated total system pressure', U('pressure', x.totalEstLoss_psi, 1)]);
   return rows;
 }
 function workingText(x) {
@@ -2433,15 +2518,15 @@ function regimeBadge(reg) {
 function nozzleOptHTML(hyd) {
   const noz = computeNozzleOpt(hyd);
   if (!noz) return '';
-  if (noz.needSpp) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="note">Enter Surface SPP (psi) to optimize for ' + esc(noz.goalLabel) + '.</div></div>';
+  if (noz.needSpp) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="note">Enter Surface SPP (' + uL('pressure') + ') to optimize for ' + esc(noz.goalLabel) + '.</div></div>';
   if (noz.error) return '<div class="card"><h2>Bit nozzle suggestions</h2><div class="warn"><span class="ic">!</span><span>' + esc(noz.error) + '</span></div></div>';
   if (!noz.opt || !noz.opt.ok) return '';
   const r = noz.opt.r;
   let h = '<div class="card"><h2>Bit nozzle suggestions (' + r.numNozzles + ' jets)</h2>' +
-    '<div class="note">Goal: ' + esc(noz.goalLabel) + ' = <b>' + fmt(r.targetDp_psi, 0) + ' psi</b> → Required TFA <b>' + fmt(r.TFA_req_in2, 4) + ' in²</b> (Cd ' + fmt(r.Cd, 2) + ').</div>';
-  h += r.options.map((o) => '<div class="res"><span><b>' + esc(o.text) + '</b> /32 in.<br><span class="cap">TFA ' + fmt(o.TFA_in2, 4) + ' in², ΔP ' + fmt(o.dPbit_psi, 0) + ' psi' +
-    (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + fmt(o.jetVelocity_fps, 0) + ' ft/s' +
-    (o.HSI != null ? ', HSI ' + fmt(o.HSI, 2) : '') + '</span></span>' +
+    '<div class="note">Goal: ' + esc(noz.goalLabel) + ' = <b>' + U('pressure', r.targetDp_psi, 0) + '</b> → Required TFA <b>' + U('area', r.TFA_req_in2, 4) + '</b> (Cd ' + fmt(r.Cd, 2) + ').</div>';
+  h += r.options.map((o) => '<div class="res"><span><b>' + esc(o.text) + '</b> /32 in.' + (unitOf('dia') === 'mm' ? ' (' + o.nozzles.map((z) => fmt(z * 25.4 / 32, 1)).join(', ') + ' mm)' : '') + '<br><span class="cap">TFA ' + U('area', o.TFA_in2, 4) + ', ΔP ' + U('pressure', o.dPbit_psi, 0) +
+    (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + U('velj', o.jetVelocity_fps, 0) +
+    (o.HSI != null ? ', HSI ' + (unitOf('hsi') === 'hp/in²' ? fmt(o.HSI, 2) : U('hsi', o.HSI, 2)) : '') + '</span></span>' +
     '<button class="btn btn-2 sm" data-hact="usenozzles" data-noz="' + esc(o.text) + '">Use</button></div>').join('');
   noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '</div>';
@@ -2449,16 +2534,16 @@ function nozzleOptHTML(hyd) {
 }
 function swabSummaryRows(x) {
   const rows = [
-    ['Peak pipe speed (1.5× avg)', fmt(x.vMax_fpm, 1) + ' ft/min (avg ' + fmt(x.vAvg_fpm, 1) + ')'],
+    ['Peak pipe speed (1.5× avg)', U('vel', x.vMax_fpm, 1) + ' (avg ' + N('vel', x.vAvg_fpm, 1) + ')'],
     ['Pipe end condition', x.pipeEnd === 'closed' ? 'Closed end (metal + capacity)' : 'Open end (metal only)'],
-    ['Swab / surge pressure (±ΔP)', '±' + fmt(x.swabSurge_psi, 1) + ' psi (±' + fmt(x.dEMW_ppg, 3) + ' ppg)'],
-    ['Swab EMW / BHP (pulling out)', fmt(x.swabEMW_ppg, 3) + ' ppg (' + fmt(x.swabBHP_psi, 0) + ' psi)'],
-    ['Surge EMW / BHP (running in)', fmt(x.surgeEMW_ppg, 3) + ' ppg (' + fmt(x.surgeBHP_psi, 0) + ' psi)']
+    ['Swab / surge pressure (±ΔP)', '±' + U('pressure', x.swabSurge_psi, 1) + ' (±' + U('density', x.dEMW_ppg, 3) + ')'],
+    ['Swab EMW / BHP (pulling out)', U('density', x.swabEMW_ppg, 3) + ' (' + U('pressure', x.swabBHP_psi, 0) + ')'],
+    ['Surge EMW / BHP (running in)', U('density', x.surgeEMW_ppg, 3) + ' (' + U('pressure', x.surgeBHP_psi, 0) + ')']
   ];
-  if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + fmt(x.porePressure_ppg, 2) + ' ppg)', (x.swabMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.swabMargin_ppg), 3) + ' ppg']);
-  if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + fmt(x.fracGrad_ppg, 2) + ' ppg)', (x.surgeMargin_ppg >= 0 ? '+' : '−') + fmt(Math.abs(x.surgeMargin_ppg), 3) + ' ppg']);
+  if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
+  if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
   if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time (for PP–FG window)', '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
-  if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + fmt(x.shoe.TVD, 0) + ' ft TVD)', fmt(x.shoe.swabEMW_ppg, 3) + ' / ' + fmt(x.shoe.surgeEMW_ppg, 3) + ' ppg']);
+  if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + U('length', x.shoe.TVD, 0) + ' TVD)', N('density', x.shoe.swabEMW_ppg, 3) + ' / ' + U('density', x.shoe.surgeEMW_ppg, 3)]);
   return rows;
 }
 function mwWindowSVG(x, ssRes) {
@@ -2501,9 +2586,9 @@ function mwWindowSVG(x, ssRes) {
     const vy = up ? barY - 18 : barY + barH + 26;
     g += '<line x1="' + xp.toFixed(1) + '" y1="' + (barY - 3) + '" x2="' + xp.toFixed(1) + '" y2="' + (barY + barH + 3) + '" stroke="' + p.c + '" stroke-width="2.2"/>';
     g += '<text x="' + xp.toFixed(1) + '" y="' + ly + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + p.c + '">' + esc(p.lbl) + '</text>';
-    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + fmt(p.v, 2) + '</text>';
+    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + N('density', p.v, 2) + '</text>';
   });
-  return '<div class="card"><h2>Mud weight window (ppg)</h2>' +
+  return '<div class="card"><h2>Mud weight window (' + uL('density') + ')</h2>' +
     '<svg viewBox="0 0 360 104" role="img" aria-label="Mud weight window chart" style="width:100%;height:auto;display:block">' + g + '</svg>' +
     '<div class="cap">Green = safe operating window; red zones = below Pore Pressure (kick/swab) or above Fracture Gradient (losses).</div></div>';
 }
@@ -2515,10 +2600,10 @@ function swabSurgeHTML() {
   }
   const x = ss.res.r;
   let h = '<div class="card"><h2>Swab and surge (M-I Ch. 5)</h2>' +
-    '<div><div class="big">±' + fmt(x.dEMW_ppg, 3) + ' ppg</div><div class="note">Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + '</div></div>' +
+    '<div><div class="big">±' + U('density', x.dEMW_ppg, 3) + '</div><div class="note">Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) + ' at ' + U('length', x.TVD, 0) + ' TVD ' + badge('C') + '</div></div>' +
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
-    x.annSegments.map((s) => '<div class="res"><span>' + esc(fmt(s.from, 0) + '–' + fmt(s.to, 0) + ' ft, ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + fmt(s.vel_fpm, 1) + ' ft/min, μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + fmt(s.dP_psi, 1) + ' psi</b></div>').join('');
+    x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
   ss.res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button></div>';
@@ -2543,7 +2628,7 @@ function resultsHTML() {
   const x = res.r;
   const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
-    '<div><div class="big">' + fmt(x.ECD_ppg, 3) + ' ppg</div><div class="note">Equivalent circulating density at ' + fmt(x.TVD, 0) + ' ft TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
+    '<div><div class="big">' + U('density', x.ECD_ppg, 3) + '</div><div class="note">Equivalent circulating density at ' + U('length', x.TVD, 0) + ' TVD ' + badge('C') + ' <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
@@ -2556,17 +2641,17 @@ function resultsHTML() {
   h += nozzleOptHTML(hyd);
 
   h += '<div class="card"><h2>Annular loss breakdown</h2>' +
-    x.annSegments.map((s) => '<div class="res"><span>' + esc(fmt(s.from, 0) + '–' + fmt(s.to, 0) + ' ft, ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + fmt(s.vel_fpm, 1) + ' ft/min (Vc ' + fmt(s.vc_fpm, 1) + ', Qc ' + fmt(s.qc_gpm, 0) + ' gpm), μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>' + fmt(s.dP_psi, 1) + ' psi</b></div>').join('') +
-    '<div class="res"><b>Total annular loss</b><b>' + fmt(x.totalAnn_psi, 1) + ' psi</b></div></div>';
+    x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ' (Vc ' + N('vel', s.vc_fpm, 1) + ', Qc ' + U('flow', s.qc_gpm, 0) + '), μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>' + U('pressure', s.dP_psi, 1) + '</b></div>').join('') +
+    '<div class="res"><b>Total annular loss</b><b>' + U('pressure', x.totalAnn_psi, 1) + '</b></div></div>';
 
   if (x.pipeComponents.length) {
     h += '<div class="card"><h2>Drill-string loss breakdown</h2>' +
-      x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + fmt(c.len, 0) + ' ft, ' + fmt(c.vel_fpm, 1) + ' ft/min (Vc ' + fmt(c.vc_fpm, 1) + ', Qc ' + fmt(c.qc_gpm, 0) + ' gpm), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + fmt(c.dP_psi, 1) + ' psi</b></div>').join('') +
-      '<div class="res"><b>Total pipe loss</b><b>' + fmt(x.totalPipe_psi, 1) + ' psi</b></div></div>';
+      x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + U('length', c.len, 0) + ', ' + U('vel', c.vel_fpm, 1) + ' (Vc ' + N('vel', c.vc_fpm, 1) + ', Qc ' + U('flow', c.qc_gpm, 0) + '), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + U('pressure', c.dP_psi, 1) + '</b></div>').join('') +
+      '<div class="res"><b>Total pipe loss</b><b>' + U('pressure', x.totalPipe_psi, 1) + '</b></div></div>';
   }
   h += ssHtml;
   if (learning || S.showWorking) {
-    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workingText(x)) + '</div>' +
+    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
       (learning ? '<div class="why">Power Law constants use API RP 13D / M-I Ch. 5. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
   }
   return h;
@@ -2581,24 +2666,24 @@ function refresh() {
   const h = H(), well = getWellInfo(), geom = getWellGeom();
   const mdWell = geom || (well && !well.error ? well : null);
   const mdEl = document.getElementById('hydMdText');
-  if (mdEl) mdEl.textContent = mdWell ? fmt(mdWell.TD, 0) + ' ft MD' : 'not set (enter on Well and volumes)';
+  if (mdEl) mdEl.textContent = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
   const setBadge = (k, t) => { const b = document.querySelector('[data-hbadge="' + k + '"]'); if (b) { b.textContent = t; b.className = 'b b-' + t; } };
   setBadge('q', Number.isFinite(num(h.q)) ? 'USER' : 'C');
   setBadge('bitDia', Number.isFinite(num(h.bitDia)) ? 'F' : 'C');
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   setBadge('cd', cdStd ? 'STANDARD' : 'USER');
   const bd = document.querySelector('[data-h="bitDia"]');
-  if (bd) bd.placeholder = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + mdWell.segments[mdWell.segments.length - 1].holeId + ' in.' : 'e.g. 8.5';
+  if (bd) bd.placeholder = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
 }
 
 function saveHyd() {
   const { res } = computeHyd(); if (!res.ok) return;
   const x = res.r, h = H(), inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  add('h.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
-  add('h.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
-  if (x.MD) add('h.md', 'MD at TD', fmt(x.MD, 0) + ' ft', 'F');
-  add('h.q', 'Flow rate', fmt(x.Q_gpm, 1) + ' gpm', num(h.q) ? 'USER' : 'C');
+  add('h.mw', 'Mud weight', U('density', x.MW, 2), 'F');
+  add('h.tvd', 'TVD at TD', U('length', x.TVD, 0), 'F');
+  if (x.MD) add('h.md', 'MD at TD', U('length', x.MD, 0), 'F');
+  add('h.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C');
   add('h.rheo', 'Power Law rheology', 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
   if (x.bit) add('h.bit', 'Bit nozzles', x.bit.nozzles.join(', ') + '/32 in., Cd ' + fmt(x.bit.Cd, 2), Math.abs(x.bit.Cd - 0.95) < 1e-9 ? 'STANDARD' : 'USER');
   const rec = {
@@ -2606,7 +2691,7 @@ function saveHyd() {
     tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.0',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, bitK: 12031, cd: x.bit ? x.bit.Cd : 0.95 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'API RP 13D / M-I Ch. 5 (Power Law)' },
-    flaggedRows: [], results: x, display: { head: { big: fmt(x.ECD_ppg, 3) + ' ppg', note: 'ECD at ' + fmt(x.TVD, 0) + ' ft TVD (quick estimate)' }, rows: summaryRows(x) },
+    flaggedRows: [], results: x, display: { head: { big: U('density', x.ECD_ppg, 3), note: 'ECD at ' + U('length', x.TVD, 0) + ' TVD (quick estimate)' }, rows: summaryRows(x) },
     warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
   };
@@ -2642,9 +2727,9 @@ function fillFromSample() {
 
 function onInput(ev) {
   const t = ev.target; if (!t.dataset || t.dataset.h === undefined) return;
-  const k = t.dataset.h;
-  if (k === 'tvd') { if (!S.job.well) S.job.well = { tvd: '', holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false, ops: {} }; S.job.well.tvd = t.value; }
-  else { H()[k] = t.value; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
+  const k = t.dataset.h, v = store(t.dataset.q, t.value);
+  if (k === 'tvd') { if (!S.job.well) S.job.well = { tvd: '', holes: [], string: [], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false, ops: {} }; S.job.well.tvd = v; }
+  else { H()[k] = v; if (k === 'mw' || k === 'r600' || k === 'r300') H().srcNote = ''; }
   touch(); refresh();
 }
 function swabSnap() {
@@ -2660,19 +2745,19 @@ function saveSwab() {
   const ss = computeSwabSurge(); if (!ss.active || !ss.res || !ss.res.ok) return;
   const x = ss.res.r, inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  add('s.mw', 'Mud weight', fmt(x.MW, 2) + ' ppg', 'F');
-  add('s.tvd', 'TVD at TD', fmt(x.TVD, 0) + ' ft', 'F');
-  if (x.MD) add('s.md', 'MD at TD', fmt(x.MD, 0) + ' ft', 'F');
-  add('s.trip', 'Tripping speed', fmt(x.standLen_ft, 0) + ' ft stand in ' + fmt(x.secPerStand, 0) + ' sec (' + x.pipeEnd + ' end)', 'F');
+  add('s.mw', 'Mud weight', U('density', x.MW, 2), 'F');
+  add('s.tvd', 'TVD at TD', U('length', x.TVD, 0), 'F');
+  if (x.MD) add('s.md', 'MD at TD', U('length', x.MD, 0), 'F');
+  add('s.trip', 'Tripping speed', U('length', x.standLen_ft, 0) + ' stand in ' + fmt(x.secPerStand, 0) + ' sec (' + x.pipeEnd + ' end)', 'F');
   add('s.rheo', 'Power Law rheology', 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
-  if (x.porePressure_ppg != null) add('s.pp', 'Pore pressure', fmt(x.porePressure_ppg, 2) + ' ppg', 'F');
-  if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', fmt(x.fracGrad_ppg, 2) + ' ppg', 'F');
+  if (x.porePressure_ppg != null) add('s.pp', 'Pore pressure', U('density', x.porePressure_ppg, 2), 'F');
+  if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', U('density', x.fracGrad_ppg, 2), 'F');
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
     tab: 'hyd', title: 'Swab and surge (M-I Ch. 5)', type: 'hydraulics.swabSurge', formulaVersion: '1.0',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, peakFactor: 1.5 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
-    flaggedRows: [], results: x, display: { head: { big: '±' + fmt(x.dEMW_ppg, 3) + ' ppg', note: 'Swab ' + fmt(x.swabEMW_ppg, 3) + ' / Surge ' + fmt(x.surgeEMW_ppg, 3) + ' ppg' }, rows: swabSummaryRows(x) },
+    flaggedRows: [], results: x, display: { head: { big: '±' + U('density', x.dEMW_ppg, 3), note: 'Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) }, rows: swabSummaryRows(x) },
     warnings: ss.res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     swabSnapshot: JSON.parse(JSON.stringify(swabSnap()))
   };
@@ -2710,6 +2795,8 @@ const A = window.DFA;
 const { esc, fmt, parseNum } = A;
 const C = DF.C;
 const P = DF.PIPE;
+const { N, uL, unitOf, raw, U } = A.U;
+const idTxt = (x) => (unitOf('dia') === 'in.' ? esc(x) : N('dia', x, 3));
 
 const CONV = {
   density: {
@@ -2860,20 +2947,20 @@ function pipeTableHTML() {
     if (R.pipeSrc === 'mi' && isApi) return null;
     if (R.pipeSrc === 'api' && !isApi) return null;
     if (isOpen) {
-      const cap = r * r / 1029.4, txt = frac(r) + ' ' + r + ' ' + (isApi ? 'api' : 'm-i');
+      const cap = r * r / 1029.4, txt = frac(r) + ' ' + r + ' ' + raw('dia', r) + ' ' + (isApi ? 'api' : 'm-i');
       if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-      return '<tr><td>' + esc(frac(r)) + ' in.</td><td>' + fmt(r, 3) + '</td><td>' + fmt(cap, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+      return '<tr><td>' + esc(frac(r)) + ' in.</td><td>' + N('dia', r, 3) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
     }
     const od = r[0], wt = r[1], id = r[2], cap = id * id / 1029.4;
     const disp = (cat === 'hwdp' && r[3] != null) ? r[3] : (od * od - id * id) / 1029.4;
-    const txt = frac(od) + ' ' + od + ' ' + wt + ' ' + id + ' ' + (isApi ? 'api' : 'm-i');
+    const txt = frac(od) + ' ' + od + ' ' + wt + ' ' + id + ' ' + raw('dia', od) + ' ' + raw('dia', id) + ' ' + (isApi ? 'api' : 'm-i');
     if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-    return '<tr><td>' + esc(frac(od)) + '</td><td>' + esc(wt) + '</td><td>' + esc(id) + '</td><td>' + fmt(cap, 5) + '</td><td>' + fmt(disp, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+    return '<tr><td>' + esc(frac(od)) + '</td><td>' + esc(wt) + '</td><td>' + idTxt(id) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + N('lincap', disp, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
   }).filter(Boolean);
   if (!list.length) return '<div class="note">No matching sizes for "' + esc(R.pipeQ) + '".</div>';
   const head = isOpen
-    ? '<tr><th>Size</th><th>Dia (in.)</th><th>Cap (bbl/ft)</th><th>Src</th></tr>'
-    : '<tr><th>OD (in.)</th><th>Wt (lb/ft)</th><th>ID (in.)</th><th>Cap (bbl/ft)</th><th>Disp (bbl/ft)</th><th>Src</th></tr>';
+    ? '<tr><th>Size</th><th>Dia (' + uL('dia') + ')</th><th>Cap (' + uL('lincap') + ')</th><th>Src</th></tr>'
+    : '<tr><th>OD (in.)</th><th>Wt (lb/ft)</th><th>ID (' + uL('dia') + ')</th><th>Cap (' + uL('lincap') + ')</th><th>Disp (' + uL('lincap') + ')</th><th>Src</th></tr>';
   return '<div class="cap">' + list.length + ' of ' + rows.length + ' sizes shown (divisor 1029.4; HWDP disp includes tool joints).</div>' +
     '<div class="tbl-wrap" style="max-height:380px"><table class="ref-tbl"><thead>' + head + '</thead><tbody>' + list.join('') + '</tbody></table></div>';
 }
@@ -2900,13 +2987,13 @@ function saltTableHTML() {
   const q = String(R.saltQ || '').trim().toLowerCase();
   const anion = DF.anionName(R.salt);
   const body = rows.map((r) => {
-    const txt = r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[5];
+    const txt = r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[5] + ' ' + raw('density', r[2]) + ' ' + raw('conc', r[5]);
     if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + fmt(r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + fmt(r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : fmt(r[7], 1)) + '</td></tr>';
+    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : N('temp', r[7], 1)) + '</td></tr>';
   }).filter(Boolean);
   if (!body.length) return '<div class="note">No matching rows for "' + esc(R.saltQ) + '".</div>';
   return '<div class="cap">Table ' + info.table + ': ' + esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity (' + body.length + ' rows).</div>' +
-    '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>ppg</th><th>' + esc(anion) + ' mg/L</th><th>Salt lb/bbl</th><th>Water bbl</th><th>TCT °F</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
+    '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>' + uL('density') + '</th><th>' + esc(anion) + ' mg/L</th><th>Salt ' + uL('conc') + '</th><th>Water ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³/m³') + '</th><th>TCT ' + uL('temp') + '</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
     (info.note ? '<div class="note">' + esc(info.note) + '</div>' : '');
 }
 
@@ -2960,7 +3047,7 @@ A.refScreen = refScreen; A.refConvert = refConvert; A.refState = R;
 'use strict';
 const A = window.DFA;
 const { S, FIELDS, store, esc, fmt, pad, entry, val, setValue, onInput, commit, changeUnit, touch, persist, newJob, field, ws, TABS } = A;
-const C = DF.C;
+const C = DF.C, UN = A.U, { U, uL } = A.U;
 
 const PRACTICE = [
   { id: 'p1', name: 'Weight-up: 500 bbl from 12.0 to 14.0 ppg with barite', tab: 'weightUp', set: { V1: 500, W1: 12, W2: 14 }, ans: { label: 'Barite per bbl of initial mud', unit: 'lb/bbl', get: (r) => r.r.lbPerBbl, tol: 0.5 } },
@@ -3028,7 +3115,7 @@ function jobScreen() {
     savedJobsCard() +
     card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
-  const right = card('Units', '<div class="note">Every field has its own unit chip. Values are stored in one canonical unit and only shown in yours, so switching units never changes a result.</div>') +
+  const right = UN.unitsCard() +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
     card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
@@ -3048,9 +3135,9 @@ function sampleFannHTML() {
   const bits = [];
   if (r600 != null && r300 != null && r600 > r300) {
     const pv = r600 - r300, yp = r300 - pv, av = r600 / 2;
-    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + fmt(yp, 1) + ' lb/100 ft², AV ' + fmt(av, 1) + ' cP');
+    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + U('yp', yp, 1) + ', AV ' + fmt(av, 1) + ' cP');
   }
-  if (r6 != null && r3 != null) bits.push('LSYP (2·Θ3−Θ6) ' + fmt(2 * r3 - r6, 1) + ' lb/100 ft²');
+  if (r6 != null && r3 != null) bits.push('LSYP (2·Θ3−Θ6) ' + U('yp', 2 * r3 - r6, 1));
   if (!bits.length) return '';
   return '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b>' +
     (r600 != null && r300 != null && r600 > r300 ? ' <button class="link" data-act="fann2pvyp">Fill PV & YP</button>' : '') + '</span></div>';
@@ -3060,11 +3147,11 @@ function sampleLimeHTML() {
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
   if (pm == null) return '';
   if (obm) {
-    return '<div class="res"><span>Excess lime (OBM: 1.295 × Pom)</span><b>' + fmt(1.295 * pm, 2) + ' lb/bbl</b></div><div class="cap">Pom = mL of 0.1 N H₂SO₄ per 1 mL mud (half the titration volume of a 2 mL sample, API RP 13B-2).</div>';
+    return '<div class="res"><span>Excess lime (OBM: 1.295 × Pom)</span><b>' + U('conc', 1.295 * pm, 2) + '</b></div><div class="cap">Pom = mL of 0.1 N H₂SO₄ per 1 mL mud (half the titration volume of a 2 mL sample, API RP 13B-2).</div>';
   }
   if (pf != null && w != null) {
     const ex = 0.26 * (pm - (w / 100) * pf);
-    return '<div class="res"><span>Excess lime (WBM: 0.26 × (Pm − Fw·Pf))</span><b>' + fmt(Math.max(0, ex), 2) + ' lb/bbl</b></div><div class="cap">API RP 13B-1 (0.02 N H₂SO₄ per mL sample; Fw = retort water fraction ' + fmt(w / 100, 2) + ').</div>';
+    return '<div class="res"><span>Excess lime (WBM: 0.26 × (Pm − Fw·Pf))</span><b>' + U('conc', Math.max(0, ex), 2) + '</b></div><div class="cap">API RP 13B-1 (0.02 N H₂SO₄ per mL sample; Fw = retort water fraction ' + fmt(w / 100, 2) + ').</div>';
   }
   return '';
 }
@@ -3114,16 +3201,17 @@ function sampleScreen() {
   return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
 
+const ansQ = (p) => ({ 'lb/bbl': 'conc', bbl: 'volume' }[p.ans.unit]);
 function practiceCard(tab) {
   if (!learning() || !S.answerFor) return '';
   const p = PRACTICE.find((x) => x.id === S.answerFor); if (!p || p.tab !== tab) return '';
   let fb = '';
   if (S.answer.trim() !== '') {
-    const n = A.parseNum(S.answer), res = TABS[tab].run();
+    const q = ansQ(p), n = A.parseNum(S.answer), res = TABS[tab].run();
     if (Number.isNaN(n)) fb = warnBox('Enter a number.');
-    else if (res.ok) { const want = p.ans.get(res); fb = Math.abs(n - want) <= p.ans.tol ? '<div class="okb"><span class="ic">✓</span><span>Within ' + p.ans.tol + ' ' + p.ans.unit + ' of the worked result (' + fmt(want, 2) + ').</span></div>' : warnBox('Not within ' + p.ans.tol + ' ' + p.ans.unit + ' of the worked result. Check your steps and try again.'); }
+    else if (res.ok) { const want = q ? UN.conv(q, p.ans.get(res)) : p.ans.get(res), tol = q ? UN.conv(q, p.ans.tol) : p.ans.tol, unit = q ? uL(q) : p.ans.unit, tolT = String(parseFloat(tol.toPrecision(2))); fb = Math.abs(n - want) <= tol ? '<div class="okb"><span class="ic">✓</span><span>Within ' + tolT + ' ' + unit + ' of the worked result (' + fmt(want, 2) + ').</span></div>' : warnBox('Not within ' + tolT + ' ' + unit + ' of the worked result. Check your steps and try again.'); }
   }
-  return card('Practice check', '<div class="fld"><label class="lab" for="ans">Your answer: ' + esc(p.ans.label.toLowerCase()) + '</label><div class="row"><input class="inp" id="ans" data-ans="1" inputmode="decimal" value="' + esc(S.answer) + '" placeholder="Enter your answer"><div class="unit fixed">' + esc(p.ans.unit) + '</div></div></div><div id="ansFb">' + fb + '</div>');
+  return card('Practice check', '<div class="fld"><label class="lab" for="ans">Your answer: ' + esc(p.ans.label.toLowerCase()) + '</label><div class="row"><input class="inp" id="ans" data-ans="1" inputmode="decimal" value="' + esc(S.answer) + '" placeholder="Enter your answer"><div class="unit fixed">' + esc(ansQ(p) ? uL(ansQ(p)) : p.ans.unit) + '</div></div></div><div id="ansFb">' + fb + '</div>');
 }
 function packSelect() {
   const ag = A.dryAgent(), e = entry('pack.' + ag.key), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -3147,16 +3235,16 @@ function mudScreen() {
     inputs += agentSelect(S.tab === 'dump');
     if (A.isSalt()) {
       const m = DF.saltInfo(A.saltKey());
-      inputs += field('V1', 'Initial volume of fluid') + field('W1', 'Initial density', { note: 'Fresh water is 8.345 ppg. A brine of the same salt that is on the table also works.' }) + field('W2', 'Target density') +
+      inputs += field('V1', 'Initial volume of fluid') + field('W1', 'Initial density', { note: 'Fresh water is ' + U('density', 8.345, 3) + '. A brine of the same salt that is on the table also works.' }) + field('W2', 'Target density') +
         field('wu.purity', 'Salt purity', { note: 'The table is at 100% purity. A lower purity raises the quantity.' }) +
         '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). Table ' + m.table + ', ' + esc(m.name) + '.</div>' +
         why('The water in the fluid does not change when salt dissolves, so the table gives the final volume and the salt needed. The density is not found by adding salt and water volumes.');
     } else {
       inputs += field('V1') + field('W1') + field('W2') + field(A.agentSgId(), 'Specific gravity of ' + A.agentShort(), { note: A.dryAgent().note }) +
         packSelect() +
-        why('The target must stay below the agent density (' + fmt((val(A.agentSgId()) || 4.2) * C.PPG_PER_SG, 3) + ' ppg). If it does not, the app stops, because no amount of agent can reach it.');
+        why('The target must stay below the agent density (' + U('density', (val(A.agentSgId()) || 4.2) * C.PPG_PER_SG, 3) + '). If it does not, the app stops, because no amount of agent can reach it.');
     }
-  } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water 8.345 ppg. For oil-based mud enter the base oil density.' });
+  } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water ' + U('density', 8.345, 3) + '. For oil-based mud enter the base oil density.' });
   else if (S.tab === 'mix') {
     inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.mixMode === 'final' ? 'on' : '') + '" data-act="mixmode" data-m="final" role="button" tabindex="0">Final weight</span><span class="' + (S.mixMode === 'target' ? 'on' : '') + '" data-act="mixmode" data-m="target" role="button" tabindex="0">Volume needed</span></div>' +
       '<div class="two">' + field('mix.V1', 'Volume of mud 1') + field('mix.W1', 'Weight of mud 1') + (S.mixMode === 'final' ? field('mix.V2', 'Volume of mud 2') : field('mix.Wt', 'Target weight')) + field('mix.W2', 'Weight of mud 2') + '</div>' +
@@ -3203,9 +3291,9 @@ function solidsScreen() {
     inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox(S.solSys === 'water' ? 'Chloride basis: mg/l of filtrate (water-based).' : 'Chloride basis: mg/l of WHOLE MUD (titrate the whole mud, not the filtrate). Salt is taken as CaCl2.') +
       '<div class="two">' + field('sol.oil') + field('sol.water') + field('sol.solids') + '</div><div class="cap">Retort solids are shown for comparison and are not used in the calculation.</div>' +
       '<div class="fld"><div class="lab">Barite density ' + (S.hgsMode === 'override' ? '<span class="b b-USER">USER</span>' : '<span class="b b-STANDARD">STANDARD</span>') + '</div><div class="seg" style="align-self:flex-start"><span class="' + (S.hgsMode === 'registered' ? 'on' : '') + '" data-act="hgs" data-m="registered" role="button" tabindex="0">Registered product</span><span class="' + (S.hgsMode === 'override' ? 'on' : '') + '" data-act="hgs" data-m="override" role="button" tabindex="0">Override</span></div>' +
-      (S.hgsMode === 'override' ? '<div class="row"><input class="inp" data-reg="sol.rhoHGSo" value="' + esc(entry('sol.rhoHGSo').text) + '" aria-label="Barite density override" inputmode="decimal"><div class="unit fixed">ppg</div></div><div class="note">This calculation overrides the registered barite (' + fmt((val('sg') || 4.2), 2) + ' SG = ' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg) with your value. The product is unchanged; tap Registered product to switch back.</div>'
-        : '<div class="note">Registered barite: ' + fmt(val('sg') || 4.2, 2) + ' SG = ' + fmt((val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' ppg (from Mud math).</div>') + '</div>' +
-      '<div class="two">' + field('sol.rhoOil') + field('sol.rhoLGS') + '</div><div class="cap">LGS density 21.7 ppg is SG 2.6, the manual\'s default unless specified.</div>';
+      (S.hgsMode === 'override' ? '<div class="row"><input class="inp" data-reg="sol.rhoHGSo" value="' + esc(entry('sol.rhoHGSo').text) + '" aria-label="Barite density override" inputmode="decimal"><div class="unit fixed">' + esc(UN.label(entry('sol.rhoHGSo').u)) + '</div></div><div class="note">This calculation overrides the registered barite (' + fmt((val('sg') || 4.2), 2) + ' SG = ' + U('density', (val('sg') || 4.2) * C.PPG_PER_SG, 3) + ') with your value. The product is unchanged; tap Registered product to switch back.</div>'
+        : '<div class="note">Registered barite: ' + fmt(val('sg') || 4.2, 2) + ' SG = ' + U('density', (val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' (from Mud math).</div>') + '</div>' +
+      '<div class="two">' + field('sol.rhoOil') + field('sol.rhoLGS') + '</div><div class="cap">LGS density ' + U('density', 21.7, 1) + ' is SG 2.6, the manual\'s default unless specified.</div>';
   }
   const bent = S.solSys === 'water' ? card('Bentonite and drill solids', '<div class="two">' + field('sol.MBT') + field('sol.cecDS') + '</div>' + field('sol.cecB')) : '';
   return '<div class="col">' + card('Inputs', inputs) + bent + practiceCard('solids') + '</div><div class="col" id="results">' + A.resultsHTML('solids') + '</div>';
@@ -3269,7 +3357,7 @@ function exportXlsx() {
     { name: 'Inputs', rows: [['Calculation ID', 'Input', 'Value', 'Unit', 'Label']].concat([].concat(...calcs.map((c) => Object.values(c.inputs).map((i) => [c.id, i.name, Number.isFinite(A.parseNum(i.text)) ? A.parseNum(i.text) : i.text, i.u, i.label])))) },
     { name: 'Results', rows: [['Calculation ID', 'Item', 'Value']].concat([].concat(...calcs.map((c) => (c.display ? c.display.rows : []).map((r) => [c.id, r[0], r[1]])))) },
     { name: 'Raw results', rows: [['Calculation ID', 'Key', 'Value']].concat([].concat(...calcs.map((c) => { const out = []; const walk = (o, p) => Object.keys(o || {}).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') walk(v, p + k + '.'); else if (typeof v === 'number') out.push([c.id, p + k, v]); }); walk(c.results, ''); return out; }))) },
-    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Tables: ' + DF.TABLES.source]] }
+    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Tables: ' + DF.TABLES.source]] }
   ];
   download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
 }
@@ -3293,7 +3381,7 @@ async function importJob(file) {
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
-    S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    UN.apply(obj); S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
   } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
 }
@@ -3314,7 +3402,7 @@ function saveSample() {
 function loadSampleForm(id) {
   const s = S.job.samples.find((x) => x.id === id); if (!s) return; S.sampleEdit = id; S.basis = s.basis || 'filtrate';
   const d = new Date(s.time); S.sampleTime = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); const f = s.fields[k]; if (f) { e.v = f.v; e.u = f.u; e.label = f.label; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); } else { e.v = null; e.text = ''; } });
+  A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); const f = s.fields[k]; if (f) { e.v = f.v; e.label = f.label; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); } else { e.v = null; e.text = ''; } });
 }
 function clearSampleForm() { S.sampleEdit = null; S.sampleTime = ''; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
 function switchMode(m) {
@@ -3323,7 +3411,7 @@ function switchMode(m) {
 }
 function loadPractice(id) {
   const p = PRACTICE.find((x) => x.id === id); if (!p) return;
-  Object.keys(p.set).forEach((k) => setValue(k, p.set[k])); if (p.hgs) { S.hgsMode = 'override'; setValue('sol.rhoHGSo', p.hgs); } else S.hgsMode = 'registered';
+  Object.keys(p.set).forEach((k) => setValue(k, p.set[k], FIELDS[k].u)); if (p.hgs) { S.hgsMode = 'override'; setValue('sol.rhoHGSo', p.hgs, 'ppg'); } else S.hgsMode = 'registered';
   S.screen = p.tab === 'solids' ? 'solids' : 'mud'; if (p.tab !== 'solids') S.tab = p.tab; S.solSys = 'water'; S.answerFor = p.id; S.answer = '';
 }
 function onClick(ev) {
@@ -3331,6 +3419,8 @@ function onClick(ev) {
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
+  else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persist(); }
+  else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persist(); }
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
@@ -3414,6 +3504,7 @@ function onChangeEv(ev) {
   const t = ev.target;
   if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
+  else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persist(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
   else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
