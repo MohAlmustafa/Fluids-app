@@ -35,6 +35,7 @@ const UNITS = {
   area:    { canon: 'in²', u: { 'in²': 1, 'mm²': 1 / 645.16 } },
   power:   { canon: 'hp', u: { hp: 1, kW: 1 / 0.745699872 } },
   force:   { canon: 'lb', u: { lb: 1, N: 1 / 4.4482216153 } },
+  pull:    { canon: 'lb', u: { lb: 1, kN: 1 / 0.0044482216153 } },
   hsi:     { canon: 'hp/in²', u: { 'hp/in²': 1, 'W/mm²': 645.16 / 745.699872 } },
   none:    { canon: '', u: { '': 1 } }
 };
@@ -464,7 +465,7 @@ function wellVolumes(i) {
     holeVolumeStringIn: holeIn, displacement: disp, residual, surfaceVolume: surface, totalCirculating: tcv, vstk, pumpSource: pump.source, flow_bblmin: hasRate ? Q : null, gpm: hasRate ? Q * 42 : null,
     totalCirc: circ(tcv), holeCycle: circ(holeIn), bottomsUp: circ(annVol), surfaceToBit: circ(stringCap), gauge, tjOn: !!i.tjOn,
     segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, id: x.comp.id, disp: x.comp.disp, cap: x.comp.cap, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
-    components: S.map((c) => ({ name: c.name || (c.od + ' in. ' + c.kind), kind: c.kind, od: c.od, id: c.id, len: c.len, cap: c.cap, disp: c.disp, capVol: c.cap * c.len, dispVol: c.disp * c.len, corrected: c.corrected, source: c.source || 'table' })),
+    components: S.map((c) => ({ name: c.name || (c.od + ' in. ' + c.kind), kind: c.kind, od: c.od, id: c.id, len: c.len, wt: c.wt, cap: c.cap, disp: c.disp, capVol: c.cap * c.len, dispVol: c.disp * c.len, corrected: c.corrected, source: c.source || 'table' })),
     notes };
   return result(e, w, { type: 'volumes', r });
 }
@@ -489,6 +490,98 @@ function spotPill(i) {
   if (behind < 0) w.push('The pill is larger than the string capacity: it cannot be fully pumped out of the bit with the string volume.');
   w.push('Ignores U-tubing, compressibility and mixing at the interface. Strokes round up at each stage.');
   return result([], w, { type: 'spot', r: { coverVolume: base, pillVolume: pill, behindVolume: behind, totalVolume: i.stringCap, pillStrokes: Math.ceil(pill / i.vstk - 1e-9), behindStrokes: Math.ceil(Math.max(behind, 0) / i.vstk - 1e-9), totalStrokes: Math.ceil(i.stringCap / i.vstk - 1e-9) } });
+}
+
+/* ---------- stuck pipe (M-I Mud Manual, Chapter 15) ---------- */
+/* Worksheet p. 15.24 (after Amoco TRUE): [packoff or bridge, differential, wellbore geometry] */
+const STUCK_Q = {
+  before: { up: [2, 0, 2], rotUp: [0, 0, 2], down: [1, 0, 2], rotDown: [0, 0, 2], still: [2, 2, 0] },
+  move: { free: [0, 0, 2], restricted: [1, 0, 2], no: [0, 0, 0] },
+  rotate: { free: [0, 0, 2], restricted: [2, 0, 2], no: [0, 0, 0] },
+  circ: { free: [0, 2, 2], restricted: [2, 0, 0], no: [2, 0, 0] }
+};
+const STUCK_NAMES = ['packoff', 'differential', 'geometry'];
+function stuckMechanism(i) {
+  if (Object.keys(STUCK_Q).some((k) => !STUCK_Q[k][i[k]])) return result(['Answer all four questions.'], []);
+  const t = [0, 1, 2].map((n) => Object.keys(STUCK_Q).reduce((s, k) => s + STUCK_Q[k][i[k]][n], 0)), max = Math.max(...t), top = STUCK_NAMES.filter((x, n) => t[n] === max), w = [];
+  if (top.length > 1) w.push('The worksheet gives the same score for more than one cause. Do not choose from the score alone: use the depth, formation, overbalance, cuttings and trip record.');
+  w.push('The worksheet shows the most likely cause only. More than one cause can act together, and time matters most for differential sticking.');
+  return result([], w, { type: 'stuck.mechanism', safety: SAFETY_LAB, r: { packoff: t[0], differential: t[1], geometry: t[2], top, goingDown: i.before === 'down' || i.before === 'rotDown' } });
+}
+/* Free point from stretch, p. 15.23. 735,300 lb/ft per lb/ft of steel; a plain steel bar weighs 3.4 lb/ft per square inch, so weight = 3.4 x steel area. */
+const FREE_K = 735300, STEEL_WT = 3.4;
+function freeDepth(comps, stretch, P, wt) {
+  let left = stretch, z = 0;
+  for (const c of comps) { const q = wt(c); if (!pos(q)) return null; const full = c.len * P / (FREE_K * q); if (left <= full + 1e-12) return { depth: z + left * FREE_K * q / P, beyond: false }; left -= full; z += c.len; }
+  return { depth: z, beyond: true };
+}
+function freePoint(i) {
+  const e = [], w = [], rd = (i.stretch || []).filter((x) => x != null), comps = i.components || [];
+  if (!comps.length) e.push('Enter the drill string on Well and volumes first.');
+  if (!rd.length || rd.some((x) => !pos(x))) e.push('Enter at least one measured stretch greater than 0.');
+  if (!pos(i.load1) || !pos(i.load2)) e.push('Enter the hook load at both marks.'); else if (i.load2 <= i.load1) e.push('The second hook load must be higher than the first.');
+  if (e.length) return result(e, w);
+  const avg = rd.reduce((a, b) => a + b, 0) / rd.length, P = i.load2 - i.load1, body = (c) => STEEL_WT * Math.PI / 4 * (c.od * c.od - c.id * c.id), d = freeDepth(comps, avg, P, body), nom = freeDepth(comps, avg, P, (c) => c.wt), bit = comps.reduce((s, c) => s + c.len, 0);
+  if (d.beyond) return result(['The stretch is more than the whole string can give with this pull. The pipe may be moving, or a reading is wrong. Check the marks and the hook loads.'], w);
+  if (pos(i.limit) && i.load2 > i.limit) w.push('STOP: the second hook load is above the entered safe limit of ' + UF('pull', i.limit, 0) + '.'); else if (!pos(i.limit)) w.push('No safe pull limit entered. Before pulling, check the weakest part of the string and the rig limit.');
+  if (rd.length === 1) w.push('Only one stretch reading. The manual advises several and using the average.');
+  else if ((Math.max(...rd) - Math.min(...rd)) / avg > 0.05) w.push('The stretch readings differ by more than 5 %. Repeat the measurement.');
+  if (pos(i.TVD) && pos(i.TD) && i.TVD < i.TD * 0.995) w.push('This method is for vertical wells. Friction in a deviated well makes the result wrong: use a free-point tool.');
+  w.push('The main depth uses the steel area of the pipe body. The manual example uses the nominal weight, which includes tool joints, and gives a deeper point. To cover the stuck zone, use the shallower depth. Tool joints and friction are not included.');
+  return result(e, w, { type: 'stuck.freePoint', safety: SAFETY_LAB, r: { stretch_in: avg, readings: rd.length, pull_lb: P, load1: i.load1, load2: i.load2, limit: pos(i.limit) ? i.limit : null, depth_ft: d.depth, depthNominal_ft: nom && !nom.beyond ? nom.depth : null, bitDepth: bit, first: { od: comps[0].od, id: comps[0].id, wt: body(comps[0]), len: comps[0].len, nominal: comps[0].wt || null } } });
+}
+/* Width of pipe wall in contact with the cake: chord where the pipe circle meets the cake face (pipe lying against the wall). */
+function contactWidth(hole, od, cake) {
+  const rc = hole / 2 - cake, r = od / 2, d = hole / 2 - r; if (!(rc > r)) return null;
+  const x = (d * d + rc * rc - r * r) / (2 * d); return x <= d ? od : 2 * Math.sqrt(Math.max(0, rc * rc - x * x));
+}
+const STICK_MU = { wbm: [0.2, 0.35], obm: [0.1, 0.2] };
+function stickingForce(i) {
+  const e = [], w = [];
+  if (!pos(i.MW)) e.push('Enter the mud weight.'); if (!pos(i.TVD)) e.push('Enter the TVD of the stuck zone.'); if (!pos(i.PP)) e.push('Enter the formation pressure as an equivalent mud weight.');
+  if (!pos(i.len)) e.push('Enter the length of pipe in contact.'); if (!pos(i.hole) || !pos(i.od)) e.push('Enter the hole size and the pipe OD.'); else if (i.od >= i.hole) e.push('The pipe OD must be smaller than the hole.');
+  if (!pos(i.width) && !pos(i.cake)) e.push('Enter the filter cake thickness, or the contact width.'); if (!STICK_MU[i.mud]) e.push('Choose the mud type.');
+  if (pos(i.wellTVD) && i.TVD > i.wellTVD + 1e-6) e.push('The stuck zone TVD is deeper than the well TVD.');
+  if (e.length) return result(e, w);
+  const width = pos(i.width) ? i.width : contactWidth(i.hole, i.od, i.cake), dP = HYDRO_K * (i.MW - i.PP) * i.TVD;
+  if (width == null) return result(['The filter cake is thicker than the space beside the pipe. Check the thickness.'], w);
+  if (width > i.od + 1e-9) return result(['The contact width cannot be larger than the pipe OD.'], w);
+  if (dP <= 0) return result(['The mud weight does not exceed the formation pressure, so differential sticking is not the cause here. Check the values, and check the well for flow.'], w);
+  const F = dP * width * i.len * 12, mu = STICK_MU[i.mud];
+  if (pos(i.margin) && F * mu[0] > i.margin) w.push('Even the low estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '. Pulling alone will not free the pipe: jar down with torque and spot a soak pill.');
+  else if (pos(i.margin) && F * mu[1] > i.margin) w.push('The high estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '.');
+  if (dP > 1000) w.push('Overbalance is above ' + UF('pressure', 1000, 0) + ': the sticking force is very high.');
+  w.push('The force grows with time as the cake builds. The friction range is the manual\'s (p. 15.9). Contact length and width are rarely known: treat this as an order of size, not a pull instruction.');
+  w.push('Lower mud weight reduces the force, but it is a well-control decision: follow the approved procedure.');
+  return result(e, w, { type: 'stuck.force', safety: SAFETY, r: { MW: i.MW, PP: i.PP, TVD: i.TVD, dP_psi: dP, width_in: width, widthEntered: pos(i.width), cake: pos(i.cake) ? i.cake : null, hole: i.hole, od: i.od, len: i.len, mud: i.mud, mu, force_lb: F, pullLow_lb: F * mu[0], pullHigh_lb: F * mu[1], margin: pos(i.margin) ? i.margin : null, perTenth_psi: HYDRO_K * 0.1 * i.TVD } });
+}
+/* Soak pill from the bit to above the stuck zone, p. 15.13 to 15.15 */
+function soakPill(i) {
+  const e = [], w = [], segs = i.segments || [];
+  if (!segs.length) return result(['Complete the Well and volumes screen first.'], w);
+  const bit = i.bitDepth;
+  if (!(finite(i.top) && i.top >= 0 && i.top < bit)) e.push('Enter the top of the zone to cover, above the bit (' + UF('length', bit, 0) + ').');
+  if (!(finite(i.wash) && i.wash >= 0)) e.push('Enter the extra volume for washout, 0 or more.'); if (!(finite(i.reserve) && i.reserve >= 0)) e.push('Enter the reserve to leave in the string, 0 or more.'); else if (i.reserve >= i.stringCap) e.push('The reserve is larger than the string capacity (' + UF('volume', i.stringCap, 1) + ').');
+  if (!pos(i.MW)) e.push('Enter the mud weight.'); if (!pos(i.PW)) e.push('Enter the pill weight.');
+  if (e.length) return result(e, w);
+  const cover = annulusVolume(segs, i.top, bit), out = cover * (1 + i.wash / 100), pill = out + i.reserve, behind = i.stringCap - i.reserve;
+  let top = bit, left = out; for (let k = segs.length - 1; k >= 0 && left > 1e-12; k--) { const v = Math.min(left, segs[k].annCap * (segs[k].to - segs[k].from)); top = segs[k].to - v / segs[k].annCap; left -= v; }
+  if (left > 1e-6) return result(['The pill is larger than the whole annulus. Check the values.'], w);
+  const vert = Math.min(bit - top, i.TVD || Infinity), drop = HYDRO_K * (i.MW - i.PW) * vert, emw = pos(i.TVD) ? i.MW - drop / (HYDRO_K * i.TVD) : null;
+  let inPipe = 0, v = Math.min(pill, i.stringCap); for (const c of i.components || []) { const x = Math.min(v, c.cap * c.len); inPipe += x / c.cap; v -= x; if (v <= 1e-12) break; }
+  const back = HYDRO_K * (i.MW - i.PW) * Math.min(inPipe, i.TVD || Infinity), stk = (x) => Math.round(x / i.vstk);
+  if (![cover, pill, behind, top, drop, back].every(finite) || !pos(i.vstk)) return result(['The well data is incomplete, so the pill and the pressure check cannot be calculated. Check Well and volumes.'], w);
+  const drums = pos(i.dose) ? Math.ceil(i.dose * pill / 55 - 1e-9) : null, soak = pos(i.each) && pos(i.every) ? i.reserve / i.each * i.every / 60 : null;
+  if (i.PW < i.MW - 1e-9) {
+    w.push('A pill lighter than the mud lowers the bottomhole pressure and migrates upward while soaking. A pill at the mud weight avoids both.');
+    if (emw != null && pos(i.PP)) { if (emw <= i.PP) w.push('STOP: with the pill in the annulus the equivalent mud weight at the bit (' + UF('density', emw, 2) + ') is at or below the formation pressure (' + UF('density', i.PP, 2) + '). The well can flow. Use a heavier or smaller pill.'); }
+    else w.push('Enter the formation pressure in the pull card to check the overbalance with this light pill in the annulus.');
+  } else if (i.PW > i.MW + 1e-9) w.push('The pill is heavier than the mud: check the fracture gradient.');
+  if (segs.some((s) => s.to > i.top && (s.holeBasis === 'washout' || s.holeBasis === 'caliper')) && i.wash > 0) w.push('The Well screen already includes washout or caliper for this interval. The extra here is added on top.');
+  if (bit < (i.TD || bit) - 1) w.push('The bit is off bottom. A pill can fall or rise below the bit; the volume below the bit is not included.');
+  if (i.reserve === 0) w.push('No reserve in the string: fresh pill cannot be moved into the annulus during the soak.');
+  w.push('Most failures happen because the whole stuck section is not covered (manual p. 15.13). Check pill and mud compatibility with a pilot test. Ignores U-tubing and mixing. Pump efficiency affects strokes: confirm with the pit volumes.');
+  return result(e, w, { type: 'stuck.soakPill', safety: SAFETY, r: { top: i.top, bit, cover_bbl: cover, wash: i.wash, out_bbl: out, reserve_bbl: i.reserve, pill_bbl: pill, behind_bbl: behind, stringCap: i.stringCap, vstk: i.vstk, pillStrokes: stk(pill), behindStrokes: stk(pill + behind) - stk(pill), totalStrokes: stk(pill + behind), gaugeTop: top, MW: i.MW, PW: i.PW, drop_psi: drop, emw_ppg: emw, back_psi: back, drums, dose: pos(i.dose) ? i.dose : null, additive_gal: pos(i.dose) ? i.dose * pill : null, soak_hr: soak, each: i.each || null, every: i.every || null } });
 }
 
 /* ---------- job file: canonical JSON (RFC 8785) and SHA-256 ---------- */
@@ -695,6 +788,8 @@ function plFriction(Re, n, lamConst) {
   const a = (Math.log10(n) + 3.93) / 50, b = (1.75 - Math.log10(n)) / 7;
   return { f: a / Math.pow(Re, b), regime: 'turbulent', nearCrit: near };
 }
+/* Annulus: the printed formula drops suddenly at Re 2,100, but more flow never gives less friction. In turbulent flow the larger of the turbulent and laminar factors is used (user decision, 0.7.0). fPrinted keeps the manual's value. */
+function annFriction(Re, n) { const p = plFriction(Re, n, 24); return Object.assign({}, p, { fPrinted: p.f, f: p.regime === 'laminar' ? p.f : Math.max(p.f, 24 / Re) }); }
 function pipeLossPL(Q, MW, D, L, np, Kp_poise) {
   const vp_fpm = V_K * Q / (D * D);
   const mu_ep = 100 * Kp_poise * Math.pow(1.6 * vp_fpm / D, np - 1) * Math.pow((3 * np + 1) / (4 * np), np);
@@ -725,18 +820,17 @@ function hydraulicsPowerLaw(i) {
     const va_fpm = V_K * Q / (dh_in * dh_in - dp_in * dp_in);
     const mu_ea = 100 * Ka_poise * Math.pow(2.4 * va_fpm / gap, na - 1) * Math.pow((2 * na + 1) / (3 * na), na);
     const Re = RE_FPM_K * va_fpm * gap * MW / mu_ea;
-    const fr = plFriction(Re, na, 24);
+    const fr = annFriction(Re, na);
     const dP = fr.f * va_fpm * va_fpm * MW * len / (DP_FPM_K * gap);
     const vc_fpm = Math.pow((2100 * 100 * Ka_poise) / (RE_FPM_K * 2.4 * MW), 1 / (2 - na)) * Math.pow((2.4 / gap) * (2 * na + 1) / (3 * na), na / (2 - na));
     const qc_gpm = vc_fpm * (dh_in * dh_in - dp_in * dp_in) / V_K;
-    return { from: s.from, to: s.to, len, label: s.pipe || (dp_in + ' in.'), holeId: dh_in, od: dp_in, vel_fpm: va_fpm, vc_fpm, qc_gpm, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
+    return { from: s.from, to: s.to, len, label: s.pipe || (dp_in + ' in.'), holeId: dh_in, od: dp_in, vel_fpm: va_fpm, vc_fpm, qc_gpm, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP, dPprinted_psi: dP * fr.fPrinted / fr.f };
   });
   const totalAnn_psi = annSegs.reduce((sum, x) => sum + x.dP_psi, 0);
   const comps = (i.components || []).map((c) => Object.assign({ name: c.name || (c.od + ' in. ' + c.kind), len: c.len, id: c.id }, pipeLossPL(Q, MW, c.id, c.len, np, Kp_poise)));
   const totalPipe_psi = comps.reduce((sum, x) => sum + x.dP_psi, 0);
   const ph = hydro.r.hydrostatic_psi, ecd = MW + totalAnn_psi / (HYDRO_K * TVD), bhpCirc = ph + totalAnn_psi;
-  /* The manual's formula drops at Re 2,100. Upper estimate: never less friction than the laminar formula gives. Shown as a warning only; ECD_ppg stays as the manual calculates it. */
-  const annHigh_psi = annSegs.reduce((sum, x) => sum + (x.regime === 'laminar' ? x.dP_psi : Math.max(x.dP_psi, x.dP_psi * (24 / x.Re) / plFriction(x.Re, na, 24).f)), 0), ecdHigh = MW + annHigh_psi / (HYDRO_K * TVD);
+  const ecdPrinted = MW + annSegs.reduce((sum, x) => sum + x.dPprinted_psi, 0) / (HYDRO_K * TVD);
   let shoe = null;
   if (pos(i.shoeMD) || pos(i.shoeTVD)) {
     if (!(pos(i.shoeMD) && pos(i.shoeTVD))) w.push('Casing shoe check skipped: enter both Shoe MD and Shoe TVD.');
@@ -767,13 +861,12 @@ function hydraulicsPowerLaw(i) {
     w.push('One or more intervals have a Reynolds number within 10% of 2,100 (transitional zone).');
   }
   if (annSegs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals are turbulent. Check hole-cleaning erosion and ECD sensitivity.');
-  if (ecdHigh - ecd > 0.01) { w.push('ECD may be higher than shown, up to about ' + UF('density', ecdHigh, 3) + '. The manual formula drops suddenly where the flow changes from laminar to turbulent; the real loss does not. Use the higher value against the fracture gradient.');
-    if (shoe && shoe.FG_ppg != null && shoe.ECD_ppg < shoe.FG_ppg && ecdHigh >= shoe.FG_ppg) w.push('The higher ECD estimate reaches the shoe fracture gradient (' + UF('density', shoe.FG_ppg, 2) + ').'); }
+  if (ecd - ecdPrinted > 0.0005) w.push('Annular flow is close above the change from laminar to turbulent. The app uses the higher (laminar) friction there, on the safe side. The manual formula drops suddenly and would give ' + UF('density', ecdPrinted, 3) + '.');
   w.push(HYD_NOTE);
   return result(e, w, { type: 'hydraulics.powerLaw', safety: SAFETY, r: {
     MW, TVD, MD: i.MD || null, Q_gpm: Q, gradient_psiFt: hydro.r.gradient_psiFt, hydrostatic_psi: ph,
     rheology: rheo.r, surface: surf, surfaceLoss_psi, annSegments: annSegs, pipeComponents: comps,
-    totalAnn_psi, totalPipe_psi, ECD_ppg: ecd, ECD_high_ppg: ecdHigh, BHP_circ_psi: bhpCirc, shoe,
+    totalAnn_psi, totalPipe_psi, ECD_ppg: ecd, ECD_printed_ppg: ecdPrinted, BHP_circ_psi: bhpCirc, shoe,
     bit, totalEstLoss_psi, pctHHP_ofEst: pctBitOfTotal } });
 }
 
@@ -854,9 +947,6 @@ function holeCleaning(i) {
   else w.push('The flow rate needed is a floor, not a target. The manual advises the highest annular velocity that ECD, pump pressure and the hole can take.');
   if (pos(i.fracGrad) && ecdC != null && ecdC >= i.fracGrad) w.push('ECD with cuttings (' + UF('density', ecdC, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): high risk of losses.');
   else if (pos(i.fracGrad) && ecdMin != null && Qmin > i.Q_gpm && ecdMin >= i.fracGrad) w.push('At the flow rate needed, ECD (' + UF('density', ecdMin, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): do not raise the flow to this value. Improve the mud or reduce ROP.');
-  const up = hy.r.ECD_high_ppg - hy.r.ECD_ppg, upMin = at.ok ? at.r.ECD_high_ppg - at.r.ECD_ppg : 0, up1 = ecdC == null ? 0 : ecdC + up, up2 = ecdMin == null ? 0 : ecdMin + upMin;
-  if (up > 0.01 && ecdC != null) w.push('ECD with cuttings may be higher than shown, up to about ' + UF('density', up1, 3) + ', because the manual formula drops where the flow turns turbulent.' + (pos(i.fracGrad) && up1 >= i.fracGrad && ecdC < i.fracGrad ? ' This reaches the fracture gradient.' : ''));
-  if (upMin > 0.01 && ecdMin != null && Qmin > i.Q_gpm * 1.0001) w.push('At the flow rate needed, ECD may be up to about ' + UF('density', up2, 3) + ', because the manual formula drops where the flow turns turbulent.' + (pos(i.fracGrad) && up2 >= i.fracGrad && ecdMin < i.fracGrad ? ' This reaches the fracture gradient.' : ''));
   if (!low) w.push('Enter R100 and R3 for a reliable slip velocity. Without them the low-shear part of the curve is only estimated.');
   if (s.suspended) w.push('The mud can almost hold these cuttings even when it is not moving. The slip velocity shown is an upper limit.');
   if (LSYP != null && (LSYP < tgt[0] || LSYP > tgt[1])) w.push('Low-shear yield point ' + LSYP.toFixed(1) + ' is outside the manual guideline of ' + (tgt[0] + 1e-9).toFixed(1) + ' to ' + (tgt[1] + 1e-9).toFixed(1) + ' for this hole size and inclination' + (LSYP > tgt[1] ? ': it raises ECD without need.' : '.') + ' The guideline does not apply to visco-elastic drill-in fluids.');
@@ -948,10 +1038,10 @@ function swabSurge(i) {
       const va = vMax_fpm * s.dispUsed / s.annCap; // M-I p. 5.30: V_MaxDrillstring * disp / annCap
       const mu_ea = 100 * Ka_poise * Math.pow(2.4 * va / s.gap, na - 1) * Math.pow((2 * na + 1) / (3 * na), na);
       const Re = RE_FPM_K * va * s.gap * MW / mu_ea;
-      const fr = plFriction(Re, na, 24);
+      const fr = annFriction(Re, na);
       const dP = fr.f * va * va * MW * s.len / (DP_FPM_K * s.gap);
       totalDp += dP;
-      return { from: s.from, to: s.to, len: s.len, label: s.label, holeId: s.holeId, od: s.od, vel_fpm: va, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
+      return { from: s.from, to: s.to, len: s.len, label: s.label, holeId: s.holeId, od: s.od, vel_fpm: va, mu_cP: mu_ea, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP, dPprinted_psi: dP * fr.fPrinted / fr.f };
     });
     const dEMW = totalDp / (HYDRO_K * TVD);
     return { segs, totalDp, dEMW };
@@ -995,6 +1085,7 @@ function swabSurge(i) {
     }
   }
   if (ev.segs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals reach turbulent flow during tripping.');
+  { const pr = ev.segs.reduce((t, s) => t + s.dPprinted_psi, 0); if (ev.totalDp - pr > 0.05) w.push('Close above the change to turbulent flow the app uses the higher (laminar) friction, on the safe side. The manual formula would give ±' + UF('pressure', pr, 1) + '.'); }
   if (ev.segs.some((s) => s.nearCrit)) w.push('One or more annular intervals are within 10% of Re = 2,100 during tripping.');
   w.push('Pipe end: ' + (closed ? 'closed end (float valve / plugged bit — metal displacement plus internal capacity).' : 'open end (free flow through pipe — metal displacement only).'));
   w.push(SWAB_NOTE);
@@ -1270,7 +1361,7 @@ function makePdf(doc) {
 }
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
-  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

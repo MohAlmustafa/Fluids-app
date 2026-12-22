@@ -283,6 +283,8 @@ function useSample(id) {
 /* ---------- saved calculations ---------- */
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
+  if (window.DFA.oldEcd(rec)) return true;
+  if (rec.stuckSnapshot) return JSON.stringify(rec.stuckSnapshot) !== JSON.stringify(window.DFA.stuckSnap());
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
   if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });

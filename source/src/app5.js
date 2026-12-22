@@ -429,7 +429,7 @@ function saveHyd() {
   if (x.bit) add('h.bit', 'Bit nozzles', x.bit.nozzles.join(', ') + '/32 in., Cd ' + fmt(x.bit.Cd, 2), Math.abs(x.bit.Cd - 0.95) < 1e-9 ? 'STANDARD' : 'USER');
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
-    tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.0',
+    tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.1',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, bitK: 12031, cd: x.bit ? x.bit.Cd : 0.95 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'API RP 13D / M-I Ch. 5 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: U('density', x.ECD_ppg, 3), note: 'ECD at ' + U('length', x.TVD, 0) + ' TVD (quick estimate)' }, rows: summaryRows(x) },
@@ -495,7 +495,7 @@ function saveSwab() {
   if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', U('density', x.fracGrad_ppg, 2), 'F');
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
-    tab: 'hyd', title: 'Swab and surge (M-I Ch. 5)', type: 'hydraulics.swabSurge', formulaVersion: '1.0',
+    tab: 'hyd', title: 'Swab and surge (M-I Ch. 5)', type: 'hydraulics.swabSurge', formulaVersion: '1.1',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, peakFactor: 1.5 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: '±' + U('density', x.dEMW_ppg, 3), note: 'Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) }, rows: swabSummaryRows(x) },

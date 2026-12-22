@@ -94,4 +94,4 @@ Rules:
 
 ## 8. Release order
 
-0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination (**DONE 22 Dec**) -> 0.6.4 hole cleaning (**DONE 22 Dec**) -> 0.6.5 Good/Fair/Poor rating with inclined holes (**DONE 22 Dec**) -> stuck pipe -> lost circulation -> solids control and dilution. Cement and spacer removed by the user. Inventory and cost on hold; daily mud report cancelled. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination (**DONE 22 Dec**) -> 0.6.4 hole cleaning (**DONE 22 Dec**) -> 0.6.5 Good/Fair/Poor rating with inclined holes (**DONE 22 Dec**) -> 0.7.0 stuck pipe and safer ECD (**DONE 22 Dec**) -> lost circulation -> solids control and dilution. Cement and spacer removed by the user. Inventory and cost on hold; daily mud report cancelled. One screen-test and saved-data migration run per release.

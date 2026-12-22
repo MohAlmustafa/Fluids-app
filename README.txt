@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.6.5 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.7.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.7.0 (Stuck pipe, and a safer ECD)
+- ECD: in annular flow just above the change from laminar to turbulent, the app now uses the higher (laminar) friction. ECD, swab and surge, and hole cleaning follow. ECD no longer falls when the flow rate rises. A note gives the value of the manual's printed formula. Laminar and fully turbulent results are unchanged.
+- Results saved earlier with turbulent annular flow show STALE, with a note to save them again. Other saved results are not affected.
+- New screen, Hole problems (tab "Hole"), with four stuck pipe tools from the M-I Mud Manual, Chapter 15:
+  Likely cause: the manual's four-question worksheet and first actions.
+  Free point from pipe stretch, for vertical wells and strings with more than one pipe size. It uses the steel area of the pipe body. The manual's example uses the nominal weight with tool joints, which gives a point about 11 % deeper for 4 1/2 in. 16.60 lb/ft pipe; that value is shown beside it when the weight is known.
+  Differential sticking: overbalance, contact width from the cake thickness, and the pull needed as a range.
+  Soak pill: pill, mud behind, strokes, additive drums, soak time, and the loss of bottomhole pressure with a light pill. STOP if it falls to the formation pressure.
+- Not included: the U-tube technique and acid pills. They need an approved program.
+- Bumped service worker cache to dfapp-v0.7.0.
 
 CHANGES IN 0.6.5 (Hole cleaning rating: Good, Fair, Poor)
 - Hole cleaning is now rated Good, Fair or Poor at every inclination, for the well and for each interval. "Not judged" is removed.

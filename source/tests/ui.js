@@ -234,9 +234,9 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.fill('[data-h="nozzles"]', '3x11'); await page.fill('[data-h="bitDia"]', '');
   await page.fill('[data-h="spp"]', '3000'); await page.fill('[data-h="targetDp"]', '1950');
   hr = await text('#hydResults');
-  ok('hyd v3-2 hydro & losses', hr.includes('8,008 psi') && hr.includes('41.54 psi') && hr.includes('1,070.67 psi') && hr.includes('210.69 psi'), hr.slice(0, 700));
+  ok('hyd v3-2 hydro & losses', hr.includes('8,008 psi') && hr.includes('41.54 psi') && hr.includes('1,070.67 psi') && hr.includes('222.32 psi'), hr.slice(0, 700));
   ok('hyd v3-2 crit vel', hr.includes('Vc 228.0') && hr.includes('Qc 538 gpm') && hr.includes('Vc 266.6') && hr.includes('Qc 277 gpm'), hr);
-  ok('hyd v3-5 ecd', hr.includes('13.137 ppg'), hr.slice(0, 300));
+  ok('hyd v3-5 ecd', hr.includes('13.155 ppg') && hr.includes('manual formula drops'), hr.slice(0, 300));
   ok('hyd v3-3 bit', hr.includes('0.2784 in²') && hr.includes('1,706.7 psi') && hr.includes('386.0 ft/s') && hr.includes('333.5 hp') && hr.includes('5.71 hp/in²') && hr.includes('857 lb'), hr.slice(0, 900));
   ok('hyd v3-4 tfareq', hr.includes('0.2605 in²'), hr.slice(0, 900));
   ok('hyd v4 nozzle opt list', hr.includes('Bit nozzle suggestions (3 jets)') && hr.includes('11, 11, 10') && hr.includes('0.2623 in²') && hr.includes('12, 10, 10'), hr);
@@ -255,10 +255,10 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.fill('[data-h="ssSec"]', '45');
   ok('hyd v4 ss asks end', (await text('#hydResults')).includes('Choose open end or closed end'));
   await page.selectOption('#ssEnd', 'open'); hr = await text('#hydResults');
-  ok('hyd v4 ss open', hr.includes('180.0 ft/min') && hr.includes('±124.8 psi') && hr.includes('±0.200 ppg') && hr.includes('12.600 ppg') && hr.includes('13.000 ppg'), hr.slice(-800));
+  ok('hyd v4 ss open', hr.includes('180.0 ft/min') && hr.includes('±137.0 psi') && hr.includes('±0.219 ppg') && hr.includes('12.581 ppg') && hr.includes('13.019 ppg'), hr.slice(-800));
   await page.selectOption('#ssEnd', 'closed'); await page.fill('[data-h="ssPP"]', '12.55'); await page.fill('[data-h="ssFG"]', '13.10');
   hr = await text('#hydResults');
-  ok('hyd v4 ss closed + warn + safe', hr.includes('±173.7 psi') && hr.includes('12.522 ppg') && hr.includes('risk of swabbing') && hr.includes('Minimum safe trip time'), hr.slice(-900));
+  ok('hyd v4 ss closed + warn + safe', hr.includes('±184.1 psi') && hr.includes('12.506 ppg') && hr.includes('risk of swabbing') && hr.includes('Minimum safe trip time'), hr.slice(-900));
   await page.click('[data-hact="saveswab"]');
   ok('hyd v4 ss saved', (await text('#hydResults')).includes('Saved to results as calc_0006'));
   await page.fill('[data-h="q"]', '350');
@@ -296,6 +296,14 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
     for (const [k, v] of [['mw', '12'], ['r600', '53'], ['r300', '34'], ['r100', '20'], ['r3', '6'], ['bitDia', '8.5']]) await q.fill('[data-h="' + k + '"]', v); await q.click('[data-hact="save"]'); ok('hc hidden until used', (await q.locator('#hcResult').count()) === 0);
     await q.fill('[data-hc="rop"]', '60'); ok('hc asks for cuttings', (await q.innerText('#hcResult')).includes('cutting diameter')); await q.fill('[data-hc="dc"]', '0.25'); await q.fill('[data-hc="th"]', '0.125'); await q.fill('[data-hc="r6"]', '8'); let t = await q.innerText('#hcResult'); ok('hc result', t.includes('Good hole cleaning') && t.includes('9.4 ft/min') && t.includes('ECD with cuttings') && t.includes('for review'), t.slice(0, 500));
     await q.click('[data-hcact="save"]'); await q.fill('[data-hc="angle"]', '45'); t = await q.innerText('#hcResult'); ok('hc rated at 45', t.includes('Poor hole cleaning') && t.includes('cuttings bed') && !t.includes('Not judged'), t.slice(0, 400)); ok('hc no sideways scroll', (await q.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+    /* stuck pipe on the same well */
+    await q.click('.tabs [data-screen="hole"]'); ok('nine tabs fit', (await q.evaluate(() => [...document.querySelectorAll('.tabs .tab')].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= 390.5) && document.documentElement.scrollWidth <= 390)));
+    for (const [k, v] of [['before', 'still'], ['move', 'no'], ['rotate', 'no'], ['circ', 'free']]) await q.selectOption('[data-st="' + k + '"]', v); ok('stuck cause', (await q.innerText('#st_mech')).includes('Most likely: differential sticking'));
+    for (const [k, v] of [['load1', '200000'], ['load2', '250000'], ['s1', '30'], ['s2', '30.4']]) await q.fill('[data-st="' + k + '"]', v); ok('free point shown', (await q.innerText('#st_free')).includes('Free down to about 7,9'), await q.innerText('#st_free')); await q.click('[data-stact="usefree"]'); ok('free point used for pill', /^79\d\d$/.test(await q.inputValue('[data-st="top"]')));
+    ok('pull card uses ECD screen mud weight', (await q.getAttribute('[data-st="mw"]', 'placeholder')) === 'auto: 12'); await q.selectOption('[data-st="mud"]', 'wbm'); for (const [k, v] of [['pp', '10'], ['tvd', '9800'], ['len', '30'], ['cake', '0.125']]) await q.fill('[data-st="' + k + '"]', v); ok('pull range', /About [\d,]+ to [\d,]+ lb/.test(await q.innerText('#st_force')), await q.innerText('#st_force'));
+    await q.fill('[data-st="top"]', '9500'); await q.fill('[data-st="pw"]', '12'); ok('pill sized', /Mix \d+\.\d bbl/.test(await q.innerText('#st_pill'))); for (const n of ['mech', 'free', 'force', 'pill']) await q.click('#st_' + n + ' [data-stact="save"]'); const sv = await q.evaluate(() => window.DFA.S.job.calculations.slice(-4).map((c) => c.title + '|' + window.DFA.isStale(c) + '|' + Object.keys(c.inputs).length)); ok('stuck saved, current', sv.length === 4 && sv.every((x) => /^Stuck pipe: .*\|false\|[4-9]/.test(x)), sv.join(' ; '));
+    await q.fill('[data-st="pw"]', '8'); ok('stuck stale after a change', await q.evaluate(() => window.DFA.isStale(window.DFA.S.job.calculations.slice(-1)[0]))); ok('light pill stops', (await q.innerText('#st_pill')).includes('STOP') === false && (await q.innerText('#st_pill')).includes('migrates')); await q.fill('[data-st="pp"]', '11.9'); { const z = await q.innerText('#st_pill'); ok('light pill below formation pressure: STOP', z.includes('STOP') && !z.includes('—'), z); } ok('no blank value on the screen', !(await q.innerText('.body')).includes('— ')); await q.evaluate(() => { window.DFA.S.job.calculations.splice(-4); });
+    ok('old turbulent ECD is stale', await q.evaluate(() => { const c = JSON.parse(JSON.stringify(window.DFA.S.job.calculations[0])); const a = window.DFA.isStale(c); c.formulaVersion = '1.0'; const b = window.DFA.isStale(c); c.results.annSegments[0].regime = 'turbulent'; return !a && !b && window.DFA.isStale(c); }));
     const st = await q.evaluate(() => window.DFA.S.job.calculations.map((c) => c.title + ':' + window.DFA.isStale(c))); ok('hc edit does not make ECD stale', st[0].endsWith(':false') && st[1].endsWith(':true'), st.join('|')); await q.click('.tabs [data-screen="results"]'); ok('hc no recompute button', (await q.locator('[data-act="recompute"]').count()) === 0); await c2.close(); }
   // PDF is a real file made by the app; the print service is never called
   await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });

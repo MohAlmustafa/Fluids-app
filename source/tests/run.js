@@ -180,6 +180,7 @@ const v32Comps = [
   { name: '7 in. DC', id: 2.25, od: 7.0, len: 390, kind: 'dc' }
 ];
 // Col A (Theta100 = 21 rounded)
+const prn = (a) => a.reduce((t, x) => t + x.dPprinted_psi, 0); /* loss with the formula as printed in the manual */
 r = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 12031, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 21, R3: 8, surfaceCase: 3, segments: v32Segs, components: v32Comps, nozzles: '3x11', bitDia: 8.625, Cd: 0.95, spp: 3000, targetDp: 1950 });
 eq('v3-2a ok', r.ok, true);
 near('v3-2a surf', r.r.surfaceLoss_psi, 41.54, 41.54 * 0.005);
@@ -188,9 +189,9 @@ near('v3-2a dc', r.r.pipeComponents[1].dP_psi, 277.84, 277.84 * 0.005);
 near('v3-2a ds tot', r.r.totalPipe_psi, 1070.50, 1070.50 * 0.005);
 near('v3-2a a1', r.r.annSegments[0].dP_psi, 178.44, 178.44 * 0.005);
 near('v3-2a a2', r.r.annSegments[1].dP_psi, 15.34, 15.34 * 0.005);
-near('v3-2a a3', r.r.annSegments[2].dP_psi, 16.67, 16.67 * 0.005);
+near('v3-2a a3', r.r.annSegments[2].dPprinted_psi, 16.67, 16.67 * 0.005);
 eq('v3-2a a3 turb', r.r.annSegments[2].regime, 'turbulent');
-near('v3-2a a tot', r.r.totalAnn_psi, 210.45, 210.45 * 0.005);
+near('v3-2a a tot', prn(r.r.annSegments), 210.45, 210.45 * 0.005);
 // Critical velocity & flow rate (exact inversion of Re = 2,100)
 near('v3-2a dp Vc', r.r.pipeComponents[0].vc_fpm, 197.6, 0.2);
 near('v3-2a dp Qc', r.r.pipeComponents[0].qc_gpm, 118.2, 0.2);
@@ -208,8 +209,8 @@ near('v3-2b surf', r.r.surfaceLoss_psi, 41.54, 41.54 * 0.005);
 near('v3-2b ds tot', r.r.totalPipe_psi, 1070.67, 1070.67 * 0.005);
 near('v3-2b a1', r.r.annSegments[0].dP_psi, 180.83, 180.83 * 0.02);
 near('v3-2b a2', r.r.annSegments[1].dP_psi, 15.56, 15.56 * 0.02);
-near('v3-2b a3', r.r.annSegments[2].dP_psi, 16.98, 16.98 * 0.02);
-near('v3-2b a tot', r.r.totalAnn_psi, 213.36, 213.36 * 0.02);
+near('v3-2b a3', r.r.annSegments[2].dPprinted_psi, 16.98, 16.98 * 0.02);
+near('v3-2b a tot', prn(r.r.annSegments), 213.36, 213.36 * 0.02);
 
 // V3-3 Bit hydraulics (3x11, 335 gpm, 12.8 ppg, 8 5/8 in. bit, Cd 0.95)
 near('v3-3 TFA', r.r.bit.TFA_in2, 0.2784, 0.0005);
@@ -218,7 +219,7 @@ near('v3-3 Vn', r.r.bit.jetVelocity_fps, 386.0, 0.5);
 near('v3-3 HHP', r.r.bit.HHP_bit, 333.5, 0.5);
 near('v3-3 HSI', r.r.bit.HSI, 5.71, 0.03);
 near('v3-3 Fj', r.r.bit.impactForce_lbf, 857.4, 1.5);
-near('v3-3 sys tot', r.r.totalEstLoss_psi, 3032.3, 5);
+near('v3-3 sys tot', r.r.totalEstLoss_psi - r.r.totalAnn_psi + prn(r.r.annSegments), 3032.3, 5);
 near('v3-3 pct bit', r.r.pctHHP_ofEst, 56.3, 0.3);
 eq('v3-3 advisory HSI>5', r.warnings.some((x) => /above 5\.0/.test(x)), true);
 eq('v3-3 advisory <65%', r.warnings.some((x) => /below 65%/.test(x)), true);
@@ -233,9 +234,9 @@ eq('v3-4 Cd>1 blocked', D.bitHydraulics({ nozzles: '3x11', Q_gpm: 335, MW: 12.8,
 eq('v3-4 parse bad', D.parseNozzles('12, -4'), null);
 
 // V3-5 ECD and cost of using MD instead of TVD
-near('v3-5 ECD 12031', r.r.ECD_ppg, 13.141, 0.005);
+near('v3-5 ECD 12031', r.r.ECD_printed_ppg, 13.141, 0.005);
 const rDev = D.hydraulicsPowerLaw({ MW: 12.8, TVD: 10500, MD: 12031, Q_gpm: 335, R600: 53, R300: 34, R100: 34 - (2/3) * 19, R3: 8, segments: v32Segs, components: v32Comps });
-near('v3-5 ECD dev 10500', rDev.r.ECD_ppg, 13.19, 0.01);
+near('v3-5 ECD dev 10500', rDev.r.ECD_printed_ppg, 13.19, 0.01);
 near('v3-5 MD understate', rDev.r.ECD_ppg - r.r.ECD_ppg, 0.05, 0.005);
 eq('v3-2 r600<=r300', D.powerLawParams({ R600: 30, R300: 35 }).ok, false);
 eq('v3-2 partial r100', D.powerLawParams({ R600: 53, R300: 34, R100: 21 }).ok, false);
@@ -259,11 +260,11 @@ eq('v3-2 fallback', D.powerLawParams({ R600: 53, R300: 34 }).r.annSource, 'R600/
   eq('v4 ss requires pipeEnd', D.swabSurge(baseSS).ok, false);
   const ssOpen = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'open' }));
   eq('v4 ss open ok', ssOpen.ok, true); near('v4 ss vMax', ssOpen.r.vMax_fpm, 180, 1e-6);
-  near('v4 ss open dP', ssOpen.r.swabSurge_psi, 124.83, 0.5); near('v4 ss open dEMW', ssOpen.r.dEMW_ppg, 0.200, 0.002);
-  near('v4 ss open swab', ssOpen.r.swabEMW_ppg, 12.600, 0.002); near('v4 ss open surge', ssOpen.r.surgeEMW_ppg, 13.000, 0.002);
+  near('v4 ss open dP', prn(ssOpen.r.annSegments), 124.83, 0.5); near('v4 ss open dEMW', prn(ssOpen.r.annSegments) / (0.052 * 12031), 0.200, 0.002);
+  near('v4 ss open swab', 12.8 - prn(ssOpen.r.annSegments) / (0.052 * 12031), 12.600, 0.002); near('v4 ss open surge', 12.8 + prn(ssOpen.r.annSegments) / (0.052 * 12031), 13.000, 0.002);
   const ssClosed = D.swabSurge(Object.assign({}, baseSS, { pipeEnd: 'closed', porePressure_ppg: 12.55, fracGrad_ppg: 13.10 }));
-  eq('v4 ss closed ok', ssClosed.ok, true); near('v4 ss closed dP', ssClosed.r.swabSurge_psi, 173.70, 0.5);
-  near('v4 ss closed swab', ssClosed.r.swabEMW_ppg, 12.522, 0.002); near('v4 ss closed surge', ssClosed.r.surgeEMW_ppg, 13.078, 0.002);
+  eq('v4 ss closed ok', ssClosed.ok, true); near('v4 ss closed dP', prn(ssClosed.r.annSegments), 173.70, 0.5);
+  near('v4 ss closed swab', 12.8 - prn(ssClosed.r.annSegments) / (0.052 * 12031), 12.522, 0.002); near('v4 ss closed surge', 12.8 + prn(ssClosed.r.annSegments) / (0.052 * 12031), 13.078, 0.002);
   eq('v4 ss closed > open', ssClosed.r.swabSurge_psi > ssOpen.r.swabSurge_psi, true);
   eq('v4 ss swab warn', ssClosed.warnings.some((s) => /risk of swabbing/.test(s)), true);
   eq('v4 ss safe sec > 45', ssClosed.r.minSafeSecPerStand > 45, true);
@@ -356,8 +357,22 @@ eq('pdf uses only plain fonts for superscripts', /[\xB2\xB3\xB9]/.test(Buffer.fr
     const g = h({ Q_gpm: y.minQ_gpm }).r; eq('inclined good at flow needed', g.rating, 'good'); eq('inclined fair just below', h({ Q_gpm: y.minQ_gpm * 0.95 }).r.rating, 'fair'); near('maximum ROP is the critical point', h({ Q_gpm: y.minQ_gpm }).r.maxROP, 60, 0.01); eq('no rotation caps at fair', h({ Q_gpm: y.minQ_gpm * 1.1, rpm: 0 }).r.rating, 'fair'); eq('high ROP caps at fair', h({ Q_gpm: 3000, ROP: 300 }).r.rating, 'fair');
     let last = 1e9, mono = true; for (let q2 = 200; q2 < 1200; q2 += 50) { const b = h({ Q_gpm: q2 }).r.maxBed_pct; if (b > last + 1e-9) mono = false; last = b; } eq('bed falls as flow rises', mono, true); eq('bad kick-off refused', h({ kop: 7000 }).ok, false); eq('vertical has no bed', x.maxBed_pct, null); eq('rating vertical fair', H({ Q_gpm: 28, ROP: 1 }).r.rating, 'fair'); near('5 degrees unchanged by kick-off', H({ angle: 5, kop: 3000 }).r.minQ_gpm, x.minQ_gpm, 1e-9); console.log('inclined example', y.segments.map((s) => [s.vel_fpm.toFixed(1), s.Vcrit_fpm && s.Vcrit_fpm.toFixed(1), s.bed_pct && s.bed_pct.toFixed(1), s.rating].join(' ')), y.minQ_gpm.toFixed(0)); } near('hc LSYP', x.LSYP, 4, 1e-9);
   q = H({ R100: undefined, R3: undefined, R6: undefined }); eq('hc without low-shear readings warns', q.ok && q.warnings.some((t) => /Enter R100 and R3/.test(t)), true); eq('hc estimated slip is on the safe side', q.r.slip_fpm > x.slip_fpm, true); eq('hc light cuttings refused', H({ SG: 1.2, MW: 12 }).ok, false); eq('hc needs ROP', H({ ROP: undefined }).ok, false); eq('hc bad thickness', H({ hc: 0.5 }).ok, false); eq('hc strong mud: upper limit', H({ R3: 10, R6: 12, R100: 25 }).warnings.some((t) => /upper limit/.test(t)), true); }
-/* v0.6.5: laminar to turbulent drop of the manual formula is flagged, ECD itself unchanged */
-{ const E = (Q) => D.hydraulicsPowerLaw({ MW: 12, TVD: 10000, MD: 10000, Q_gpm: Q, R600: 53, R300: 34, R100: 20, R3: 6, segments: [{ from: 0, to: 10000, holeId: 8.681, od: 5, pipe: 'dp' }], components: [] }); let last = 0, up = true; for (let q = 200; q <= 1000; q += 10) { const v = E(q).r.ECD_high_ppg; if (v < last) up = false; last = v; }
-  eq('upper ECD never falls with flow', up, true); eq('laminar: no difference', E(400).r.ECD_high_ppg === E(400).r.ECD_ppg, true); near('manual ECD unchanged at 600', E(600).r.ECD_ppg, 12.3158, 0.0001); eq('drop is flagged', E(600).warnings.some((t) => /ECD may be higher/.test(t)), true); eq('no flag when laminar', E(400).warnings.some((t) => /ECD may be higher/.test(t)), false); }
+/* 0.7.0 safer ECD: annular loss never falls when the flow rate rises */
+{ const E = (Q) => D.hydraulicsPowerLaw({ MW: 12, TVD: 10000, MD: 10000, Q_gpm: Q, R600: 53, R300: 34, R100: 20, R3: 6, segments: [{ from: 0, to: 10000, holeId: 8.681, od: 5, pipe: 'dp' }], components: [] }); let last = 0, up = true; for (let q = 200; q <= 1400; q += 5) { const v = E(q).r.ECD_ppg; if (v < last) up = false; last = v; }
+  eq('ECD never falls with flow', up, true); eq('laminar: same as printed', E(400).r.ECD_printed_ppg, E(400).r.ECD_ppg); near('printed ECD kept at 600', E(600).r.ECD_printed_ppg, 12.3158, 0.0001); near('safer ECD at 600 by hand', E(600).r.ECD_ppg, 12 + 164.2118 * (24 / 3012.0894) / ((Math.log10(E(600).r.rheology.na) + 3.93) / 50 / Math.pow(3012.0894, (1.75 - Math.log10(E(600).r.rheology.na)) / 7)) / 520, 0.0005); eq('safer value is explained', E(600).warnings.some((t) => /safe side/.test(t)), true); near('far into turbulence nothing changes', E(1300).r.ECD_ppg, E(1300).r.ECD_printed_ppg, 1e-12);
+  const S1 = (sec) => D.swabSurge({ MW: 12, TVD: 10000, MD: 10000, R600: 53, R300: 34, R100: 20, R3: 6, segments: [{ from: 0, to: 10000, holeId: 8.5, od: 7, id: 3, pipe: 'dc' }], standLen_ft: 90, secPerStand: sec, pipeEnd: 'closed' }).r.swabSurge_psi; let l2 = 1e9, ok2 = true; for (let t = 5; t < 120; t++) { const v = S1(t); if (v > l2 + 1e-9) ok2 = false; l2 = v; } eq('surge never rises when tripping slower', ok2, true); }
+/* 0.7.0 stuck pipe, M-I Chapter 15 */
+{ const m = (b, v, t, c) => D.stuckMechanism({ before: b, move: v, rotate: t, circ: c }); eq('stuck: survey, full circulation', m('still', 'no', 'no', 'free').r.top.join(), 'differential'); eq('stuck: score', m('still', 'no', 'no', 'free').r.differential, 4); eq('stuck: packoff', m('up', 'no', 'restricted', 'no').r.packoff, 6); eq('stuck: geometry', m('up', 'free', 'free', 'free').r.geometry, 8); eq('stuck: tie is flagged', m('up', 'no', 'no', 'no').r.top.length === 1 && m('up', 'no', 'restricted', 'free').r.top.join() , 'geometry'); eq('stuck: real tie', m('still', 'no', 'no', 'free').r.top.length + m('rotUp', 'no', 'no', 'no').r.top.length * 10 + (m('rotUp', 'no', 'no', 'no').warnings.length === 2 ? 100 : 0), 121); eq('stuck: needs all answers', m('up', '', 'no', 'no').ok, false);
+  const c1 = [{ od: 4.5, id: 3.826, len: 13000, wt: 16.6 }], fp = (o) => D.freePoint(Object.assign({ stretch: [39.7], load1: 160000, load2: 200000, components: c1 }, o)); let f = fp();
+  near('free point: manual example 12,115 ft', f.r.depthNominal_ft, 12115, 1); const area = Math.PI / 4 * (4.5 * 4.5 - 3.826 * 3.826); near('free point: Hooke law, E 30 million psi', f.r.depth_ft, 30e6 * area * 39.7 / (12 * 40000), 1); eq('free point: main value is the shallower', f.r.depth_ft < f.r.depthNominal_ft, true);
+  const c2 = [{ od: 5, id: 4.276, len: 9000, wt: 19.5 }, { od: 6.5, id: 2.8125, len: 900 }], a1 = Math.PI / 4 * (25 - 4.276 ** 2), a2 = Math.PI / 4 * (6.5 ** 2 - 2.8125 ** 2), S2 = 50000 * 12 / 30e6 * (9000 / a1 + 400 / a2); f = fp({ components: c2, stretch: [S2], load1: 200000, load2: 250000 }); near('free point inside the collars', f.r.depth_ft, 9400, 1); eq('free point: nominal needs every weight', f.r.depthNominal_ft, null);
+  eq('free point: beyond the bit refused', fp({ stretch: [60] }).ok, false); eq('free point: average', fp({ stretch: [39, 40.4] }).r.stretch_in, 39.7); eq('free point: scatter warned', fp({ stretch: [36, 40] }).warnings.some((t) => /more than 5 %/.test(t)), true); eq('free point: limit', fp({ limit: 190000 }).warnings.some((t) => /^STOP/.test(t)), true); eq('free point: deviated warned', fp({ TVD: 9000, TD: 13000 }).warnings.some((t) => /vertical wells/.test(t)), true); eq('free point: text reading refused', fp({ stretch: [39.7, NaN] }).ok, false); eq('free point: pull order', fp({ load2: 150000 }).ok, false);
+  const g = (o) => D.stickingForce(Object.assign({ MW: 10, PP: 9, TVD: 500 / 0.052, len: 20, hole: 7.625, od: 6, width: 3.75, mud: 'obm' }, o)); near('sticking: manual example 450,000 lb', g().r.force_lb, 450000, 0.01); near('sticking: 0.1 friction 45,000 lb', g().r.pullLow_lb, 45000, 0.01); near('sticking: WBM range', g({ mud: 'wbm' }).r.pullHigh_lb, 157500, 0.01);
+  { const R = 7.625 / 2 - 0.125, d = 7.625 / 2 - 3; let inside = 0; const nn = 200000; for (let k = 0; k < nn; k++) { const y = -3 + 6 * (k + 0.5) / nn, x = d + Math.sqrt(9 - y * y); if (x * x + y * y > R * R) inside += 6 / nn; } near('sticking: contact width by counting', D.contactWidth(7.625, 6, 0.125), inside, 0.001); }
+  eq('sticking: thick cake capped at the OD', D.contactWidth(8.5, 6.5, 0.95) <= 6.5, true); eq('sticking: impossible cake', D.contactWidth(8.5, 6.5, 1.2), null); eq('sticking: no overbalance refused', g({ PP: 10.5 }).ok, false); eq('sticking: needs cake or width', g({ width: undefined }).ok, false); eq('sticking: overpull warning', g({ margin: 40000 }).warnings.some((t) => /low estimate/.test(t)), true);
+  const seg = [{ from: 0, to: 9000, holeId: 9.875, od: 5, annCap: (9.875 ** 2 - 25) / 1029.4 }, { from: 9000, to: 9500, holeId: 9.875, od: 6, annCap: (9.875 ** 2 - 36) / 1029.4 }], comp = [{ cap: 0.01776, len: 9000 }, { cap: 0.0077, len: 500 }], sc = 0.01776 * 9000 + 0.0077 * 500, k = (o) => D.soakPill(Object.assign({ segments: seg, components: comp, bitDepth: 9500, TD: 9500, stringCap: sc, vstk: 0.1194, TVD: 9500, top: 9000, wash: 0, reserve: 0, MW: 10, PW: 10 }, o)); let q = k().r;
+  near('pill: manual example 30 bbl', q.cover_bbl, 30, 0.15); near('pill: gauge top is the zone top', q.gaugeTop, 9000, 1e-6); near('pill: same weight, no change', q.drop_psi, 0, 1e-9); q = k({ wash: 100, reserve: 25, PW: 6.8, PP: 9.5, dose: 1, each: 1, every: 30 }); const extra = q.r.cover_bbl / seg[0].annCap; near('pill: total', q.r.pill_bbl, 2 * q.r.cover_bbl + 25, 1e-9); near('pill: volumes add to string + annulus', q.r.pill_bbl + q.r.behind_bbl, sc + q.r.out_bbl, 1e-9); near('pill: gauge top higher', q.r.gaugeTop, 9000 - extra, 1e-6); near('pill: pressure drop', q.r.drop_psi, 0.052 * 3.2 * (500 + extra), 1e-6); near('pill: EMW', q.r.emw_ppg, 10 - 3.2 * (500 + extra) / 9500, 1e-9); near('pill: soak time', q.r.soak_hr, 12.5, 1e-9); eq('pill: drums', q.r.drums, Math.ceil(q.r.pill_bbl / 55)); eq('pill: strokes add', q.r.pillStrokes + q.r.behindStrokes, q.r.totalStrokes);
+  { const wv = D.wellVolumes({ holes: [{ type: 'casing', top: 0, bottom: 10000, id: 8.681 }], string: [{ kind: 'dp', od: 5, id: 4.276, len: 10000 }], pump: { mode: 'direct', output: 0.1194 }, spm: 80 }).r, z = D.soakPill({ segments: wv.segments, components: wv.components, bitDepth: wv.bitDepth, TD: wv.TD, stringCap: wv.stringCapacity, vstk: wv.vstk, TVD: 10000, top: 9500, wash: 10, reserve: 25, MW: 12, PW: 7, PP: 11.8 }); near('pill on a real well: gauge top', z.r.gaugeTop, 9450, 1e-6); near('pill on a real well: pressure', z.r.drop_psi, 0.052 * 5 * 550, 1e-6); eq('pill on a real well: STOP', z.warnings.some((t) => /^STOP/.test(t)), true); }
+  eq('pill: underbalance stops', k({ wash: 100, PW: 6.8, PP: 9.9 }).warnings.some((t) => /^STOP/.test(t)), true); eq('pill: light pill without pressure asks', k({ PW: 6.8 }).warnings.some((t) => /formation pressure/.test(t)), true); eq('pill: top below bit refused', k({ top: 9600 }).ok, false); eq('pill: reserve above string refused', k({ reserve: 500 }).ok, false); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
