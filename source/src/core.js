@@ -567,7 +567,7 @@ function soakPill(i) {
   const cover = annulusVolume(segs, i.top, bit), out = cover * (1 + i.wash / 100), pill = out + i.reserve, behind = i.stringCap - i.reserve;
   let top = bit, left = out; for (let k = segs.length - 1; k >= 0 && left > 1e-12; k--) { const v = Math.min(left, segs[k].annCap * (segs[k].to - segs[k].from)); top = segs[k].to - v / segs[k].annCap; left -= v; }
   if (left > 1e-6) return result(['The pill is larger than the whole annulus. Check the values.'], w);
-  const vert = Math.min(bit - top, i.TVD || Infinity), drop = HYDRO_K * (i.MW - i.PW) * vert, emw = pos(i.TVD) ? i.MW - drop / (HYDRO_K * i.TVD) : null;
+  const dBit = pos(i.TVD) ? Math.min(i.TVD, bit) : null, vert = Math.min(bit - top, i.TVD || Infinity), drop = HYDRO_K * (i.MW - i.PW) * vert, emw = dBit ? i.MW - drop / (HYDRO_K * dBit) : null; /* depth of the bit, not of the hole, when off bottom */
   let inPipe = 0, v = Math.min(pill, i.stringCap); for (const c of i.components || []) { const x = Math.min(v, c.cap * c.len); inPipe += x / c.cap; v -= x; if (v <= 1e-12) break; }
   const back = HYDRO_K * (i.MW - i.PW) * Math.min(inPipe, i.TVD || Infinity), stk = (x) => Math.round(x / i.vstk);
   if (![cover, pill, behind, top, drop, back].every(finite) || !pos(i.vstk)) return result(['The well data is incomplete, so the pill and the pressure check cannot be calculated. Check Well and volumes.'], w);
@@ -634,12 +634,12 @@ function lcmPill(i) {
   if (!i.well) return result(['Complete the Well and volumes screen first.'], w); const W = i.well, zb = i.bottom == null ? i.top : i.bottom;
   if (!pos(i.vol)) e.push('Enter the pill volume.'); if (!pos(i.conc)) e.push('Enter the total LCM concentration.'); if (!pos(i.gran)) e.push('Enter the parts of granular material.');
   if (!(finite(i.top) && i.top >= 0 && i.top <= W.TD)) e.push('Enter the top of the loss zone, inside the hole.'); else if (!(zb >= i.top && zb <= W.TD + 1e-6)) e.push('The bottom of the loss zone must be below its top and inside the hole.');
-  const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be above the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
+  const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be below surface and not deeper than the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
   if (e.length) return result(e, w);
   const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
   const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
   if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). The manual advises covering that length.');
-  if (i.conc > 30) w.push('Above 30 lb/bbl (' + UF('conc', 30, 1) + ') the manual sees no better sealing. For a worse loss use larger particles, not more material.');
+  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' the manual sees no better sealing. For a worse loss use larger particles, not more material.');
   if (i.gran < 3 || i.gran > 6) w.push('The manual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
   if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. The manual sets it at the top of the zone or opposite it, and keeps the pipe moving so that it does not stick.');
   w.push('Coarse LCM can plug bit nozzles, MWD and motors. Use open-ended pipe, or fine to medium sizes. Remove pump suction screens if needed. For a reservoir use acid-soluble material.');
@@ -797,7 +797,7 @@ function hydrostaticPressure(i) {
   if (!pos(i.TVD)) e.push('Enter a true vertical depth (TVD) greater than 0. Volumes use MD, never TVD.');
   if (e.length) return result(e, w);
   if (pos(i.MD) && i.TVD > i.MD + 1e-6) {
-    return result(['TVD (' + i.TVD.toFixed(0) + ' ft) cannot be greater than measured depth MD (' + i.MD.toFixed(0) + ' ft). Check the depths.'], w);
+    return result(['TVD (' + UF('length', i.TVD, 0) + ') cannot be greater than measured depth MD (' + UF('length', i.MD, 0) + '). Check the depths.'], w);
   }
   const grad = HYDRO_K * i.MW, ph = grad * i.TVD;
   if (!pos(i.MD)) w.push('No measured depth (MD) supplied to cross-check TVD ≤ MD.');
@@ -946,6 +946,7 @@ function hydraulicsPowerLaw(i) {
   }
   if (annSegs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals are turbulent. Check hole-cleaning erosion and ECD sensitivity.');
   if (ecd - ecdPrinted > 0.0005) w.push('Annular flow is close above the change from laminar to turbulent. The app uses the higher (laminar) friction there, on the safe side. The manual formula drops suddenly and would give ' + UF('density', ecdPrinted, 3) + '.');
+  { const bit = i.segments[i.segments.length - 1].to; if (pos(i.MD) && i.MD - bit > 1) w.push('The bit is off bottom, at ' + UF('length', bit, 0) + ' of ' + UF('length', i.MD, 0) + '. The ECD shown is for the bottom of the hole. At the bit it is higher' + (bit < TVD ? ', at least ' + UF('density', MW + totalAnn_psi / (HYDRO_K * bit), 3) : '') + '.'); }
   w.push(HYD_NOTE);
   return result(e, w, { type: 'hydraulics.powerLaw', safety: SAFETY, r: {
     MW, TVD, MD: i.MD || null, Q_gpm: Q, gradient_psiFt: hydro.r.gradient_psiFt, hydrostatic_psi: ph,
@@ -998,7 +999,7 @@ function holeCleaning(i) {
   if (pts.some((p, k) => k && !(p[1] > pts[k - 1][1]))) return result(['The Fann readings must rise with speed. Recheck R3, R100, R300 and R600.'], w);
   const s = slipVelocity({ MW: i.MW, SG: i.SG, dc: i.dc, hc: i.hc, points: pts }), Vs = s.slip_fpm, K = 5 / 3 * i.ROP * i.bitDia * i.bitDia, PV = i.R600 - i.R300, YP = i.R300 - PV;
   if (inclined && YP < 0) return result(['The yield point from R600 and R300 is negative. Recheck the readings.'], w);
-  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), rhoC = 8.34 * i.SG, useKop = inclined && kop > 0, below = useKop ? (i.TVD - kop) / (MD - kop) : i.TVD / MD;
+  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), rhoC = 8.34 * i.SG, useKop = inclined && kop > 0, holeMD = Math.max(MD, i.MD || 0), below = Math.min(1, useKop ? (i.TVD - kop) / (holeMD - kop) : i.TVD / holeMD); /* TVD belongs to the bottom of the hole, not to a bit that is off bottom */
   const ecdWith = (h, segs) => { let add = 0; for (const x of segs) { if (x.conc_pct == null) return null; add += HYDRO_K * (rhoC - i.MW) * x.conc_pct / 100 * x.len * (useKop && !x.inclined ? 1 : below); } return h.ECD_ppg + add / (HYDRO_K * i.TVD); };
   const cut = (list) => { const o = []; for (const a of list) { if (useKop && a.from < kop && a.to > kop) o.push(Object.assign({}, a, { to: kop, len: kop - a.from }), Object.assign({}, a, { from: kop, len: a.to - kop })); else o.push(a); } return o; };
   const run = (h) => cut(h.annSegments).map((a) => {
@@ -1015,6 +1016,7 @@ function holeCleaning(i) {
   const at = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '', Q_gpm: Qmin })), ecdC = ecdWith(hy.r, segs), ecdMin = at.ok ? ecdWith(at.r, run(at.r)) : null;
   const range = ang == null ? null : ang <= 10 ? 'near-vertical' : ang <= 30 ? 'low angle' : ang <= 60 ? 'intermediate angle' : 'high angle';
   const holeD = segs[segs.length - 1].holeId, LSYP = pos(i.R6) && pos(i.R3) ? 2 * i.R3 - i.R6 : null, tgt = high ? [1.0 * holeD, 1.2 * holeD] : [0.4 * holeD, 0.8 * holeD], maxBed = inclined ? Math.max(...segs.map((x) => x.bed_pct || 0)) : null;
+  if (holeMD - MD > 1) w.push('The bit is off bottom, at ' + UF('length', MD, 0) + ' of ' + UF('length', holeMD, 0) + '. Cuttings below the bit are not included, and the ECD is for the bottom of the hole. For drilling, set the string length to the hole depth.');
   if (ang == null) w.push('No inclination entered: the hole is taken as vertical.');
   if (inclined && ang < 55) w.push('The inclined-hole method was built from tests at 55 to 90 degrees. ' + (high ? 'At this inclination the app uses its most severe angle factor, because 40 to 60 degrees is the hardest range to clean.' : 'At this inclination it is extended below its test range, so treat the rating as a guide.'));
   if (inclined && i.kop == null) w.push('No kick-off depth entered: the whole well is rated at the maximum inclination, which is the safe side for the upper intervals.');
@@ -1095,7 +1097,7 @@ function swabSurge(i) {
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
-  if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0 (ft).');
+  if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0.');
   if (!pos(i.secPerStand)) e.push('Enter a tripping time greater than 0 (seconds per stand).');
   if (i.pipeEnd !== 'open' && i.pipeEnd !== 'closed') e.push('Choose open end or closed end for swab and surge. The app does not assume one.');
   if (e.length) return result(e, w);

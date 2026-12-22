@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.8.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.8.2
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.8.2 (Fixes from an independent review)
+- Fixed: Stuck pipe boxes and the mud sample time overwrote each other (since 0.7.0). It could stop Save sample, give a sample a wrong date, or mark stuck pipe results STALE. Check the date of any mud sample saved with 0.7.0 to 0.8.1.
+- Fixed: with the bit off bottom, the soak pill pressure check now uses the bit depth, so STOP is not missed; the cuttings load in deviated wells is no longer too high; the ECD screen says that ECD at the bit is higher.
+- Fixed: "auto" hints in Losses clear when the value they come from is cleared. Switching units is now saved for practice jobs too. Messages without fixed feet or double units.
+- Bumped service worker cache to dfapp-v0.8.2.
 
 CHANGES IN 0.8.1 (Clearer names)
 - Losses and Stuck pipe: "Formation" is now "Pore pressure", and "Mud weight" is now "Current MW". In Losses, "Fill weight" and "Fill volume" are now "Light weight" and "Light volume". No calculation changed.

@@ -137,7 +137,7 @@ function sampleScreen() {
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
-  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-st="1" value="' + esc(S.sampleTime) + '"></div>' +
+  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-stime="1" value="' + esc(S.sampleTime) + '"></div>' +
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
       '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
     card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
@@ -368,6 +368,7 @@ function sampleFromForm() {
 function saveSample() {
   const fields = sampleFromForm();
   if (!fields.MW) { setNotice('sample', 'Enter at least the mud weight before saving.', true); return render(); }
+  if (S.sampleTime && Number.isNaN(new Date(S.sampleTime).getTime())) { setNotice('sample', 'Enter a valid sample time, or clear it to use the time now.', true); return render(); }
   const time = S.sampleTime ? new Date(S.sampleTime).toISOString() : new Date().toISOString();
   if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Sample ' + s.n + ' updated. Calculations that used it are now marked STALE.'); S.sampleEdit = null; }
   else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); setNotice('sample', 'Sample ' + n + ' saved.'); }
@@ -393,8 +394,8 @@ function onClick(ev) {
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
-  else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persist(); }
-  else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persist(); }
+  else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persistBoth(); }
+  else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persistBoth(); }
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
@@ -474,14 +475,14 @@ function onInputEv(ev) {
   const t = ev.target;
   if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
-  else if (t.dataset.st) { S.sampleTime = t.value; }
+  else if (t.dataset.stime) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 }
 function onChangeEv(ev) {
   const t = ev.target;
   if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } if (/^con\./.test(t.dataset.reg) && S.conSampleId) S.conSampleId = null; }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
-  else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persist(); render(); }
+  else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persistBoth(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
   else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
@@ -492,6 +493,8 @@ function onChangeEv(ev) {
 }
 
 /* ---------- start-up ---------- */
+/* A unit switch changes the boxes of both workspaces, so save both. */
+async function persistBoth() { const o = S.mode === 'learning' ? 'field' : 'practice'; await persist(); await store.set('jobs:' + o, S.jobLists[o]); await store.set('job:' + o, S.jobs[o]); }
 async function init() {
   await store.init();
   S.prefs = (await store.get('prefs')) || { lastExport: {}, activeJob: {}, theme: 'light' };

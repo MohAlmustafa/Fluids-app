@@ -7,7 +7,8 @@ const { U, uL, show, store, eg, raw, workNote } = A.U;
 const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const DEF = { before: '', move: '', rotate: '', circ: '', load1: '', load2: '', limit: '', s1: '', s2: '', s3: '', mw: '', tvd: '', pp: '', len: '', hole: '', od: '', cake: '', width: '', mud: '', margin: '', top: '', wash: '10', reserve: '25', pw: '', dose: '', each: '', every: '' };
-const D = () => Object.assign({}, DEF, S.job.stuck);
+const clean = (o) => { const r = Object.assign({}, DEF); Object.keys(DEF).forEach((k) => { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }; /* known fields only: 0.7.0 to 0.8.1 could store the sample time here */
+const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
 /* Records saved before 0.7.0 with turbulent annular flow carry the lower ECD of the printed formula. */
@@ -87,7 +88,8 @@ function save(id) {
   S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, stuckSnapshot: snap() });
   const cid = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = cid; touch(); S.notice = { screen: 'stuck', tab: id, text: 'Saved to results as ' + cid + '.' };
 }
-document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); });
+const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.st] === t.value))) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); };
+document.addEventListener('input', onType); document.addEventListener('change', onType);
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest ? ev.target.closest('[data-stact]') : null; if (!t) return; const k = t.dataset.stact;
   if (k === 'go') { document.getElementById('card_' + t.dataset.id).scrollIntoView({ block: 'start' }); return; }
@@ -96,5 +98,5 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.stuckStale = (rec) => JSON.stringify(Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) })) !== JSON.stringify(snap()); A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();

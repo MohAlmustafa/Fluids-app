@@ -1,8 +1,8 @@
-# Drilling Fluids App — Handoff (v0.8.1)
+# Drilling Fluids App — Handoff (v0.8.2)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.8.1** (unified units; bromide and formate brines; PDF made in the app; contamination treatment; hole cleaning) (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
-GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`7be6153`** for v0.5.0, v0.5.1 commit `ace0d00`; v0.5.2 adds the safety label to Pilot Test results).
+Current live version: **0.8.2**. The dated list below is the current state; section 2 is the history by version.
+GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
 - `source/src/units.js` (built between app1 and app2) is the only place that decides display units. `S.prefs.units = { sys: 'us'|'hybrid', h: { quantity: unit } }`, stored per device, never in the job file.
@@ -12,7 +12,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js` (441), `tests/ui.js` (175), `tests/units.js` (824).
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js` (0 failed).
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -24,6 +24,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root
 - v0.7.0 ECD (user decision): `annFriction()` uses max(turbulent, 24/Re) in turbulent annular flow. `ECD_ppg` is the safer value; `ECD_printed_ppg` and `dPprinted_psi` keep the manual's value, and the manual's worked examples are tested against those. Pipe losses still follow the manual. `A.oldEcd(rec)` marks older turbulent records STALE.
 - v0.7.0 stuck pipe: `stuckMechanism`, `freePoint`, `stickingForce`, `contactWidth`, `soakPill` in `core.js`; UI in `app8.js` (screen key `hole`, tab name "Stuck pipe" chosen by the user), data in `job.stuck`, records carry `stuckSnapshot`. Do not switch the main free point to nominal weight.
 - v0.8.0 lost circulation: `lossSeverity`, `zoneSupport`, `lcmPill`, `gunkPlug`, `squeezeLimit`, `capacityAt`, `holeVol` in `core.js`; UI in `app9.js` (screen `loss`), data in `job.loss`, records carry `lossSnapshot`. `wellVolumes` now also returns `holes` with capacities. Well segments have `from` and `to`, not `len`: always test new tools with a real `wellVolumes` result.
+- v0.8.2 fixes from the Antigravity review. Every screen needs its own `data-` tag on inputs, because all screens listen on `document` (`reg`, `stime` app3; `w` app4; `h` app5; `hc` app7; `st` app8; `ls` app9). `tests/ui.js` checks this. TVD belongs to the bottom of the hole: use the bit depth when the bit is off bottom.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -32,12 +33,12 @@ Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I C
 
 ## 0. Architecture, build & tests
 
-Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framework, no server, no accounts, no external network calls. Job data stays strictly on the device (IndexedDB, `localStorage` fallback). Exchange is manual file only: `.dfjob.json`, Excel (`.xlsx`), and print-to-PDF.
+Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framework, no server, no accounts, no external network calls. Job data stays strictly on the device (IndexedDB, `localStorage` fallback). Exchange is manual file only: `.dfjob.json`, Excel (`.xlsx`) and PDF made in the app.
 
 ```text
 DrillingFluidsApp/
-  index.html              # built single-file app (288,348 bytes locally)
-  sw.js                   # cache name: dfapp-v0.8.1 (stale-while-revalidate; bump every release)
+  index.html              # built single-file app
+  sw.js                   # cache name: dfapp-v0.8.2 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -45,32 +46,37 @@ DrillingFluidsApp/
   docs/
     HANDOFF.md
     V3_TEST_CASES.md
+    V6_PLAN_REVIEW.md
+    brine_tables_v06.json, three M-I table workbooks
   source/
     build.py              # relative paths (Windows/macOS/Linux safe) -> outputs ../index.html
     src/
       style.css, style.base.css, index.template.html
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
+      brines.js           # bromide and formate tables (generated, supplementary)
+      units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.8.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.8.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
-      app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
+      app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
       app5.js             # V3–V5 Hydraulics, ECD, Nozzle Optimizer, Swab/Surge, Casing Shoe TVD & SVG MW Window chart
       app7.js             # V6.4 Hole cleaning card and results (job.hc)
-      app8.js             # V7.0 Hole problems screen: stuck pipe (job.stuck)
+      app8.js             # V7.0 Stuck pipe screen (job.stuck)
       app9.js             # V8.0 Lost circulation screen (job.loss)
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())
       ui.js               # Playwright browser tests (V1 + V2 + V3 + Table 7a + BHA + API; cross-platform URL/tmpdir)
+      units.js            # US against metric, every number on every screen
 ```
 
 Build command on Windows:
 ```powershell
 py source\build.py
 ```
-Note: v0.5.2 was verified with Node and Playwright on an independent build: 320 engine checks and 161 screen checks pass (`node source/tests/run.js`, `node source/tests/ui.js`). Node.js is not installed on the local Windows PC, so run them in a Node/Playwright environment.
+Node.js is not installed on the local Windows PC, so run them in a Node/Playwright environment.
 
 CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online load (may require two opens because of stale-while-revalidate; saved jobs remain untouched).
 
@@ -87,11 +93,11 @@ CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online loa
 ### UX & data model
 - **Workspaces:** Field mode and Learning (practice) mode live in separate multi-job stores (`jobs:field`, `jobs:practice`, mirroring active job to `job:field` / `job:practice` for backwards compatibility). Practice exports carry `PRACTICE` watermark, `PRACTICE_` filename prefix, and import guard blocking import into real jobs without explicit conversion.
 - **Value badges:** `F` (field), `L` (lab), `C` (calculated), `STANDARD`, `TYPICAL`, `TARGET`, `USER`.
-- **Per-field unit switching** on V1 register; fixed oilfield units (`in`, `ft`, `bbl`, `ppg`, `gpm`, `psi`) on V2 Well & V3 Hydraulics screens.
+- **Per-field unit switching** on V1 register; all screens follow the unit layer (section v0.6.0 above).
 - **Languages:** English only now; `FR` and `ES` buttons are placeholders. Arabic was removed. Stored keys stay English.
 - **Sample age limits:** editable settings, default **12 hr warn / 24 hr strong warn**.
 - **Job file:** `.dfjob.json`, schema `dfjob/1`, full value history, English keys, SHA-256 over RFC 8785 canonical JSON (`canonicalize` in `core.js`) with Web Crypto + pure-JS fallback (`sha256Js`).
-- **Exports:** print-to-PDF, Excel (values only, no formulas), `.dfjob.json`.
+- **Exports:** PDF made in the app (`DF.makePdf`), Excel (values only, no formulas), `.dfjob.json`.
 - **Backup:** `"Backup due"` chip, `navigator.storage.persist()` requested on startup.
 
 ---
@@ -151,7 +157,7 @@ CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online loa
 
 ### Version 4.1 (done — v0.4.1)
 - **Multi-Job Local Manager** (`app1.js`, `app3.js`): create, clone, switch, and delete multiple local jobs per workspace (`jobs:field`, `jobs:practice`) with backwards-compatible migration from `job:field`/`job:practice`.
-- **Dark / Night-Tour Mode** (`style.css`, `app3.js`): `Light` / `Dark` / `Auto` toggle in top bar persisted in `prefs.theme`; print-to-PDF forced crisp black-on-white.
+- **Dark / Night-Tour Mode** (`style.css`, `app3.js`): `Light` / `Dark` / `Auto` toggle in top bar persisted in `prefs.theme`.
 - **Reference & Units Screen** (`app6.js`): Oilfield Unit Converter (8 categories incl. `psi/ft` gradient and `g/350 mL` pilot), searchable M-I + `[API]` Pipe/Casing/Collar/Hole tables, and browsable M-I Salt/Brine tables.
 - **Tier-0 Code-Audit Fixes:** `saveSwab()` uses dedicated `swabSnapshot` (ignores circulating `q`/nozzles for STALE), `DF.dilution` receives active `oilBased` mud-type flag, `DF.unweightedLGS` exposed as "Unweighted freshwater mud check" card on Solids screen, stale draft copy and `HOSTING.md` cleaned up.
 
@@ -194,8 +200,9 @@ Original **M-I Mud Manual (Rev. A-0, 1998) Tables 2–6** rows stay first in exa
 
 ---
 
-## 4. Known limits & recommended next steps
+## 4. Known limits & next steps
 
-1. **Push `v0.5.0` to `MohAlmustafa/Fluids-app`**, test on a physical phone (open twice online to pick up `dfapp-v0.5.0`), and validate against one anonymized real well.
-2. **Run `node source/tests/run.js` and `node source/tests/ui.js`** in a Node + Playwright environment to confirm the expanded suites end-to-end.
-3. **Old candidate list (superseded by the order at the top of this file; DMR and cementing are cancelled):** Unified US/SI/CA/Hybrid units across V2–V4, Contamination & Chemical Dosing (verified from M-I Ch. 10/11: cement, anhydrite/Ca²⁺, CO₃²⁻/HCO₃⁻, H₂S), Chemical Inventory & Daily Mud Cost (`$/bbl`, `$/ft`), API-style Daily Mud Report (DMR) + Verifier, Heavy completion brines (`CaBr2`/formates/TCT from reference tables), Herschel–Bulkley + Hole Cleaning / Barite Sag, Cementing / balanced plug & cylindrical tanks.
+1. The user tests on real jobs and sends a list. Do not start new calculations without the user's decision.
+2. Waiting for source documents: API RP 13B-1/13B-2 solids methods, two-salt oil mud method, cesium formate and zinc bromide tables.
+3. FR and ES are placeholders. `[API]` pipe rows are TYPICAL. The nozzle spread limit is an app choice.
+4. Only one of Claude or Antigravity edits the code at a time.

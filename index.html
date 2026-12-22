@@ -819,7 +819,7 @@ function soakPill(i) {
   const cover = annulusVolume(segs, i.top, bit), out = cover * (1 + i.wash / 100), pill = out + i.reserve, behind = i.stringCap - i.reserve;
   let top = bit, left = out; for (let k = segs.length - 1; k >= 0 && left > 1e-12; k--) { const v = Math.min(left, segs[k].annCap * (segs[k].to - segs[k].from)); top = segs[k].to - v / segs[k].annCap; left -= v; }
   if (left > 1e-6) return result(['The pill is larger than the whole annulus. Check the values.'], w);
-  const vert = Math.min(bit - top, i.TVD || Infinity), drop = HYDRO_K * (i.MW - i.PW) * vert, emw = pos(i.TVD) ? i.MW - drop / (HYDRO_K * i.TVD) : null;
+  const dBit = pos(i.TVD) ? Math.min(i.TVD, bit) : null, vert = Math.min(bit - top, i.TVD || Infinity), drop = HYDRO_K * (i.MW - i.PW) * vert, emw = dBit ? i.MW - drop / (HYDRO_K * dBit) : null; /* depth of the bit, not of the hole, when off bottom */
   let inPipe = 0, v = Math.min(pill, i.stringCap); for (const c of i.components || []) { const x = Math.min(v, c.cap * c.len); inPipe += x / c.cap; v -= x; if (v <= 1e-12) break; }
   const back = HYDRO_K * (i.MW - i.PW) * Math.min(inPipe, i.TVD || Infinity), stk = (x) => Math.round(x / i.vstk);
   if (![cover, pill, behind, top, drop, back].every(finite) || !pos(i.vstk)) return result(['The well data is incomplete, so the pill and the pressure check cannot be calculated. Check Well and volumes.'], w);
@@ -886,12 +886,12 @@ function lcmPill(i) {
   if (!i.well) return result(['Complete the Well and volumes screen first.'], w); const W = i.well, zb = i.bottom == null ? i.top : i.bottom;
   if (!pos(i.vol)) e.push('Enter the pill volume.'); if (!pos(i.conc)) e.push('Enter the total LCM concentration.'); if (!pos(i.gran)) e.push('Enter the parts of granular material.');
   if (!(finite(i.top) && i.top >= 0 && i.top <= W.TD)) e.push('Enter the top of the loss zone, inside the hole.'); else if (!(zb >= i.top && zb <= W.TD + 1e-6)) e.push('The bottom of the loss zone must be below its top and inside the hole.');
-  const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be above the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
+  const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be below surface and not deeper than the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
   if (e.length) return result(e, w);
   const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
   const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
   if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). The manual advises covering that length.');
-  if (i.conc > 30) w.push('Above 30 lb/bbl (' + UF('conc', 30, 1) + ') the manual sees no better sealing. For a worse loss use larger particles, not more material.');
+  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' the manual sees no better sealing. For a worse loss use larger particles, not more material.');
   if (i.gran < 3 || i.gran > 6) w.push('The manual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
   if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. The manual sets it at the top of the zone or opposite it, and keeps the pipe moving so that it does not stick.');
   w.push('Coarse LCM can plug bit nozzles, MWD and motors. Use open-ended pipe, or fine to medium sizes. Remove pump suction screens if needed. For a reservoir use acid-soluble material.');
@@ -1049,7 +1049,7 @@ function hydrostaticPressure(i) {
   if (!pos(i.TVD)) e.push('Enter a true vertical depth (TVD) greater than 0. Volumes use MD, never TVD.');
   if (e.length) return result(e, w);
   if (pos(i.MD) && i.TVD > i.MD + 1e-6) {
-    return result(['TVD (' + i.TVD.toFixed(0) + ' ft) cannot be greater than measured depth MD (' + i.MD.toFixed(0) + ' ft). Check the depths.'], w);
+    return result(['TVD (' + UF('length', i.TVD, 0) + ') cannot be greater than measured depth MD (' + UF('length', i.MD, 0) + '). Check the depths.'], w);
   }
   const grad = HYDRO_K * i.MW, ph = grad * i.TVD;
   if (!pos(i.MD)) w.push('No measured depth (MD) supplied to cross-check TVD ≤ MD.');
@@ -1198,6 +1198,7 @@ function hydraulicsPowerLaw(i) {
   }
   if (annSegs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals are turbulent. Check hole-cleaning erosion and ECD sensitivity.');
   if (ecd - ecdPrinted > 0.0005) w.push('Annular flow is close above the change from laminar to turbulent. The app uses the higher (laminar) friction there, on the safe side. The manual formula drops suddenly and would give ' + UF('density', ecdPrinted, 3) + '.');
+  { const bit = i.segments[i.segments.length - 1].to; if (pos(i.MD) && i.MD - bit > 1) w.push('The bit is off bottom, at ' + UF('length', bit, 0) + ' of ' + UF('length', i.MD, 0) + '. The ECD shown is for the bottom of the hole. At the bit it is higher' + (bit < TVD ? ', at least ' + UF('density', MW + totalAnn_psi / (HYDRO_K * bit), 3) : '') + '.'); }
   w.push(HYD_NOTE);
   return result(e, w, { type: 'hydraulics.powerLaw', safety: SAFETY, r: {
     MW, TVD, MD: i.MD || null, Q_gpm: Q, gradient_psiFt: hydro.r.gradient_psiFt, hydrostatic_psi: ph,
@@ -1250,7 +1251,7 @@ function holeCleaning(i) {
   if (pts.some((p, k) => k && !(p[1] > pts[k - 1][1]))) return result(['The Fann readings must rise with speed. Recheck R3, R100, R300 and R600.'], w);
   const s = slipVelocity({ MW: i.MW, SG: i.SG, dc: i.dc, hc: i.hc, points: pts }), Vs = s.slip_fpm, K = 5 / 3 * i.ROP * i.bitDia * i.bitDia, PV = i.R600 - i.R300, YP = i.R300 - PV;
   if (inclined && YP < 0) return result(['The yield point from R600 and R300 is negative. Recheck the readings.'], w);
-  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), rhoC = 8.34 * i.SG, useKop = inclined && kop > 0, below = useKop ? (i.TVD - kop) / (MD - kop) : i.TVD / MD;
+  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), rhoC = 8.34 * i.SG, useKop = inclined && kop > 0, holeMD = Math.max(MD, i.MD || 0), below = Math.min(1, useKop ? (i.TVD - kop) / (holeMD - kop) : i.TVD / holeMD); /* TVD belongs to the bottom of the hole, not to a bit that is off bottom */
   const ecdWith = (h, segs) => { let add = 0; for (const x of segs) { if (x.conc_pct == null) return null; add += HYDRO_K * (rhoC - i.MW) * x.conc_pct / 100 * x.len * (useKop && !x.inclined ? 1 : below); } return h.ECD_ppg + add / (HYDRO_K * i.TVD); };
   const cut = (list) => { const o = []; for (const a of list) { if (useKop && a.from < kop && a.to > kop) o.push(Object.assign({}, a, { to: kop, len: kop - a.from }), Object.assign({}, a, { from: kop, len: a.to - kop })); else o.push(a); } return o; };
   const run = (h) => cut(h.annSegments).map((a) => {
@@ -1267,6 +1268,7 @@ function holeCleaning(i) {
   const at = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '', Q_gpm: Qmin })), ecdC = ecdWith(hy.r, segs), ecdMin = at.ok ? ecdWith(at.r, run(at.r)) : null;
   const range = ang == null ? null : ang <= 10 ? 'near-vertical' : ang <= 30 ? 'low angle' : ang <= 60 ? 'intermediate angle' : 'high angle';
   const holeD = segs[segs.length - 1].holeId, LSYP = pos(i.R6) && pos(i.R3) ? 2 * i.R3 - i.R6 : null, tgt = high ? [1.0 * holeD, 1.2 * holeD] : [0.4 * holeD, 0.8 * holeD], maxBed = inclined ? Math.max(...segs.map((x) => x.bed_pct || 0)) : null;
+  if (holeMD - MD > 1) w.push('The bit is off bottom, at ' + UF('length', MD, 0) + ' of ' + UF('length', holeMD, 0) + '. Cuttings below the bit are not included, and the ECD is for the bottom of the hole. For drilling, set the string length to the hole depth.');
   if (ang == null) w.push('No inclination entered: the hole is taken as vertical.');
   if (inclined && ang < 55) w.push('The inclined-hole method was built from tests at 55 to 90 degrees. ' + (high ? 'At this inclination the app uses its most severe angle factor, because 40 to 60 degrees is the hardest range to clean.' : 'At this inclination it is extended below its test range, so treat the rating as a guide.'));
   if (inclined && i.kop == null) w.push('No kick-off depth entered: the whole well is rated at the maximum inclination, which is the safe side for the upper intervals.');
@@ -1347,7 +1349,7 @@ function swabSurge(i) {
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
-  if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0 (ft).');
+  if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0.');
   if (!pos(i.secPerStand)) e.push('Enter a tripping time greater than 0 (seconds per stand).');
   if (i.pipeEnd !== 'open' && i.pipeEnd !== 'closed') e.push('Choose open end or closed end for swab and surge. The app does not assume one.');
   if (e.length) return result(e, w);
@@ -1706,7 +1708,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.8.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2255,7 +2257,7 @@ function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id)
 function isStale(rec) {
   if (window.DFA.oldEcd(rec)) return true;
   if (rec.lossSnapshot) return JSON.stringify(rec.lossSnapshot) !== JSON.stringify(window.DFA.lossSnap());
-  if (rec.stuckSnapshot) return JSON.stringify(rec.stuckSnapshot) !== JSON.stringify(window.DFA.stuckSnap());
+  if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
   if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
@@ -3340,7 +3342,8 @@ const { U, uL, show, store, eg, raw, workNote } = A.U;
 const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
 const DEF = { before: '', move: '', rotate: '', circ: '', load1: '', load2: '', limit: '', s1: '', s2: '', s3: '', mw: '', tvd: '', pp: '', len: '', hole: '', od: '', cake: '', width: '', mud: '', margin: '', top: '', wash: '10', reserve: '25', pw: '', dose: '', each: '', every: '' };
-const D = () => Object.assign({}, DEF, S.job.stuck);
+const clean = (o) => { const r = Object.assign({}, DEF); Object.keys(DEF).forEach((k) => { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }; /* known fields only: 0.7.0 to 0.8.1 could store the sample time here */
+const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
 /* Records saved before 0.7.0 with turbulent annular flow carry the lower ECD of the printed formula. */
@@ -3420,7 +3423,8 @@ function save(id) {
   S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, stuckSnapshot: snap() });
   const cid = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = cid; touch(); S.notice = { screen: 'stuck', tab: id, text: 'Saved to results as ' + cid + '.' };
 }
-document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); });
+const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.st] === t.value))) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); };
+document.addEventListener('input', onType); document.addEventListener('change', onType);
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest ? ev.target.closest('[data-stact]') : null; if (!t) return; const k = t.dataset.stact;
   if (k === 'go') { document.getElementById('card_' + t.dataset.id).scrollIntoView({ block: 'start' }); return; }
@@ -3429,7 +3433,7 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.stuckStale = (rec) => JSON.stringify(Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) })) !== JSON.stringify(snap()); A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();
 
 /* Drilling Fluids App: UI part 9 (Lost circulation, M-I Chapter 14). Data in job.loss. */
@@ -3509,7 +3513,7 @@ function screen() {
 /* The same value can be on two cards, and blank boxes show values from other cards: keep them in step while typing. */
 function refresh(from) {
   PARTS.forEach((p) => { const e = document.getElementById('ls_' + p.id); if (e) e.innerHTML = result(p); }); const a = auto();
-  document.querySelectorAll('[data-ls]').forEach((e) => { if (e === from || e.tagName !== 'INPUT') return; const k = e.dataset.ls; if (from && from.dataset.ls === k) e.value = show(e.dataset.q, D()[k]); if ((k === 'conc' || k === 'place') && a[k] !== undefined) e.placeholder = 'auto: ' + raw(e.dataset.q, a[k]); });
+  document.querySelectorAll('[data-ls]').forEach((e) => { if (e === from || e.tagName !== 'INPUT') return; const k = e.dataset.ls; if (from && from.dataset.ls === k) e.value = show(e.dataset.q, D()[k]); if (k === 'conc' || k === 'place') e.placeholder = a[k] !== undefined ? 'auto: ' + raw(e.dataset.q, a[k]) : k === 'conc' ? eg('conc', 20) : 'zone top'; });
 }
 const FIELD = { vol: ['Volume lost', 'volume', 1, 'F'], min: ['Time, minutes', null, 0, 'F'], level: ['Static mud level', 'length', 0, 'F'], reserve: ['Spare mud', 'volume', 0, 'F'], tvd: ['Loss zone TVD', 'length', 0, 'F'], mw: ['Current mud weight', 'density', 2, 'F'], pp: ['Highest pore pressure, equivalent mud weight', 'density', 2, 'USER'], lvol: ['Light fluid to fill the annulus', 'volume', 1, 'F'], light: ['Light fluid weight', 'density', 2, 'F'], top: ['Loss zone top MD', 'length', 0, 'F'], bottom: ['Loss zone bottom MD', 'length', 0, 'F'], place: ['Pipe end MD', 'length', 0, 'F'], pill: ['Pill volume', 'volume', 1, 'USER'], conc: ['LCM concentration', 'conc', 1, 'USER'], gran: ['Granular parts, to 2 fibre and 1 flake', null, 1, 'TYPICAL'], sack: ['Sack size', 'mass', 0, 'USER'], perm: ['Permeability, md', null, 0, 'USER'], gunk: ['Slurry volume', 'volume', 1, 'USER'], fg: ['Fracture gradient', 'density', 2, 'USER'] };
 const USES = { sev: ['vol', 'min', 'level', 'reserve'], zone: ['tvd', 'mw', 'level', 'lvol', 'light', 'pp'], pill: ['pill', 'conc', 'top', 'bottom', 'place', 'gran', 'sack', 'perm'], gunk: ['gunk', 'top'], sq: ['tvd', 'mw', 'fg'] };
@@ -3522,7 +3526,8 @@ function save(id) {
   S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'loss', title: 'Losses: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 14' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, lossSnapshot: snap() });
   const c = S.job.calculations[S.job.calculations.length - 1]; if (id === 'pill') c.title = 'Losses: LCM pill'; S.selCalc = c.id; touch(); S.notice = { screen: 'loss', tab: id, text: 'Saved to results as ' + c.id + '.' };
 }
-document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ls === undefined) return; S.job.loss = Object.assign(D(), { [t.dataset.ls]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); if (t.dataset.ls === 'method') A.render(); else refresh(t); });
+const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ls === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.ls] === t.value))) return; S.job.loss = Object.assign(D(), { [t.dataset.ls]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); if (t.dataset.ls === 'method') A.render(); else refresh(t); };
+document.addEventListener('input', onType); document.addEventListener('change', onType);
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest ? ev.target.closest('[data-lsact]') : null; if (!t) return; const k = t.dataset.lsact;
   if (k === 'go') { document.getElementById('lcard_' + t.dataset.id).scrollIntoView({ block: 'start' }); return; }
@@ -3925,7 +3930,7 @@ function sampleScreen() {
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
-  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-st="1" value="' + esc(S.sampleTime) + '"></div>' +
+  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-stime="1" value="' + esc(S.sampleTime) + '"></div>' +
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
       '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
     card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
@@ -4156,6 +4161,7 @@ function sampleFromForm() {
 function saveSample() {
   const fields = sampleFromForm();
   if (!fields.MW) { setNotice('sample', 'Enter at least the mud weight before saving.', true); return render(); }
+  if (S.sampleTime && Number.isNaN(new Date(S.sampleTime).getTime())) { setNotice('sample', 'Enter a valid sample time, or clear it to use the time now.', true); return render(); }
   const time = S.sampleTime ? new Date(S.sampleTime).toISOString() : new Date().toISOString();
   if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Sample ' + s.n + ' updated. Calculations that used it are now marked STALE.'); S.sampleEdit = null; }
   else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); setNotice('sample', 'Sample ' + n + ' saved.'); }
@@ -4181,8 +4187,8 @@ function onClick(ev) {
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
-  else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persist(); }
-  else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persist(); }
+  else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persistBoth(); }
+  else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persistBoth(); }
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
@@ -4262,14 +4268,14 @@ function onInputEv(ev) {
   const t = ev.target;
   if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
-  else if (t.dataset.st) { S.sampleTime = t.value; }
+  else if (t.dataset.stime) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 }
 function onChangeEv(ev) {
   const t = ev.target;
   if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } if (/^con\./.test(t.dataset.reg) && S.conSampleId) S.conSampleId = null; }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
-  else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persist(); render(); }
+  else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persistBoth(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
   else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
@@ -4280,6 +4286,8 @@ function onChangeEv(ev) {
 }
 
 /* ---------- start-up ---------- */
+/* A unit switch changes the boxes of both workspaces, so save both. */
+async function persistBoth() { const o = S.mode === 'learning' ? 'field' : 'practice'; await persist(); await store.set('jobs:' + o, S.jobLists[o]); await store.set('job:' + o, S.jobs[o]); }
 async function init() {
   await store.init();
   S.prefs = (await store.get('prefs')) || { lastExport: {}, activeJob: {}, theme: 'light' };
