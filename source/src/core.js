@@ -1041,6 +1041,91 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
+/* ---------- contamination treatment, water-based mud (M-I Mud Manual, Chapter 4C) ----------
+   Factors come from molar masses, because Tables 2 and 3 of the manual contain decimal misprints (see docs/V6_PLAN_REVIEW.md). */
+const MGL_LBBBL = 1e-6 * C.M3_PER_BBL * 1000 / C.KG_PER_LB; // 1 mg/l in lb/bbl
+const MM = { Ca: 40.078, Mg: 24.305, S: 32.06, CO3: 60.008, HCO3: 61.016, lime: 74.092, gyp: 172.17, sodaash: 105.988, bicarb: 84.006, sapp: 221.94, citric: 210.14, citricA: 192.124, caustic: 39.997 };
+const REAGENTS = { bicarb: 'Sodium bicarbonate', sapp: 'SAPP (sodium acid pyrophosphate)', citric: 'Citric acid, monohydrate', citricA: 'Citric acid, anhydrous', sodaash: 'Soda ash', lime: 'Lime (calcium hydroxide)', gyp: 'Gypsum (CaSO4·2H2O)', caustic: 'Caustic soda', zno: 'Zinc oxide' };
+const CONTAM = {
+  cement: { name: 'Cement or lime', reagents: ['bicarb', 'sapp', 'citric', 'citricA'], signs: 'Signs: pH, Pm and Pf rise (Pm most), viscosity, gels and fluid loss rise.' },
+  gypsum: { name: 'Gypsum or anhydrite (calcium)', reagents: ['sodaash', 'sapp', 'bicarb'], signs: 'Signs: soluble calcium, viscosity, gels and fluid loss rise; pH and Pf may fall.' },
+  carbonate: { name: 'Carbonate or bicarbonate (CO2)', reagents: ['auto'], signs: 'Signs: high gels, Pf rises while pH stays the same, the gap between Pf and Mf grows.' },
+  magnesium: { name: 'Magnesium (hard water, seawater)', reagents: ['caustic'], signs: 'Signs: unstable yield point and fluid loss; hardness stays high after a soda ash treatment.' },
+  h2s: { name: 'Hydrogen sulfide (H2S)', reagents: ['zno'], signs: 'Signs: alkalinity falls, rotten-egg smell, mud or pipe turns black.' }
+};
+/* lb of pure product per lb of excess lime, and lb/bbl of pure product per mg/l of ion in the filtrate */
+const LIME_RATIO = { bicarb: MM.bicarb / MM.lime, sapp: MM.sapp / (2 * MM.lime), citric: 2 * MM.citric / (3 * MM.lime), citricA: 2 * MM.citricA / (3 * MM.lime) };
+const CA_RATIO = { sodaash: MM.sodaash / MM.Ca, sapp: MM.sapp / (2 * MM.Ca), bicarb: MM.bicarb / MM.Ca };
+const ZNO_FACTOR = 0.00091; // manual value (1 lb/bbl removes about 1,100 mg/l); 2 % above the molar ratio, kept because it is the safer side
+const SAPP_LIME_MANUAL = 1.150;
+function contamination(i) {
+  const e = [], w = [], T = CONTAM[i.type], nn = (x) => typeof x === 'number' && isFinite(x) && x >= 0;
+  if (!T) return result(['Choose the contaminant.'], w);
+  if (i.oilBased) return result(['These treatments are for water-based mud only. They do not apply to oil-based or synthetic mud.' + (i.type === 'h2s' ? ' H2S is just as toxic in oil-based mud and dissolves in the oil: follow the site H2S procedures.' : '')], w);
+  if (!pos(i.V)) e.push('Enter the active system volume. A treatment is never sized without it.');
+  const Fw = i.waterPct / 100; if (!(Fw > 0 && Fw <= 1)) e.push('Retort water must be above 0 and at most 100 %.');
+  const pur = (k) => { const p = i.purity && i.purity[k] != null ? i.purity[k] : 1; if (!(p > 0 && p <= 1)) e.push('The purity of ' + REAGENTS[k].toLowerCase() + ' must be above 0 and at most 100 %.'); return p; };
+  const doses = [], x = {};
+  const add = (k, pure) => { const p = pur(k), lb = pure / p, tot = lb * i.V, kg = tot * C.KG_PER_LB; doses.push({ key: k, name: REAGENTS[k], pure_lbPerBbl: pure, purity: p, lbPerBbl: lb, total_lb: tot, total_kg: kg, total_MT: kg / 1000, pack: packOf(kg, i.pack) }); };
+  const rg = T.reagents.includes(i.reagent) ? i.reagent : T.reagents[0];
+  if (i.type === 'cement') {
+    if (!nn(i.Pm) || !nn(i.Pf)) e.push('Enter Pm and Pf.');
+    if (e.length) return result(e, w);
+    const ex = 0.26 * (i.Pm - i.Pf * Fw); x.excessLime_lbPerBbl = Math.max(0, ex);
+    if (ex <= 0) w.push('No excess lime: Pm is not above Pf × water fraction. No treatment is calculated. Recheck Pm, Pf and the retort water.');
+    add(rg, x.excessLime_lbPerBbl * LIME_RATIO[rg]);
+    if (rg === 'sapp') { x.manualFactor_lbPerBbl = x.excessLime_lbPerBbl * SAPP_LIME_MANUAL / doses[0].purity; w.push('The factor 1.498 comes from the chemistry (1 SAPP removes 2 calcium). The manual prints 1.150, about 23 % less. Run a pilot test before treating the system.'); w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.'); }
+    if (rg === 'bicarb') w.push('Do not overtreat: extra bicarbonate causes carbonate contamination. Add part of the dose first, circulate, then test Pm, Pf and calcium again.');
+    if (rg !== 'bicarb') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
+    w.push('Do not use soda ash for cement: it raises the pH.'); w.push('In a lime mud the excess lime is there on purpose: treat only the increase.');
+    w.push('Above ' + UF('temp', 275, 0) + ' at the bottom of the hole, cement-contaminated mud can gel severely even when surface tests look normal.');
+  } else if (i.type === 'gypsum') {
+    const keep = i.CaLeave == null ? 150 : i.CaLeave;
+    if (!nn(i.Ca)) e.push('Enter the calcium of the filtrate.'); if (!nn(keep)) e.push('Calcium to leave cannot be negative.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = Math.max(0, i.Ca - keep); add(rg, x.removed_mgL * Fw * CA_RATIO[rg] * MGL_LBBBL);
+    if (!x.removed_mgL) w.push('Calcium is already at or below the level to leave. No treatment is calculated.');
+    if (keep < 150) w.push('Less than 150 mg/l calcium is left. The manual keeps 150 to 200 mg/l free calcium so that carbonates do not build up.');
+    if (rg === 'sapp') w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.');
+    if (rg === 'sapp') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
+    if (rg !== 'sapp') w.push('Do not overtreat: extra carbonate causes carbonate contamination.');
+    w.push('The calcium test must exclude magnesium: a total hardness reading makes the dose too high.'); w.push('While gypsum or anhydrite is still being drilled, calcium keeps entering: test and treat again, or let the mud carry the calcium.');
+  } else if (i.type === 'carbonate') {
+    const keep = i.CO3Leave == null ? 1200 : i.CO3Leave, h = i.HCO3 == null ? 0 : i.HCO3;
+    if (!nn(i.CO3)) e.push('Enter the carbonate (CO3) of the filtrate.'); if (!nn(h)) e.push('Bicarbonate cannot be negative.'); if (!nn(keep)) e.push('Carbonate to leave cannot be negative.');
+    if (!(i.pH >= 7 && i.pH <= 14)) e.push('Enter the pH (7 to 14). It decides between lime and gypsum.');
+    if (e.length) return result(e, w);
+    const c = Math.max(0, i.CO3 - keep) / MM.CO3, b = h / MM.HCO3, f = Fw * MGL_LBBBL; // millimoles per litre of filtrate
+    x.CO3_mmol = i.CO3 / MM.CO3; x.HCO3_mmol = b; x.removedCO3_mgL = c * MM.CO3;
+    if (i.pH < 10.3) { x.method = 'Lime (pH below 10.3)'; add('lime', (c + b) * MM.lime * f); }
+    else if (i.pH <= 11.3) { x.method = 'Lime and gypsum (pH 10.3 to 11.3)'; add('gyp', (c + b / 2) * MM.gyp * f); add('lime', b / 2 * MM.lime * f); }
+    else { x.method = 'Gypsum (pH above 11.3)'; add('gyp', (c + b) * MM.gyp * f); }
+    if (!(c + b)) w.push('Carbonate is at or below the level to leave. No treatment is calculated.');
+    if (h > 0 && !(i.pH < 10.3)) w.push('Bicarbonate only precipitates after it becomes carbonate: keep the pH between 10.3 and 11.3.');
+    w.push('Add the treatment in several parts over several circulations, and keep 150 to 200 mg/l free calcium.'); w.push('Use a pH meter, not paper. Garrett Gas Train results are total carbonate as CO3: enter them as carbonate and leave bicarbonate empty.');
+    w.push('Do not let the pH fall to 10 or below: carbonate turns back into bicarbonate and the gels return.');
+  } else if (i.type === 'magnesium') {
+    if (!nn(i.Mg)) e.push('Enter the magnesium of the filtrate.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = i.Mg; add('caustic', i.Mg * Fw * 2 * MM.caustic / MM.Mg * MGL_LBBBL);
+    w.push('For small amounts only, such as seawater. Do not use caustic soda for massive magnesium contamination, such as carnallite: the precipitate thickens the mud severely.');
+    w.push('Enter magnesium only, not total hardness: this factor would overdose calcium by about 65 %. Treat calcium separately with soda ash.'); w.push('Hold the pH at about 11 so that the magnesium does not dissolve again. Caustic soda needed to raise the pH itself is extra.');
+    w.push('Caustic soda burns and gives off heat: add it slowly with full protection.');
+  } else {
+    if (!nn(i.S)) e.push('Enter the soluble sulfides of the filtrate.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = i.S; add('zno', i.S * Fw * ZNO_FACTOR);
+    w.push('H2S is toxic and can kill. Follow the site H2S procedures and protect people first. This calculation covers the mud treatment only.');
+    w.push('Before the zinc treatment, raise the pH to 11.5 to 12 with caustic soda and buffer it with lime. Never let the pH fall below 10.5.');
+    w.push('This is the minimum for the sulfides measured. Always keep an excess of scavenger in the mud and test again after each circulation.');
+    w.push('If H2S is still entering from the formation, this dose is not enough: follow the well-control procedures.'); w.push('Check the local environmental rules before using any zinc compound.');
+  }
+  if (e.length) return result(e, w);
+  x.dose1_lbPerBbl = doses[0].lbPerBbl; x.total1_MT = doses[0].total_MT; if (doses[1]) { x.dose2_lbPerBbl = doses[1].lbPerBbl; x.total2_MT = doses[1].total_MT; }
+  w.push('Confirm the dose with a pilot test. Doses assume pure product unless you enter the purity.');
+  return result(e, w, { type: 'contamination.' + i.type, reagent: rg, safety: SAFETY_LAB, r: Object.assign(x, { contaminant: T.name, waterFraction: Fw, sysVol_bbl: i.V, doses }) });
+}
+
 /* ---------- PDF writer (A4, built-in Helvetica, no library and no print service) ---------- */
 const PDF_W = {
   R: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
@@ -1092,6 +1177,6 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

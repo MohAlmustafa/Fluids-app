@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.6.2 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.6.3 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,14 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.6.3 (Contamination treatment)
+- New Mud math tab, Contamination, for water-based mud: cement or lime, gypsum or anhydrite, carbonate or bicarbonate, magnesium, and hydrogen sulfide. Gives the dose, total and sacks, with purity.
+- Method: M-I Mud Manual Chapter 4C. Factors are calculated from molar masses because Tables 2 and 3 of the manual contain misprints. The two carbonate examples on pages 4C.12 and 4C.13 are reproduced.
+- Carbonate: the pH decides between lime (below 10.3), lime and gypsum (10.3 to 11.3) and gypsum (above 11.3); 1,200 mg/l carbonate is left in the mud. Calcium: 150 mg/l is left. Both can be changed.
+- SAPP for cement uses 1.498 lb per lb of excess lime (chemistry); the printed 1.150 is shown beside it.
+- Refuses oil-based and synthetic mud, and does not run without the active volume. Not included: caustic soda or lime needed to raise the pH, and carbonate from Pf and pH charts (enter the measured carbonate).
+- Bumped service worker cache to dfapp-v0.6.3.
 
 CHANGES IN 0.6.2 (PDF without the print service)
 - The PDF button now creates the PDF file in the app and downloads it. It no longer opens the device print dialog, which crashed on an Android phone ("Print Spooler keeps stopping"). To print, open the PDF.

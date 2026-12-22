@@ -25,7 +25,7 @@ Baseline: v0.5.2 (commit 2a756c8). Standing rules still apply: no operator, comp
 
 Flag these rows in the app help text and keep them in the table workbook next to the other flagged rows. The stoichiometric basis for the first-principles values is TYPICAL (pure product); say so, and let the user enter product purity.
 
-3. **Graphical charts (lime/gyp for pH adjustment in carbonate treatment, pp. 4C.12-4C.14) cannot be digitised reliably.** Implement only the table factors and the excess-lime equation; do not approximate the charts.
+3. **Graphical charts (lime/gyp for pH adjustment in carbonate treatment, pp. 4C.12-4C.14) cannot be digitised reliably.** Implement only the table factors and the excess-lime equation; do not approximate the charts. **Update, 0.6.3:** the pH and Pf reading is still not digitised (the user enters measured carbonate), but the dose scales of the charts follow simple chemistry after leaving 20 mmol/l of carbonate, and the app reproduces both printed examples.
 4. **Product names.** Table 2 uses brand names (SULF-X etc.). Use generic names (zinc oxide, SAPP, sodium bicarbonate, soda ash, caustic soda, gypsum, lime, citric acid) so the report stays neutral.
 5. **Needs from the mud sample:** Fw (retort water fraction), Pm, Pf, Mf, Ca, Cl. Stale-sample warning must apply. Treatments are active-volume based: require system volume, never a flat sack count.
 
@@ -92,4 +92,4 @@ Rules:
 
 ## 8. Release order
 
-0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination -> 0.6.4 inventory and cost -> 0.6.5 daily mud report. One screen-test and saved-data migration run per release.
+0.6.0 units only (**DONE 22 Dec**) -> 0.6.1 bromide and formate brines (**DONE 22 Dec**) -> 0.6.2 PDF without the print service (**DONE 22 Dec**) -> 0.6.3 contamination (**DONE 22 Dec**) -> 0.6.4 inventory and cost -> 0.6.5 daily mud report. One screen-test and saved-data migration run per release.

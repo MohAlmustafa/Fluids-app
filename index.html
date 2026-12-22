@@ -1293,6 +1293,91 @@ function pilotTest(i) {
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
 
+/* ---------- contamination treatment, water-based mud (M-I Mud Manual, Chapter 4C) ----------
+   Factors come from molar masses, because Tables 2 and 3 of the manual contain decimal misprints (see docs/V6_PLAN_REVIEW.md). */
+const MGL_LBBBL = 1e-6 * C.M3_PER_BBL * 1000 / C.KG_PER_LB; // 1 mg/l in lb/bbl
+const MM = { Ca: 40.078, Mg: 24.305, S: 32.06, CO3: 60.008, HCO3: 61.016, lime: 74.092, gyp: 172.17, sodaash: 105.988, bicarb: 84.006, sapp: 221.94, citric: 210.14, citricA: 192.124, caustic: 39.997 };
+const REAGENTS = { bicarb: 'Sodium bicarbonate', sapp: 'SAPP (sodium acid pyrophosphate)', citric: 'Citric acid, monohydrate', citricA: 'Citric acid, anhydrous', sodaash: 'Soda ash', lime: 'Lime (calcium hydroxide)', gyp: 'Gypsum (CaSO4·2H2O)', caustic: 'Caustic soda', zno: 'Zinc oxide' };
+const CONTAM = {
+  cement: { name: 'Cement or lime', reagents: ['bicarb', 'sapp', 'citric', 'citricA'], signs: 'Signs: pH, Pm and Pf rise (Pm most), viscosity, gels and fluid loss rise.' },
+  gypsum: { name: 'Gypsum or anhydrite (calcium)', reagents: ['sodaash', 'sapp', 'bicarb'], signs: 'Signs: soluble calcium, viscosity, gels and fluid loss rise; pH and Pf may fall.' },
+  carbonate: { name: 'Carbonate or bicarbonate (CO2)', reagents: ['auto'], signs: 'Signs: high gels, Pf rises while pH stays the same, the gap between Pf and Mf grows.' },
+  magnesium: { name: 'Magnesium (hard water, seawater)', reagents: ['caustic'], signs: 'Signs: unstable yield point and fluid loss; hardness stays high after a soda ash treatment.' },
+  h2s: { name: 'Hydrogen sulfide (H2S)', reagents: ['zno'], signs: 'Signs: alkalinity falls, rotten-egg smell, mud or pipe turns black.' }
+};
+/* lb of pure product per lb of excess lime, and lb/bbl of pure product per mg/l of ion in the filtrate */
+const LIME_RATIO = { bicarb: MM.bicarb / MM.lime, sapp: MM.sapp / (2 * MM.lime), citric: 2 * MM.citric / (3 * MM.lime), citricA: 2 * MM.citricA / (3 * MM.lime) };
+const CA_RATIO = { sodaash: MM.sodaash / MM.Ca, sapp: MM.sapp / (2 * MM.Ca), bicarb: MM.bicarb / MM.Ca };
+const ZNO_FACTOR = 0.00091; // manual value (1 lb/bbl removes about 1,100 mg/l); 2 % above the molar ratio, kept because it is the safer side
+const SAPP_LIME_MANUAL = 1.150;
+function contamination(i) {
+  const e = [], w = [], T = CONTAM[i.type], nn = (x) => typeof x === 'number' && isFinite(x) && x >= 0;
+  if (!T) return result(['Choose the contaminant.'], w);
+  if (i.oilBased) return result(['These treatments are for water-based mud only. They do not apply to oil-based or synthetic mud.' + (i.type === 'h2s' ? ' H2S is just as toxic in oil-based mud and dissolves in the oil: follow the site H2S procedures.' : '')], w);
+  if (!pos(i.V)) e.push('Enter the active system volume. A treatment is never sized without it.');
+  const Fw = i.waterPct / 100; if (!(Fw > 0 && Fw <= 1)) e.push('Retort water must be above 0 and at most 100 %.');
+  const pur = (k) => { const p = i.purity && i.purity[k] != null ? i.purity[k] : 1; if (!(p > 0 && p <= 1)) e.push('The purity of ' + REAGENTS[k].toLowerCase() + ' must be above 0 and at most 100 %.'); return p; };
+  const doses = [], x = {};
+  const add = (k, pure) => { const p = pur(k), lb = pure / p, tot = lb * i.V, kg = tot * C.KG_PER_LB; doses.push({ key: k, name: REAGENTS[k], pure_lbPerBbl: pure, purity: p, lbPerBbl: lb, total_lb: tot, total_kg: kg, total_MT: kg / 1000, pack: packOf(kg, i.pack) }); };
+  const rg = T.reagents.includes(i.reagent) ? i.reagent : T.reagents[0];
+  if (i.type === 'cement') {
+    if (!nn(i.Pm) || !nn(i.Pf)) e.push('Enter Pm and Pf.');
+    if (e.length) return result(e, w);
+    const ex = 0.26 * (i.Pm - i.Pf * Fw); x.excessLime_lbPerBbl = Math.max(0, ex);
+    if (ex <= 0) w.push('No excess lime: Pm is not above Pf × water fraction. No treatment is calculated. Recheck Pm, Pf and the retort water.');
+    add(rg, x.excessLime_lbPerBbl * LIME_RATIO[rg]);
+    if (rg === 'sapp') { x.manualFactor_lbPerBbl = x.excessLime_lbPerBbl * SAPP_LIME_MANUAL / doses[0].purity; w.push('The factor 1.498 comes from the chemistry (1 SAPP removes 2 calcium). The manual prints 1.150, about 23 % less. Run a pilot test before treating the system.'); w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.'); }
+    if (rg === 'bicarb') w.push('Do not overtreat: extra bicarbonate causes carbonate contamination. Add part of the dose first, circulate, then test Pm, Pf and calcium again.');
+    if (rg !== 'bicarb') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
+    w.push('Do not use soda ash for cement: it raises the pH.'); w.push('In a lime mud the excess lime is there on purpose: treat only the increase.');
+    w.push('Above ' + UF('temp', 275, 0) + ' at the bottom of the hole, cement-contaminated mud can gel severely even when surface tests look normal.');
+  } else if (i.type === 'gypsum') {
+    const keep = i.CaLeave == null ? 150 : i.CaLeave;
+    if (!nn(i.Ca)) e.push('Enter the calcium of the filtrate.'); if (!nn(keep)) e.push('Calcium to leave cannot be negative.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = Math.max(0, i.Ca - keep); add(rg, x.removed_mgL * Fw * CA_RATIO[rg] * MGL_LBBBL);
+    if (!x.removed_mgL) w.push('Calcium is already at or below the level to leave. No treatment is calculated.');
+    if (keep < 150) w.push('Less than 150 mg/l calcium is left. The manual keeps 150 to 200 mg/l free calcium so that carbonates do not build up.');
+    if (rg === 'sapp') w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.');
+    if (rg === 'sapp') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
+    if (rg !== 'sapp') w.push('Do not overtreat: extra carbonate causes carbonate contamination.');
+    w.push('The calcium test must exclude magnesium: a total hardness reading makes the dose too high.'); w.push('While gypsum or anhydrite is still being drilled, calcium keeps entering: test and treat again, or let the mud carry the calcium.');
+  } else if (i.type === 'carbonate') {
+    const keep = i.CO3Leave == null ? 1200 : i.CO3Leave, h = i.HCO3 == null ? 0 : i.HCO3;
+    if (!nn(i.CO3)) e.push('Enter the carbonate (CO3) of the filtrate.'); if (!nn(h)) e.push('Bicarbonate cannot be negative.'); if (!nn(keep)) e.push('Carbonate to leave cannot be negative.');
+    if (!(i.pH >= 7 && i.pH <= 14)) e.push('Enter the pH (7 to 14). It decides between lime and gypsum.');
+    if (e.length) return result(e, w);
+    const c = Math.max(0, i.CO3 - keep) / MM.CO3, b = h / MM.HCO3, f = Fw * MGL_LBBBL; // millimoles per litre of filtrate
+    x.CO3_mmol = i.CO3 / MM.CO3; x.HCO3_mmol = b; x.removedCO3_mgL = c * MM.CO3;
+    if (i.pH < 10.3) { x.method = 'Lime (pH below 10.3)'; add('lime', (c + b) * MM.lime * f); }
+    else if (i.pH <= 11.3) { x.method = 'Lime and gypsum (pH 10.3 to 11.3)'; add('gyp', (c + b / 2) * MM.gyp * f); add('lime', b / 2 * MM.lime * f); }
+    else { x.method = 'Gypsum (pH above 11.3)'; add('gyp', (c + b) * MM.gyp * f); }
+    if (!(c + b)) w.push('Carbonate is at or below the level to leave. No treatment is calculated.');
+    if (h > 0 && !(i.pH < 10.3)) w.push('Bicarbonate only precipitates after it becomes carbonate: keep the pH between 10.3 and 11.3.');
+    w.push('Add the treatment in several parts over several circulations, and keep 150 to 200 mg/l free calcium.'); w.push('Use a pH meter, not paper. Garrett Gas Train results are total carbonate as CO3: enter them as carbonate and leave bicarbonate empty.');
+    w.push('Do not let the pH fall to 10 or below: carbonate turns back into bicarbonate and the gels return.');
+  } else if (i.type === 'magnesium') {
+    if (!nn(i.Mg)) e.push('Enter the magnesium of the filtrate.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = i.Mg; add('caustic', i.Mg * Fw * 2 * MM.caustic / MM.Mg * MGL_LBBBL);
+    w.push('For small amounts only, such as seawater. Do not use caustic soda for massive magnesium contamination, such as carnallite: the precipitate thickens the mud severely.');
+    w.push('Enter magnesium only, not total hardness: this factor would overdose calcium by about 65 %. Treat calcium separately with soda ash.'); w.push('Hold the pH at about 11 so that the magnesium does not dissolve again. Caustic soda needed to raise the pH itself is extra.');
+    w.push('Caustic soda burns and gives off heat: add it slowly with full protection.');
+  } else {
+    if (!nn(i.S)) e.push('Enter the soluble sulfides of the filtrate.');
+    if (e.length) return result(e, w);
+    x.removed_mgL = i.S; add('zno', i.S * Fw * ZNO_FACTOR);
+    w.push('H2S is toxic and can kill. Follow the site H2S procedures and protect people first. This calculation covers the mud treatment only.');
+    w.push('Before the zinc treatment, raise the pH to 11.5 to 12 with caustic soda and buffer it with lime. Never let the pH fall below 10.5.');
+    w.push('This is the minimum for the sulfides measured. Always keep an excess of scavenger in the mud and test again after each circulation.');
+    w.push('If H2S is still entering from the formation, this dose is not enough: follow the well-control procedures.'); w.push('Check the local environmental rules before using any zinc compound.');
+  }
+  if (e.length) return result(e, w);
+  x.dose1_lbPerBbl = doses[0].lbPerBbl; x.total1_MT = doses[0].total_MT; if (doses[1]) { x.dose2_lbPerBbl = doses[1].lbPerBbl; x.total2_MT = doses[1].total_MT; }
+  w.push('Confirm the dose with a pilot test. Doses assume pure product unless you enter the purity.');
+  return result(e, w, { type: 'contamination.' + i.type, reagent: rg, safety: SAFETY_LAB, r: Object.assign(x, { contaminant: T.name, waterFraction: Fw, sysVol_bbl: i.V, doses }) });
+}
+
 /* ---------- PDF writer (A4, built-in Helvetica, no library and no print service) ---------- */
 const PDF_W = {
   R: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
@@ -1344,7 +1429,7 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1352,7 +1437,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.6.2';
+const APP_VERSION = '0.6.3';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1457,12 +1542,25 @@ const FIELDS = {
   'owr.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Current retort water' },
   'owr.target': { q: 'pct', u: '%', label: 'TARGET', name: 'Target oil % (OWR)', def: 80 },
   'owr.cacl2': { q: 'pct', u: '%', label: 'TARGET', name: 'Target CaCl2 WPS (% w/w)', def: 25 },
+  'con.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  'con.Pm': { q: 'none', u: 'mL', label: 'L', name: 'Pm (whole mud)' },
+  'con.Pf': { q: 'none', u: 'mL', label: 'L', name: 'Pf (filtrate)' },
+  'con.pH': { q: 'none', u: '', label: 'L', name: 'pH' },
+  'con.Ca': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Calcium in filtrate' },
+  'con.CaLeave': { q: 'chloride', u: 'mg/l', label: 'STANDARD', name: 'Calcium to leave', def: 150, std: true },
+  'con.CO3': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Carbonate (CO3) in filtrate' },
+  'con.CO3Leave': { q: 'chloride', u: 'mg/l', label: 'STANDARD', name: 'Carbonate to leave', def: 1200, std: true },
+  'con.HCO3': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Bicarbonate (HCO3) in filtrate' },
+  'con.Mg': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Magnesium in filtrate' },
+  'con.S': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Soluble sulfides in filtrate' },
   'pilot.amt': { q: 'none', u: 'g', label: 'L', name: 'Lab addition' },
   'pilot.labVol': { q: 'none', u: 'mL', label: 'STANDARD', name: 'Lab sample volume', def: 350, std: true }
 };
 
+Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%', label: 'STANDARD', name: 'Purity, ' + DF.REAGENTS[k].toLowerCase().replace(/ \(.*/, '').replace('sapp', 'SAPP'), def: 100, std: true }; });
+
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, conSampleId: null, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false,
   labTimer: { running: false, remain: 0, total: 0, label: '', done: false } };
@@ -1814,6 +1912,36 @@ const TABS = {
         : 'gal/bbl = 42 × ' + fmt(x.labAmt, 2) + ' ÷ ' + fmt(x.labVol_mL, 0) + ' = ' + fmt(x.galPerBbl, 4) + ' gal/bbl\n% v/v = 100 × ' + fmt(x.labAmt, 2) + ' ÷ ' + fmt(x.labVol_mL, 0) + ' = ' + fmt(x.volPct, 3) + ' %';
     }
   },
+  contam: {
+    name: 'Contamination', get title() { return 'Contamination: ' + DF.CONTAM[S.conType].name.toLowerCase().replace('co2', 'CO2').replace('h2s', 'H2S'); }, pack: 'sack',
+    desc: 'Chemical needed to treat a contaminant in water-based mud. Method: M-I Mud Manual, Chapter 4C; factors are taken from the chemistry because the printed tables contain misprints.',
+    inputs: () => ({ cement: ['con.Pm', 'con.Pf'], gypsum: ['con.Ca', 'con.CaLeave'], carbonate: ['con.pH', 'con.CO3', 'con.HCO3', 'con.CO3Leave'], magnesium: ['con.Mg'], h2s: ['con.S'] }[S.conType]),
+    reagent: () => { const L = DF.CONTAM[S.conType].reagents; return L.includes(S.conReagent[S.conType]) ? S.conReagent[S.conType] : L[0]; },
+    products() { if (S.conType !== 'carbonate') return [this.reagent()]; const p = val('con.pH'); return p === undefined ? ['lime', 'gyp'] : p < 10.3 ? ['lime'] : p <= 11.3 ? ['gyp', 'lime'] : ['gyp']; },
+    ids() { return ['V1', 'con.water'].concat(this.inputs(), this.products().map((k) => 'pur.' + k)); },
+    req() { return this.ids().filter((i) => i !== 'con.HCO3'); },
+    run() {
+      const purity = {}; Object.keys(DF.REAGENTS).forEach((k) => { purity[k] = val('pur.' + k) === undefined ? NaN : val('pur.' + k) / 100; });
+      return DF.contamination({ type: S.conType, reagent: this.reagent(), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic', V: val('V1'), waterPct: val('con.water'), Pm: val('con.Pm'), Pf: val('con.Pf'), pH: val('con.pH'),
+        Ca: val('con.Ca'), CaLeave: val('con.CaLeave'), CO3: val('con.CO3'), HCO3: val('con.HCO3'), CO3Leave: val('con.CO3Leave'), Mg: val('con.Mg'), S: val('con.S'), purity, pack: { size: entry('pack.sack').v, unit: 'lb' } });
+    },
+    head: (r) => ({ big: r.r.doses.map((d) => U('conc', d.lbPerBbl, 3)).join(' + '), note: r.r.doses.map((d) => d.name.replace(/ \(.*/, '').toLowerCase().replace('sapp', 'SAPP')).join(' + ') + ' per ' + perVol() + ' of mud' }),
+    rows: (r) => { const x = r.r, o = [];
+      if (x.excessLime_lbPerBbl != null) o.push(['Excess lime, 0.26 × (Pm − Pf × water fraction)', U('conc', x.excessLime_lbPerBbl, 3)]);
+      if (x.method) o.push(['Method from the pH', x.method], ['Carbonate to remove', fmt(x.removedCO3_mgL, 0) + ' mg/l'], ['Measured carbonate / bicarbonate', fmt(x.CO3_mmol, 1) + ' / ' + fmt(x.HCO3_mmol, 1) + ' mmol/l']);
+      if (x.removed_mgL != null) o.push(['Ion to remove from the filtrate', fmt(x.removed_mgL, 0) + ' mg/l']);
+      x.doses.forEach((d) => { const n = d.name.replace(/ \(.*/, ''); if (x.doses.length > 1) o.push([n + ' dose', U('conc', d.lbPerBbl, 3)]); o.push(['Total ' + n, fmt(d.total_kg, 0) + ' kg (' + fmt(d.total_lb, 0) + ' lb)']); if (d.pack) o.push(['Sacks of ' + n + ' (' + packText('sack') + '), rounded up', String(d.pack.count)]); });
+      if (x.manualFactor_lbPerBbl != null) o.push(['For comparison, with the printed manual factor 1.150', U('conc', x.manualFactor_lbPerBbl, 3)]);
+      return o; },
+    diff: [['Dose, first product (lb/bbl)', 'dose1_lbPerBbl', 3], ['Total, first product (MT)', 'total1_MT', 3], ['Dose, second product (lb/bbl)', 'dose2_lbPerBbl', 3], ['Total, second product (MT)', 'total2_MT', 3]],
+    work(r) { const x = r.r, F = x.waterFraction, K = '0.00035051', d = x.doses, end = d.map((q) => q.name.replace(/ \(.*/, '') + ': ' + fmt(q.pure_lbPerBbl, 4) + ' lb/bbl pure ÷ ' + fmt(q.purity, 2) + ' = ' + fmt(q.lbPerBbl, 4) + ' lb/bbl × ' + fmt(x.sysVol_bbl, 1) + ' bbl = ' + fmt(q.total_lb, 1) + ' lb').join('\n');
+      const ratio = { sodaash: '105.99 ÷ 40.08', sapp: '221.94 ÷ (2 × 40.08)', bicarb: '84.01 ÷ 40.08' }, lr = { bicarb: '84.01 ÷ 74.09', sapp: '221.94 ÷ (2 × 74.09)', citric: '2 × 210.14 ÷ (3 × 74.09)', citricA: '2 × 192.12 ÷ (3 × 74.09)' };
+      const h = S.conType === 'cement' ? 'Excess lime = 0.26 × (' + fmt(val('con.Pm'), 2) + ' − ' + fmt(val('con.Pf'), 2) + ' × ' + fmt(F, 2) + ') = ' + fmt(x.excessLime_lbPerBbl, 4) + ' lb/bbl\nProduct per lb of lime = ' + lr[d[0].key]
+        : S.conType === 'gypsum' ? 'Calcium to remove = ' + fmt(val('con.Ca'), 0) + ' − ' + fmt(val('con.CaLeave'), 0) + ' = ' + fmt(x.removed_mgL, 0) + ' mg/l\nDose = mg/l × ' + fmt(F, 2) + ' × ' + ratio[d[0].key] + ' × ' + K
+        : S.conType === 'carbonate' ? 'Carbonate to remove = ' + fmt(x.removedCO3_mgL, 0) + ' mg/l = ' + fmt(x.removedCO3_mgL / 60.008, 2) + ' mmol/l; bicarbonate = ' + fmt(x.HCO3_mmol, 2) + ' mmol/l\n' + x.method + '\nLime alone: 1 lime per carbonate and per bicarbonate. Lime and gypsum: 1 gypsum per carbonate, half lime and half gypsum per bicarbonate, which keeps the pH steady.\nDose = mmol/l × molar mass (lime 74.09, gypsum 172.17) × ' + fmt(F, 2) + ' × ' + K
+        : S.conType === 'magnesium' ? 'Dose = ' + fmt(x.removed_mgL, 0) + ' mg/l × ' + fmt(F, 2) + ' × (2 × 40.00 ÷ 24.31) × ' + K : 'Dose = ' + fmt(x.removed_mgL, 0) + ' mg/l × ' + fmt(F, 2) + ' × 0.00091 (manual factor)';
+      return h + '\n' + end; }
+  },
   solids: {
     name: 'Solids analysis', title: 'Solids analysis', table: false,
     ids: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.solids', 'sol.rhoOil', 'sol.rhoLGS', S.hgsMode === 'override' ? 'sol.rhoHGSo' : 'sg', 'sol.MBT', 'sol.cecDS', 'sol.cecB'],
@@ -1866,7 +1994,7 @@ function isStale(rec) {
 function build(tab, res) {
   const T = TABS[tab];
   const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
-  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : undefined)), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : (tab === 'contam' ? S.conType + ':' + TABS.contam.reagent() : undefined))), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
     inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.saltSource(tab === 'brine' ? S.brineSalt : saltKey()) } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
@@ -1877,11 +2005,11 @@ function saveCalc(tab) {
   S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
 }
 function withContext(rec, fn) {
-  const keep = { m: S.mixMode, sl: S.slugMode, pl: S.pilotMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt };
+  const keep = { m: S.mixMode, sl: S.slugMode, pl: S.pilotMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt, ct: S.conType, cr: S.conReagent };
   if (rec.agent) S.agent = rec.agent; else if (rec.packKind === 'barite') S.agent = 'barite'; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
-  if (rec.mode) { if (rec.tab === 'slug') S.slugMode = rec.mode; else if (rec.tab === 'pilot') S.pilotMode = rec.mode; else S.mixMode = rec.mode; }
+  if (rec.mode) { if (rec.tab === 'slug') S.slugMode = rec.mode; else if (rec.tab === 'pilot') S.pilotMode = rec.mode; else if (rec.tab === 'contam') { const m = rec.mode.split(':'); S.conType = m[0]; S.conReagent = Object.assign({}, S.conReagent, { [m[0]]: m[1] }); } else S.mixMode = rec.mode; }
   if (rec.packKind && rec.packKind !== 'salt') S.packChoice = (rec.packKind === 'sack' || rec.packKind === 'none') ? rec.packKind : 'bag'; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
-  try { return fn(); } finally { S.mixMode = keep.m; S.slugMode = keep.sl; S.pilotMode = keep.pl; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; }
+  try { return fn(); } finally { S.mixMode = keep.m; S.slugMode = keep.sl; S.pilotMode = keep.pl; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; S.conType = keep.ct; S.conReagent = keep.cr; }
 }
 function previewRecompute(rec) {
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
@@ -3338,6 +3466,17 @@ function mudScreen() {
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
       '<div class="two">' + field('W1', 'Current mud weight (optional)') + field('sol.rhoOil', 'Base oil density') + '</div>';
+  } else if (S.tab === 'contam') {
+    const K = DF.CONTAM[S.conType], smp = S.conSampleId ? S.job.samples.find((x) => x.id === S.conSampleId) : null, ag = smp ? A.ageText(smp) : null;
+    inputs += '<div class="fld"><label class="lab" for="conType">Contaminant</label><select class="sel-lg" id="conType" data-contype="1">' + Object.keys(DF.CONTAM).map((k) => '<option value="' + k + '"' + (S.conType === k ? ' selected' : '') + '>' + esc(DF.CONTAM[k].name) + '</option>').join('') + '</select><div class="cap">' + esc(K.signs) + '</div></div>' +
+      (S.job.mud.type === 'water' || S.job.mud.type === 'brine' ? '' : warnBox('This job is set to oil-based or synthetic mud. These treatments are for water-based mud only.')) +
+      (S.job.samples.length && ['cement', 'gypsum', 'carbonate'].includes(S.conType) ? '<div class="btns"><button class="btn btn-2 sm" data-act="consample">Fill from latest sample</button></div>' : '') +
+      (ag ? '<div class="chip" style="align-self:flex-start">Filled from ' + esc(ag.txt) + '</div>' + (ag.cls ? warnBox('This sample is ' + fmt(ag.h, 0) + ' hours old. ' + (ag.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+      '<div class="two">' + field('V1', 'Active system volume') + field('con.water') + T.inputs().map((i) => field(i, undefined, i === 'con.HCO3' ? { ph: 'optional' } : undefined)).join('') + '</div>' +
+      (S.conType === 'gypsum' ? '<div class="cap">The manual keeps 150 to 200 mg/l free calcium in the mud.</div>' : S.conType === 'carbonate' ? '<div class="cap">The manual leaves 20 mmol/l (1,200 mg/l) of carbonate in the mud. The pH decides between lime and gypsum.</div>' : S.conType === 'cement' ? '<div class="cap">Pm and Pf in mL of 0.02 N sulfuric acid per mL.</div>' : '') +
+      (K.reagents.length > 1 ? '<div class="fld"><label class="lab" for="conReagent">Treatment product</label><select class="sel-lg" id="conReagent" data-conreagent="1">' + K.reagents.map((k) => '<option value="' + k + '"' + (T.reagent() === k ? ' selected' : '') + '>' + esc(DF.REAGENTS[k]) + '</option>').join('') + '</select></div>' : '') +
+      '<div class="two" id="conPurity">' + T.products().map((k) => field('pur.' + k)).join('') + '</div><div class="note">Sack size: ' + esc(entry('pack.sack').text + ' ' + entry('pack.sack').u) + ' (set on Job setup). Use the purity from the product data sheet.</div>' +
+      why('The test gives milligrams of the contaminant per litre of filtrate. Multiplying by the water fraction gives the amount in the whole mud, and the molar masses give the product that reacts with it.');
   } else if (S.tab === 'pilot') {
     inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.pilotMode === 'dry' ? 'on' : '') + '" data-act="pilotmode" data-m="dry" role="button" tabindex="0">Dry additive (g)</span><span class="' + (S.pilotMode === 'liquid' ? 'on' : '') + '" data-act="pilotmode" data-m="liquid" role="button" tabindex="0">Liquid additive (mL)</span></div>' +
       '<div class="two">' + field('pilot.amt', S.pilotMode === 'liquid' ? 'Lab addition (mL)' : 'Lab addition (g)') + field('pilot.labVol', 'Lab sample volume (mL)') + '</div>' +
@@ -3399,7 +3538,7 @@ function resultsScreen() {
 function render() {
   const keepScroll = window.scrollY;
   const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
-  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
+  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }
 function renderResultsPanel() {
@@ -3452,7 +3591,7 @@ async function importJob(file) {
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
-    UN.apply(obj); S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    UN.apply(obj); S.job = obj; S.jobs[w] = obj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
   } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
 }
@@ -3478,7 +3617,7 @@ function loadSampleForm(id) {
 function clearSampleForm() { S.sampleEdit = null; S.sampleTime = ''; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
 function switchMode(m) {
   if (m === S.mode) return; S.jobs[ws()] = S.job; persist();
-  S.mode = m; S.job = S.jobs[ws()]; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
+  S.mode = m; S.job = S.jobs[ws()]; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
 }
 function loadPractice(id) {
   const p = PRACTICE.find((x) => x.id === id); if (!p) return;
@@ -3495,17 +3634,17 @@ function onClick(ev) {
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
-    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
+    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
   } else if (a === 'addjob') {
     const w = ws(), nj = newJob(learning() ? 'practice' : 'job');
-    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Started a new ' + (learning() ? 'practice ' : '') + 'job. Previous jobs remain in Saved jobs.'); persist();
   } else if (a === 'clonejob') {
     const w = ws(), copy = JSON.parse(JSON.stringify(S.job)), now = new Date().toISOString();
     copy.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     copy.created = now; copy.modified = now;
     copy.label = (copy.label || (learning() ? 'PRACTICE' : 'JOB')) + ' (copy)';
-    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Cloned current job as "' + copy.label + '".'); persist();
   } else if (a === 'deljob') {
     const w = ws(), list = S.jobLists[w] || [], idx = list.findIndex((j) => j.id === t.dataset.id);
@@ -3514,7 +3653,7 @@ function onClick(ev) {
     if (!window.confirm('Delete saved job "' + lbl + '" from this device? Export it first if you need a copy.')) return;
     const wasActive = S.job && S.job.id === list[idx].id;
     list.splice(idx, 1);
-    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
+    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
     setNotice('job', 'Deleted "' + lbl + '".'); persist();
   }
   else if (a === 'tab') { S.tab = t.dataset.tab; if ((S.tab === 'dump' || S.tab === 'slug') && A.isSalt()) S.agent = 'barite'; }
@@ -3531,6 +3670,9 @@ function onClick(ev) {
       if (s.fields.water && Number.isFinite(s.fields.water.v)) setValue('owr.water', s.fields.water.v, '% v/v');
       if (s.fields.MW && Number.isFinite(s.fields.MW.v)) setValue('W1', s.fields.MW.v, 'ppg');
     }
+  } else if (a === 'consample') {
+    const s = S.job.samples[S.job.samples.length - 1], map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
+    if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); else { onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
   } else if (a === 'fann2pvyp') {
     const r6 = val('s.r600'), r3 = val('s.r300');
     if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
@@ -3555,7 +3697,7 @@ function onClick(ev) {
   else if (a === 'exportxlsx') return exportXlsx();
   else if (a === 'exportpdf') return exportPdf();
   else if (a === 'importjob') return $('#importFile').click();
-  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
+  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
   render();
 }
@@ -3573,11 +3715,13 @@ function onInputEv(ev) {
 }
 function onChangeEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); }
+  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } if (/^con\./.test(t.dataset.reg) && S.conSampleId) S.conSampleId = null; }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
   else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persist(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
+  else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
+  else if (t.dataset.conreagent) { S.conReagent = Object.assign({}, S.conReagent, { [S.conType]: t.value }); render(); }
   else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
   else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
   else if (t.id === 'importFile' && t.files[0]) { importJob(t.files[0]); t.value = ''; }

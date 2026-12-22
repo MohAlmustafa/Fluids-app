@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.6.2';
+const APP_VERSION = '0.6.3';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -107,12 +107,25 @@ const FIELDS = {
   'owr.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Current retort water' },
   'owr.target': { q: 'pct', u: '%', label: 'TARGET', name: 'Target oil % (OWR)', def: 80 },
   'owr.cacl2': { q: 'pct', u: '%', label: 'TARGET', name: 'Target CaCl2 WPS (% w/w)', def: 25 },
+  'con.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
+  'con.Pm': { q: 'none', u: 'mL', label: 'L', name: 'Pm (whole mud)' },
+  'con.Pf': { q: 'none', u: 'mL', label: 'L', name: 'Pf (filtrate)' },
+  'con.pH': { q: 'none', u: '', label: 'L', name: 'pH' },
+  'con.Ca': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Calcium in filtrate' },
+  'con.CaLeave': { q: 'chloride', u: 'mg/l', label: 'STANDARD', name: 'Calcium to leave', def: 150, std: true },
+  'con.CO3': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Carbonate (CO3) in filtrate' },
+  'con.CO3Leave': { q: 'chloride', u: 'mg/l', label: 'STANDARD', name: 'Carbonate to leave', def: 1200, std: true },
+  'con.HCO3': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Bicarbonate (HCO3) in filtrate' },
+  'con.Mg': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Magnesium in filtrate' },
+  'con.S': { q: 'chloride', u: 'mg/l', label: 'L', name: 'Soluble sulfides in filtrate' },
   'pilot.amt': { q: 'none', u: 'g', label: 'L', name: 'Lab addition' },
   'pilot.labVol': { q: 'none', u: 'mL', label: 'STANDARD', name: 'Lab sample volume', def: 350, std: true }
 };
 
+Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%', label: 'STANDARD', name: 'Purity, ' + DF.REAGENTS[k].toLowerCase().replace(/ \(.*/, '').replace('sapp', 'SAPP'), def: 100, std: true }; });
+
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, conSampleId: null, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false,
   labTimer: { running: false, remain: 0, total: 0, label: '', done: false } };

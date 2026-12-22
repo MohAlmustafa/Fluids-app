@@ -230,6 +230,17 @@ function mudScreen() {
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
       '<div class="two">' + field('W1', 'Current mud weight (optional)') + field('sol.rhoOil', 'Base oil density') + '</div>';
+  } else if (S.tab === 'contam') {
+    const K = DF.CONTAM[S.conType], smp = S.conSampleId ? S.job.samples.find((x) => x.id === S.conSampleId) : null, ag = smp ? A.ageText(smp) : null;
+    inputs += '<div class="fld"><label class="lab" for="conType">Contaminant</label><select class="sel-lg" id="conType" data-contype="1">' + Object.keys(DF.CONTAM).map((k) => '<option value="' + k + '"' + (S.conType === k ? ' selected' : '') + '>' + esc(DF.CONTAM[k].name) + '</option>').join('') + '</select><div class="cap">' + esc(K.signs) + '</div></div>' +
+      (S.job.mud.type === 'water' || S.job.mud.type === 'brine' ? '' : warnBox('This job is set to oil-based or synthetic mud. These treatments are for water-based mud only.')) +
+      (S.job.samples.length && ['cement', 'gypsum', 'carbonate'].includes(S.conType) ? '<div class="btns"><button class="btn btn-2 sm" data-act="consample">Fill from latest sample</button></div>' : '') +
+      (ag ? '<div class="chip" style="align-self:flex-start">Filled from ' + esc(ag.txt) + '</div>' + (ag.cls ? warnBox('This sample is ' + fmt(ag.h, 0) + ' hours old. ' + (ag.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+      '<div class="two">' + field('V1', 'Active system volume') + field('con.water') + T.inputs().map((i) => field(i, undefined, i === 'con.HCO3' ? { ph: 'optional' } : undefined)).join('') + '</div>' +
+      (S.conType === 'gypsum' ? '<div class="cap">The manual keeps 150 to 200 mg/l free calcium in the mud.</div>' : S.conType === 'carbonate' ? '<div class="cap">The manual leaves 20 mmol/l (1,200 mg/l) of carbonate in the mud. The pH decides between lime and gypsum.</div>' : S.conType === 'cement' ? '<div class="cap">Pm and Pf in mL of 0.02 N sulfuric acid per mL.</div>' : '') +
+      (K.reagents.length > 1 ? '<div class="fld"><label class="lab" for="conReagent">Treatment product</label><select class="sel-lg" id="conReagent" data-conreagent="1">' + K.reagents.map((k) => '<option value="' + k + '"' + (T.reagent() === k ? ' selected' : '') + '>' + esc(DF.REAGENTS[k]) + '</option>').join('') + '</select></div>' : '') +
+      '<div class="two" id="conPurity">' + T.products().map((k) => field('pur.' + k)).join('') + '</div><div class="note">Sack size: ' + esc(entry('pack.sack').text + ' ' + entry('pack.sack').u) + ' (set on Job setup). Use the purity from the product data sheet.</div>' +
+      why('The test gives milligrams of the contaminant per litre of filtrate. Multiplying by the water fraction gives the amount in the whole mud, and the molar masses give the product that reacts with it.');
   } else if (S.tab === 'pilot') {
     inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.pilotMode === 'dry' ? 'on' : '') + '" data-act="pilotmode" data-m="dry" role="button" tabindex="0">Dry additive (g)</span><span class="' + (S.pilotMode === 'liquid' ? 'on' : '') + '" data-act="pilotmode" data-m="liquid" role="button" tabindex="0">Liquid additive (mL)</span></div>' +
       '<div class="two">' + field('pilot.amt', S.pilotMode === 'liquid' ? 'Lab addition (mL)' : 'Lab addition (g)') + field('pilot.labVol', 'Lab sample volume (mL)') + '</div>' +
@@ -291,7 +302,7 @@ function resultsScreen() {
 function render() {
   const keepScroll = window.scrollY;
   const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
-  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
+  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }
 function renderResultsPanel() {
@@ -344,7 +355,7 @@ async function importJob(file) {
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
-    UN.apply(obj); S.job = obj; S.jobs[w] = obj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    UN.apply(obj); S.job = obj; S.jobs[w] = obj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
   } catch (e) { setNotice('job', 'Import refused: the file could not be read.', true); render(); }
 }
@@ -370,7 +381,7 @@ function loadSampleForm(id) {
 function clearSampleForm() { S.sampleEdit = null; S.sampleTime = ''; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
 function switchMode(m) {
   if (m === S.mode) return; S.jobs[ws()] = S.job; persist();
-  S.mode = m; S.job = S.jobs[ws()]; S.solSample = null; S.selCalc = null; S.recompute = null; S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
+  S.mode = m; S.job = S.jobs[ws()]; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
 }
 function loadPractice(id) {
   const p = PRACTICE.find((x) => x.id === id); if (!p) return;
@@ -387,17 +398,17 @@ function onClick(ev) {
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
-    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
+    S.job = hit; S.jobs[ws()] = hit; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist();
   } else if (a === 'addjob') {
     const w = ws(), nj = newJob(learning() ? 'practice' : 'job');
-    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    S.jobLists[w].push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Started a new ' + (learning() ? 'practice ' : '') + 'job. Previous jobs remain in Saved jobs.'); persist();
   } else if (a === 'clonejob') {
     const w = ws(), copy = JSON.parse(JSON.stringify(S.job)), now = new Date().toISOString();
     copy.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     copy.created = now; copy.modified = now;
     copy.label = (copy.label || (learning() ? 'PRACTICE' : 'JOB')) + ' (copy)';
-    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
+    S.jobLists[w].push(copy); S.job = copy; S.jobs[w] = copy; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null;
     setNotice('job', 'Cloned current job as "' + copy.label + '".'); persist();
   } else if (a === 'deljob') {
     const w = ws(), list = S.jobLists[w] || [], idx = list.findIndex((j) => j.id === t.dataset.id);
@@ -406,7 +417,7 @@ function onClick(ev) {
     if (!window.confirm('Delete saved job "' + lbl + '" from this device? Export it first if you need a copy.')) return;
     const wasActive = S.job && S.job.id === list[idx].id;
     list.splice(idx, 1);
-    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
+    if (wasActive) { S.job = list[0]; S.jobs[w] = list[0]; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; }
     setNotice('job', 'Deleted "' + lbl + '".'); persist();
   }
   else if (a === 'tab') { S.tab = t.dataset.tab; if ((S.tab === 'dump' || S.tab === 'slug') && A.isSalt()) S.agent = 'barite'; }
@@ -423,6 +434,9 @@ function onClick(ev) {
       if (s.fields.water && Number.isFinite(s.fields.water.v)) setValue('owr.water', s.fields.water.v, '% v/v');
       if (s.fields.MW && Number.isFinite(s.fields.MW.v)) setValue('W1', s.fields.MW.v, 'ppg');
     }
+  } else if (a === 'consample') {
+    const s = S.job.samples[S.job.samples.length - 1], map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
+    if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); else { onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
   } else if (a === 'fann2pvyp') {
     const r6 = val('s.r600'), r3 = val('s.r300');
     if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
@@ -447,7 +461,7 @@ function onClick(ev) {
   else if (a === 'exportxlsx') return exportXlsx();
   else if (a === 'exportpdf') return exportPdf();
   else if (a === 'importjob') return $('#importFile').click();
-  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
+  else if (a === 'newjob') { if (window.confirm('Start a new ' + (learning() ? 'practice ' : '') + 'job? The current one is replaced (export it first to keep it).')) { const w = ws(), nj = newJob(learning() ? 'practice' : 'job'), list = S.jobLists[w] || [], idx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1; if (idx >= 0) list[idx] = nj; else list.push(nj); S.job = nj; S.jobs[w] = nj; S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.notice = null; persist(); } else return; }
   if (['save', 'confirmrecompute', 'mudtype', 'newjob', 'usesample', 'loadpractice'].indexOf(a) >= 0) persist();
   render();
 }
@@ -465,11 +479,13 @@ function onInputEv(ev) {
 }
 function onChangeEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); }
+  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } if (/^con\./.test(t.dataset.reg) && S.conSampleId) S.conSampleId = null; }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
   else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persist(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
+  else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
+  else if (t.dataset.conreagent) { S.conReagent = Object.assign({}, S.conReagent, { [S.conType]: t.value }); render(); }
   else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
   else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
   else if (t.id === 'importFile' && t.files[0]) { importJob(t.files[0]); t.value = ''; }

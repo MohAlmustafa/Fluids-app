@@ -211,6 +211,36 @@ const TABS = {
         : 'gal/bbl = 42 × ' + fmt(x.labAmt, 2) + ' ÷ ' + fmt(x.labVol_mL, 0) + ' = ' + fmt(x.galPerBbl, 4) + ' gal/bbl\n% v/v = 100 × ' + fmt(x.labAmt, 2) + ' ÷ ' + fmt(x.labVol_mL, 0) + ' = ' + fmt(x.volPct, 3) + ' %';
     }
   },
+  contam: {
+    name: 'Contamination', get title() { return 'Contamination: ' + DF.CONTAM[S.conType].name.toLowerCase().replace('co2', 'CO2').replace('h2s', 'H2S'); }, pack: 'sack',
+    desc: 'Chemical needed to treat a contaminant in water-based mud. Method: M-I Mud Manual, Chapter 4C; factors are taken from the chemistry because the printed tables contain misprints.',
+    inputs: () => ({ cement: ['con.Pm', 'con.Pf'], gypsum: ['con.Ca', 'con.CaLeave'], carbonate: ['con.pH', 'con.CO3', 'con.HCO3', 'con.CO3Leave'], magnesium: ['con.Mg'], h2s: ['con.S'] }[S.conType]),
+    reagent: () => { const L = DF.CONTAM[S.conType].reagents; return L.includes(S.conReagent[S.conType]) ? S.conReagent[S.conType] : L[0]; },
+    products() { if (S.conType !== 'carbonate') return [this.reagent()]; const p = val('con.pH'); return p === undefined ? ['lime', 'gyp'] : p < 10.3 ? ['lime'] : p <= 11.3 ? ['gyp', 'lime'] : ['gyp']; },
+    ids() { return ['V1', 'con.water'].concat(this.inputs(), this.products().map((k) => 'pur.' + k)); },
+    req() { return this.ids().filter((i) => i !== 'con.HCO3'); },
+    run() {
+      const purity = {}; Object.keys(DF.REAGENTS).forEach((k) => { purity[k] = val('pur.' + k) === undefined ? NaN : val('pur.' + k) / 100; });
+      return DF.contamination({ type: S.conType, reagent: this.reagent(), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic', V: val('V1'), waterPct: val('con.water'), Pm: val('con.Pm'), Pf: val('con.Pf'), pH: val('con.pH'),
+        Ca: val('con.Ca'), CaLeave: val('con.CaLeave'), CO3: val('con.CO3'), HCO3: val('con.HCO3'), CO3Leave: val('con.CO3Leave'), Mg: val('con.Mg'), S: val('con.S'), purity, pack: { size: entry('pack.sack').v, unit: 'lb' } });
+    },
+    head: (r) => ({ big: r.r.doses.map((d) => U('conc', d.lbPerBbl, 3)).join(' + '), note: r.r.doses.map((d) => d.name.replace(/ \(.*/, '').toLowerCase().replace('sapp', 'SAPP')).join(' + ') + ' per ' + perVol() + ' of mud' }),
+    rows: (r) => { const x = r.r, o = [];
+      if (x.excessLime_lbPerBbl != null) o.push(['Excess lime, 0.26 × (Pm − Pf × water fraction)', U('conc', x.excessLime_lbPerBbl, 3)]);
+      if (x.method) o.push(['Method from the pH', x.method], ['Carbonate to remove', fmt(x.removedCO3_mgL, 0) + ' mg/l'], ['Measured carbonate / bicarbonate', fmt(x.CO3_mmol, 1) + ' / ' + fmt(x.HCO3_mmol, 1) + ' mmol/l']);
+      if (x.removed_mgL != null) o.push(['Ion to remove from the filtrate', fmt(x.removed_mgL, 0) + ' mg/l']);
+      x.doses.forEach((d) => { const n = d.name.replace(/ \(.*/, ''); if (x.doses.length > 1) o.push([n + ' dose', U('conc', d.lbPerBbl, 3)]); o.push(['Total ' + n, fmt(d.total_kg, 0) + ' kg (' + fmt(d.total_lb, 0) + ' lb)']); if (d.pack) o.push(['Sacks of ' + n + ' (' + packText('sack') + '), rounded up', String(d.pack.count)]); });
+      if (x.manualFactor_lbPerBbl != null) o.push(['For comparison, with the printed manual factor 1.150', U('conc', x.manualFactor_lbPerBbl, 3)]);
+      return o; },
+    diff: [['Dose, first product (lb/bbl)', 'dose1_lbPerBbl', 3], ['Total, first product (MT)', 'total1_MT', 3], ['Dose, second product (lb/bbl)', 'dose2_lbPerBbl', 3], ['Total, second product (MT)', 'total2_MT', 3]],
+    work(r) { const x = r.r, F = x.waterFraction, K = '0.00035051', d = x.doses, end = d.map((q) => q.name.replace(/ \(.*/, '') + ': ' + fmt(q.pure_lbPerBbl, 4) + ' lb/bbl pure ÷ ' + fmt(q.purity, 2) + ' = ' + fmt(q.lbPerBbl, 4) + ' lb/bbl × ' + fmt(x.sysVol_bbl, 1) + ' bbl = ' + fmt(q.total_lb, 1) + ' lb').join('\n');
+      const ratio = { sodaash: '105.99 ÷ 40.08', sapp: '221.94 ÷ (2 × 40.08)', bicarb: '84.01 ÷ 40.08' }, lr = { bicarb: '84.01 ÷ 74.09', sapp: '221.94 ÷ (2 × 74.09)', citric: '2 × 210.14 ÷ (3 × 74.09)', citricA: '2 × 192.12 ÷ (3 × 74.09)' };
+      const h = S.conType === 'cement' ? 'Excess lime = 0.26 × (' + fmt(val('con.Pm'), 2) + ' − ' + fmt(val('con.Pf'), 2) + ' × ' + fmt(F, 2) + ') = ' + fmt(x.excessLime_lbPerBbl, 4) + ' lb/bbl\nProduct per lb of lime = ' + lr[d[0].key]
+        : S.conType === 'gypsum' ? 'Calcium to remove = ' + fmt(val('con.Ca'), 0) + ' − ' + fmt(val('con.CaLeave'), 0) + ' = ' + fmt(x.removed_mgL, 0) + ' mg/l\nDose = mg/l × ' + fmt(F, 2) + ' × ' + ratio[d[0].key] + ' × ' + K
+        : S.conType === 'carbonate' ? 'Carbonate to remove = ' + fmt(x.removedCO3_mgL, 0) + ' mg/l = ' + fmt(x.removedCO3_mgL / 60.008, 2) + ' mmol/l; bicarbonate = ' + fmt(x.HCO3_mmol, 2) + ' mmol/l\n' + x.method + '\nLime alone: 1 lime per carbonate and per bicarbonate. Lime and gypsum: 1 gypsum per carbonate, half lime and half gypsum per bicarbonate, which keeps the pH steady.\nDose = mmol/l × molar mass (lime 74.09, gypsum 172.17) × ' + fmt(F, 2) + ' × ' + K
+        : S.conType === 'magnesium' ? 'Dose = ' + fmt(x.removed_mgL, 0) + ' mg/l × ' + fmt(F, 2) + ' × (2 × 40.00 ÷ 24.31) × ' + K : 'Dose = ' + fmt(x.removed_mgL, 0) + ' mg/l × ' + fmt(F, 2) + ' × 0.00091 (manual factor)';
+      return h + '\n' + end; }
+  },
   solids: {
     name: 'Solids analysis', title: 'Solids analysis', table: false,
     ids: () => ['sol.MW', 'sol.Cl', 'sol.oil', 'sol.water', 'sol.solids', 'sol.rhoOil', 'sol.rhoLGS', S.hgsMode === 'override' ? 'sol.rhoHGSo' : 'sg', 'sol.MBT', 'sol.cecDS', 'sol.cecB'],
@@ -263,7 +293,7 @@ function isStale(rec) {
 function build(tab, res) {
   const T = TABS[tab];
   const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
-  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : undefined)), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
+  return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : (tab === 'contam' ? S.conType + ':' + TABS.contam.reagent() : undefined))), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
     inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.saltSource(tab === 'brine' ? S.brineSalt : saltKey()) } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
@@ -274,11 +304,11 @@ function saveCalc(tab) {
   S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
 }
 function withContext(rec, fn) {
-  const keep = { m: S.mixMode, sl: S.slugMode, pl: S.pilotMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt };
+  const keep = { m: S.mixMode, sl: S.slugMode, pl: S.pilotMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt, ct: S.conType, cr: S.conReagent };
   if (rec.agent) S.agent = rec.agent; else if (rec.packKind === 'barite') S.agent = 'barite'; if (rec.brineSalt) S.brineSalt = rec.brineSalt;
-  if (rec.mode) { if (rec.tab === 'slug') S.slugMode = rec.mode; else if (rec.tab === 'pilot') S.pilotMode = rec.mode; else S.mixMode = rec.mode; }
+  if (rec.mode) { if (rec.tab === 'slug') S.slugMode = rec.mode; else if (rec.tab === 'pilot') S.pilotMode = rec.mode; else if (rec.tab === 'contam') { const m = rec.mode.split(':'); S.conType = m[0]; S.conReagent = Object.assign({}, S.conReagent, { [m[0]]: m[1] }); } else S.mixMode = rec.mode; }
   if (rec.packKind && rec.packKind !== 'salt') S.packChoice = (rec.packKind === 'sack' || rec.packKind === 'none') ? rec.packKind : 'bag'; if (rec.hgsMode) S.hgsMode = rec.hgsMode; if (rec.solSys) S.solSys = rec.solSys;
-  try { return fn(); } finally { S.mixMode = keep.m; S.slugMode = keep.sl; S.pilotMode = keep.pl; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; }
+  try { return fn(); } finally { S.mixMode = keep.m; S.slugMode = keep.sl; S.pilotMode = keep.pl; S.packChoice = keep.p; S.hgsMode = keep.h; S.solSys = keep.s; S.agent = keep.a; S.brineSalt = keep.b; S.conType = keep.ct; S.conReagent = keep.cr; }
 }
 function previewRecompute(rec) {
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run());
