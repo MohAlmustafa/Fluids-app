@@ -55,6 +55,7 @@ function packOf(totalKg, pack) {
 }
 const SOLIDS_NOTE = 'Adding weighting agent adds solids. Recheck PV, YP, gels and sag risk after the treatment.';
 const SAFETY = 'Engineering calculation for review, not an approved procedure. This changes hydrostatic pressure: check it against the approved program.';
+const SAFETY_LAB = 'Engineering calculation for review, not an approved procedure.';
 
 /* ---------- mud math ---------- */
 function weightUpAdd(i) {
@@ -996,7 +997,7 @@ function pilotTest(i) {
     const kgPerM3 = lbPerBbl * C.KG_PER_LB / C.M3_PER_BBL;
     const totLb = sysVol != null ? lbPerBbl * sysVol : null;
     const totKg = totLb != null ? totLb * C.KG_PER_LB : null;
-    return result(e, ['Standard API lab barrel: 1 g per 350 mL = 1 lb/bbl (2.853 kg/m³).'], { type: 'pilot.dry', safety: SAFETY, r: {
+    return result(e, ['Standard API lab barrel: 1 g per 350 mL = 1 lb/bbl (2.853 kg/m³).'], { type: 'pilot.dry', safety: SAFETY_LAB, r: {
       mode, labAmt: i.labAmt, labVol_mL: labVol, lbPerBbl, kgPerM3,
       sysVol_bbl: sysVol, total_lb: totLb, total_kg: totKg, total_MT: totKg != null ? totKg / 1000 : null,
       pack: totKg != null ? packOf(totKg, i.pack) : null } });
@@ -1009,7 +1010,7 @@ function pilotTest(i) {
   const totL = totBbl != null ? totBbl * C.M3_PER_BBL * 1000 : null;
   const drumGal = pos(i.drum_gal) ? i.drum_gal : 55;
   const drums = totGal != null ? { size: drumGal, countExact: totGal / drumGal, count: ceilPacks(totGal / drumGal) } : null;
-  return result(e, ['Standard API lab barrel: 1 mL per 350 mL = 0.12 gal/bbl (0.286 % v/v).'], { type: 'pilot.liquid', safety: SAFETY, r: {
+  return result(e, ['Standard API lab barrel: 1 mL per 350 mL = 0.12 gal/bbl (0.286 % v/v).'], { type: 'pilot.liquid', safety: SAFETY_LAB, r: {
     mode, labAmt: i.labAmt, labVol_mL: labVol, volPct, galPerBbl, LPerM3,
     sysVol_bbl: sysVol, total_gal: totGal, total_bbl: totBbl, total_L: totL, drums } });
 }
