@@ -1,7 +1,7 @@
-# Drilling Fluids App — Handoff (v0.6.3)
+# Drilling Fluids App — Handoff (v0.6.4)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.6.3** (unified units; bromide and formate brines; PDF made in the app; contamination treatment) (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
+Current live version: **0.6.4** (unified units; bromide and formate brines; PDF made in the app; contamination treatment; hole cleaning) (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`7be6153`** for v0.5.0, v0.5.1 commit `ace0d00`; v0.5.2 adds the safety label to Pilot Test results).
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
@@ -19,7 +19,9 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root
 - Always use `DF.saltSource(key)` or `DF.saltRef(key)` for the source text. Never label these tables as M-I.
 - v0.6.2: `DF.makePdf({ blocks, footer, watermark })` in `core.js` writes the PDF; `exportPdf()` in `app3.js` builds the blocks. Never call `window.print()`: it crashed the Android print service. Superscripts are raised digits because some viewers lack those characters.
 - v0.6.3: `DF.contamination()`, `CONTAM` and `REAGENTS` in `core.js`; tab `contam` in `app2.js` and `app3.js`; state `S.conType`, `S.conReagent`. Never type a factor from the manual's Tables 2 or 3: they are calculated from molar masses. Zinc oxide keeps the manual's 0.00091 because it is the safer side.
-- Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. Wait for the user to choose the next calculation. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
+- v0.6.4: `DF.holeCleaning()` and `DF.slipVelocity()` in `core.js` (M-I Ch. 20B, vertical wells); UI in `app7.js`, drawn inside the Hydraulics screen. Data is in `job.hc`, separate from `job.hyd`, so saved ECD results do not turn STALE. Saved records carry `hcSnapshot`. Never judge cleaning above 30 degrees with this method.
+- **Order chosen by the user (22 Dec): 1. hole cleaning (done), 2. stuck pipe, 3. lost circulation, 4. solids control and dilution. Cement and spacer: REMOVED, do not build.**
+- Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
 
@@ -32,7 +34,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app (288,348 bytes locally)
-  sw.js                   # cache name: dfapp-v0.6.3 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.6.4 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -47,11 +49,12 @@ DrillingFluidsApp/
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.6.3', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.6.4', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
       app5.js             # V3–V5 Hydraulics, ECD, Nozzle Optimizer, Swab/Surge, Casing Shoe TVD & SVG MW Window chart
+      app7.js             # V6.4 Hole cleaning card and results (job.hc)
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())
@@ -190,4 +193,4 @@ Original **M-I Mud Manual (Rev. A-0, 1998) Tables 2–6** rows stay first in exa
 
 1. **Push `v0.5.0` to `MohAlmustafa/Fluids-app`**, test on a physical phone (open twice online to pick up `dfapp-v0.5.0`), and validate against one anonymized real well.
 2. **Run `node source/tests/run.js` and `node source/tests/ui.js`** in a Node + Playwright environment to confirm the expanded suites end-to-end.
-3. **Next feature candidates (`v0.6.0`):** Unified US/SI/CA/Hybrid units across V2–V4, Contamination & Chemical Dosing (verified from M-I Ch. 10/11: cement, anhydrite/Ca²⁺, CO₃²⁻/HCO₃⁻, H₂S), Chemical Inventory & Daily Mud Cost (`$/bbl`, `$/ft`), API-style Daily Mud Report (DMR) + Verifier, Heavy completion brines (`CaBr2`/formates/TCT from reference tables), Herschel–Bulkley + Hole Cleaning / Barite Sag, Cementing / balanced plug & cylindrical tanks.
+3. **Old candidate list (superseded by the order at the top of this file; DMR and cementing are cancelled):** Unified US/SI/CA/Hybrid units across V2–V4, Contamination & Chemical Dosing (verified from M-I Ch. 10/11: cement, anhydrite/Ca²⁺, CO₃²⁻/HCO₃⁻, H₂S), Chemical Inventory & Daily Mud Cost (`$/bbl`, `$/ft`), API-style Daily Mud Report (DMR) + Verifier, Heavy completion brines (`CaBr2`/formates/TCT from reference tables), Herschel–Bulkley + Hole Cleaning / Barite Sag, Cementing / balanced plug & cylindrical tanks.

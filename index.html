@@ -281,6 +281,7 @@ const UNITS = {
   flow:    { canon: 'gpm', u: { gpm: 1, 'L/min': 1 / 3.785411784, 'm3/min': 1000 / 3.785411784, 'bbl/min': 42 } },
   vel:     { canon: 'ft/min', u: { 'ft/min': 1, 'm/min': 1 / 0.3048 } },
   velj:    { canon: 'ft/s', u: { 'ft/s': 1, 'm/s': 1 / 0.3048 } },
+  rop:     { canon: 'ft/hr', u: { 'ft/hr': 1, 'm/hr': 1 / 0.3048 } },
   lincap:  { canon: 'bbl/ft', u: { 'bbl/ft': 1, 'L/m': 0.3048 / (C.M3_PER_BBL * 1000), 'm3/m': 0.3048 / C.M3_PER_BBL } },
   pumpout: { canon: 'bbl/stk', u: { 'bbl/stk': 1, 'L/stk': 1 / (C.M3_PER_BBL * 1000), 'm3/stk': 1 / C.M3_PER_BBL } },
   area:    { canon: 'in²', u: { 'in²': 1, 'mm²': 1 / 645.16 } },
@@ -1024,6 +1025,61 @@ function hydraulicsPowerLaw(i) {
     bit, totalEstLoss_psi, pctHHP_ofEst: pctBitOfTotal } });
 }
 
+/* ---------- hole cleaning, vertical and near-vertical (M-I Mud Manual, Chapter 20B, p. 20B.8-20B.12; Walker and Mayes slip velocity) ---------- */
+const HC_LIMIT_PCT = 5, HC_MIN_CTR = 50;
+/* Shear rate (RPM) where the measured dial curve equals Fp: straight lines on log-log axes between the readings. */
+function rpmAtDial(points, F) {
+  const p = points; if (F <= p[0][1]) return { rpm: p[0][0], below: true };
+  let k = 0; while (k < p.length - 2 && F > p[k + 1][1]) k++;
+  const a = p[k], b = p[k + 1], m = Math.log(b[1] / a[1]) / Math.log(b[0] / a[0]);
+  return { rpm: a[0] * Math.exp(Math.log(F / a[1]) / m), below: false };
+}
+function slipVelocity(i) {
+  const Fp = 7.4 * Math.sqrt(i.hc * (8.34 * i.SG - i.MW)), at = rpmAtDial(i.points, Fp), Rc = 109 / (i.dc * Math.sqrt(i.MW)), laminar = at.rpm < Rc;
+  return { Fp, Rp: at.rpm, Rc, regime: laminar ? 'laminar' : 'turbulent', suspended: at.below, slip_fpm: laminar ? 1.7 * Fp * Math.sqrt(i.dc * at.rpm / Math.sqrt(i.MW)) : 17.72 * Fp / Math.sqrt(i.MW) };
+}
+function holeCleaning(i) {
+  const e = [], w = [], hy = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '' }));
+  if (!hy.ok) return result(hy.errors, w);
+  if (!pos(i.ROP)) e.push('Enter the rate of penetration (ROP).');
+  if (!pos(i.bitDia)) e.push('Enter the bit diameter.');
+  if (!pos(i.dc) || !pos(i.hc)) e.push('Enter the cutting diameter and thickness.'); else if (i.hc > i.dc) e.push('The cutting thickness cannot be larger than its diameter.');
+  if (!pos(i.SG)) e.push('Enter the specific gravity of the cuttings.'); else if (8.34 * i.SG <= i.MW) e.push('The cuttings are not heavier than the mud, so they do not settle. Check the specific gravity.');
+  if (i.angle != null && !(i.angle >= 0 && i.angle <= 90)) e.push('Inclination must be between 0 and 90 degrees.');
+  if (e.length) return result(e, w);
+  const low = pos(i.R100) && pos(i.R3), pts = low ? [[3, i.R3], [100, i.R100], [300, i.R300], [600, i.R600]] : [[300, i.R300], [600, i.R600]];
+  if (pos(i.R6) && low) { if (i.R6 > i.R3 && i.R6 < i.R100) pts.splice(1, 0, [6, i.R6]); else if (i.R6 !== i.R3) w.push('R6 is not between R3 and R100, so it is not used for the slip velocity. Recheck the readings.'); }
+  if (!low) { const m = Math.log(i.R600 / i.R300) / Math.log(2); pts.unshift([3, i.R300 * Math.pow(3 / 300, m)]); }
+  if (pts.some((p, k) => k && !(p[1] > pts[k - 1][1]))) return result(['The Fann readings must rise with speed. Recheck R3, R100, R300 and R600.'], w);
+  const s = slipVelocity({ MW: i.MW, SG: i.SG, dc: i.dc, hc: i.hc, points: pts }), Vs = s.slip_fpm, K = 5 / 3 * i.ROP * i.bitDia * i.bitDia;
+  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), vertical = i.TVD / i.segments[i.segments.length - 1].to, rhoC = 8.34 * i.SG;
+  const ecdWith = (h, segs) => { let add = 0; for (const x of segs) { if (x.conc_pct == null) return null; add += HYDRO_K * (rhoC - i.MW) * x.conc_pct / 100 * x.len * vertical; } return h.ECD_ppg + add / (HYDRO_K * i.TVD); };
+  const run = (h) => h.annSegments.map((a) => { const g = a.holeId * a.holeId - a.od * a.od, c = conc(a.vel_fpm, g); const need = Math.max(K / (g * HC_LIMIT_PCT) + Vs, Vs / (1 - HC_MIN_CTR / 100));
+    return { from: a.from, to: a.to, len: a.len, label: a.label, holeId: a.holeId, od: a.od, regime: a.regime, vel_fpm: a.vel_fpm, rise_fpm: a.vel_fpm - Vs, CTR_pct: 100 * (a.vel_fpm - Vs) / a.vel_fpm, conc_pct: c, needVel_fpm: need, needQ_gpm: need * g / V_K, maxROP: a.vel_fpm > Vs ? HC_LIMIT_PCT * g * (a.vel_fpm - Vs) / (5 / 3 * i.bitDia * i.bitDia) : 0,
+      ok: c != null && c <= HC_LIMIT_PCT + 1e-9 && a.vel_fpm >= Vs / (1 - HC_MIN_CTR / 100) - 1e-9 }; });
+  const segs = run(hy.r), worst = segs.reduce((a, b) => (b.needQ_gpm > a.needQ_gpm ? b : a)), Qmin = worst.needQ_gpm, allOk = segs.every((x) => x.ok);
+  const at = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '', Q_gpm: Qmin })), ecdC = ecdWith(hy.r, segs), ecdMin = at.ok ? ecdWith(at.r, run(at.r)) : null;
+  const ang = i.angle, range = ang == null ? null : ang <= 10 ? 'near-vertical' : ang <= 30 ? 'low angle' : ang <= 60 ? 'intermediate angle' : 'high angle', judged = ang == null || ang <= 30;
+  const holeD = segs[segs.length - 1].holeId, LSYP = pos(i.R6) && pos(i.R3) ? 2 * i.R3 - i.R6 : null, tgt = ang != null && ang > 30 ? [1.0 * holeD, 1.2 * holeD] : [0.4 * holeD, 0.8 * holeD];
+  if (!judged) w.push('This method is for vertical sections. At this inclination cuttings form beds, so the app does not judge the cleaning: use directional hole-cleaning software and the approved program.');
+  else if (ang != null && ang > 10) w.push('The method is for vertical sections and is less reliable at this inclination: treat the results as optimistic.');
+  if (ang == null) w.push('No inclination entered: the hole is taken as vertical.');
+  if (ang != null && ang > 30) w.push('For inclined sections the manual advises: highest possible annular velocity, pipe rotation above about 50 RPM, and flat, elevated gels. From 30 to 60 degrees beds can slide back when the pumps stop.');
+  if (segs.some((x) => x.conc_pct == null)) w.push('In at least one interval the mud is slower than the falling cuttings: they are not lifted. Increase the flow rate or the low-shear viscosity.');
+  else if (segs.some((x) => x.conc_pct > HC_LIMIT_PCT)) w.push('Cuttings concentration is above 5 % by volume in at least one interval. Drilling problems increase above this level.');
+  if (segs.some((x) => x.CTR_pct < HC_MIN_CTR)) w.push('Transport ratio is below 50 % in at least one interval.');
+  if (Qmin > i.Q_gpm * 1.0001) w.push('The higher flow rate raises ECD and pump pressure. Check the fracture gradient, the pump limits and hole erosion first. Reduce ROP only if the flow or the mud cannot be improved.');
+  else if (judged) w.push('The minimum flow rate is a floor, not a target. The manual advises the highest annular velocity that ECD, pump pressure and the hole can take.');
+  if (pos(i.fracGrad) && ecdC != null && ecdC >= i.fracGrad) w.push('ECD with cuttings (' + UF('density', ecdC, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): high risk of losses.');
+  if (!low) w.push('Enter R100 and R3 for a reliable slip velocity. Without them the low-shear part of the curve is only estimated.');
+  if (s.suspended) w.push('The mud can almost hold these cuttings even when it is not moving. The slip velocity shown is an upper limit.');
+  if (LSYP != null && (LSYP < tgt[0] || LSYP > tgt[1])) w.push('Low-shear yield point ' + LSYP.toFixed(1) + ' is outside the manual guideline of ' + (tgt[0] + 1e-9).toFixed(1) + ' to ' + (tgt[1] + 1e-9).toFixed(1) + ' for this hole size and inclination' + (LSYP > tgt[1] ? ': it raises ECD without need.' : '.') + ' The guideline does not apply to visco-elastic drill-in fluids.');
+  if (Math.abs(vertical - 1) > 0.001 && ecdC != null) w.push('For the ECD with cuttings the inclination is spread evenly over the well (TVD ÷ MD).');
+  w.push('Quick estimate: assumes a gauge, centred annulus and uniform cuttings. Washouts, cavings, pipe eccentricity and downhole temperature are not included. Watch the shakers, drag and fill.');
+  return result(e, w, { type: 'holeCleaning.vertical', safety: SAFETY, r: { Q_gpm: i.Q_gpm, MW: i.MW, TVD: i.TVD, ROP: i.ROP, bitDia: i.bitDia, dc: i.dc, hc: i.hc, SG: i.SG, angle: ang == null ? null : ang, range, judged, allOk, slip_fpm: Vs, Fp: s.Fp, Rp: s.Rp, Rc: s.Rc, slipRegime: s.regime,
+    segments: segs, minCTR_pct: Math.min(...segs.map((x) => x.CTR_pct)), maxConc_pct: segs.some((x) => x.conc_pct == null) ? null : Math.max(...segs.map((x) => x.conc_pct)), minQ_gpm: Qmin, minQ_where: worst.label, maxROP: Math.min(...segs.map((x) => x.maxROP)), ECD_clean: hy.r.ECD_ppg, ECD_cuttings: ecdC, ECD_atMinQ: ecdMin, LSYP, LSYP_lo: tgt[0], LSYP_hi: tgt[1] } });
+}
+
 /* ---------- Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31) ---------- */
 function optimizeNozzles(i) {
   const e = [], w = [];
@@ -1429,7 +1485,7 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1437,7 +1493,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.6.3';
+const APP_VERSION = '0.6.4';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -1646,15 +1702,15 @@ window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValu
 const A = window.DFA, { S, fmt, parseNum, FIELDS } = A;
 /* Quantities the user can set: key, name, linked quantities that follow it, unit options as [stored key, metric twin for the links]. */
 const QS = [
-  ['length', 'Depth and length', []], ['dia', 'Diameter (nozzle area follows)', ['area']], ['volume', 'Volume', []], ['density', 'Mud weight and density', []],
+  ['length', 'Depth and length (ROP follows)', ['rop']], ['dia', 'Diameter (nozzle area follows)', ['area']], ['volume', 'Volume', []], ['density', 'Mud weight and density', []],
   ['pressure', 'Pressure', []], ['gradient', 'Pressure gradient', []], ['flow', 'Flow rate', []], ['vel', 'Velocity (jet velocity follows)', ['velj']],
   ['lincap', 'Pipe and annular capacity', []], ['pumpout', 'Pump output', []], ['conc', 'Concentration', []], ['mass', 'Total mass (shown beside MT)', []],
   ['temp', 'Temperature', []], ['yp', 'Yield point and gels', []], ['power', 'Power (impact force and HSI follow)', ['force', 'hsi']]];
 const METRIC = { length: 'm', dia: 'mm', volume: 'm3', density: 'kg/m3', pressure: 'kPa', gradient: 'kPa/m', flow: 'L/min', vel: 'm/min', lincap: 'L/m', pumpout: 'L/stk', conc: 'kg/m3', mass: 'kg', temp: '°C', yp: 'Pa', power: 'kW' };
-const LINK = { area: ['dia', 'mm', 'mm²'], velj: ['vel', 'm/min', 'm/s'], force: ['power', 'kW', 'N'], hsi: ['power', 'kW', 'W/mm²'] };
+const LINK = { rop: ['length', 'm', 'm/hr'], area: ['dia', 'mm', 'mm²'], velj: ['vel', 'm/min', 'm/s'], force: ['power', 'kW', 'N'], hsi: ['power', 'kW', 'W/mm²'] };
 const LABEL = { m3: 'm³', 'kg/m3': 'kg/m³', 'lb/ft3': 'lb/ft³', 'm3/min': 'm³/min', 'm3/m': 'm³/m', 'm3/stk': 'm³/stk' };
 /* Decimals to add to the oilfield number of decimals so that no precision is lost on screen. */
-const DP = { m: 1, mm: -2, m3: 1, L: -1, gal: 0, 'kg/m3': -2, 'kg/L': 1, 'lb/ft3': 0, kPa: 0, bar: 2, 'kPa/m': -1, 'L/min': 0, 'm3/min': 3, 'bbl/min': 2, 'm/min': 1, 'm/s': 1, 'L/m': -3, 'm3/m': 0, 'L/stk': -2, 'm3/stk': 1, 'mm²': -3, kW: 1, N: 0, 'W/mm²': 0, '°C': 0, Pa: 1, kg: 0 };
+const DP = { m: 1, 'm/hr': 1, mm: -2, m3: 1, L: -1, gal: 0, 'kg/m3': -2, 'kg/L': 1, 'lb/ft3': 0, kPa: 0, bar: 2, 'kPa/m': -1, 'L/min': 0, 'm3/min': 3, 'bbl/min': 2, 'm/min': 1, 'm/s': 1, 'L/m': -3, 'm3/m': 0, 'L/stk': -2, 'm3/stk': 1, 'mm²': -3, kW: 1, N: 0, 'W/mm²': 0, '°C': 0, Pa: 1, kg: 0 };
 const canon = (q) => DF.UNITS[q].canon;
 const cfg = () => { const p = S.prefs; if (!p.units || !p.units.h) p.units = { sys: 'us', h: {} }; return p.units; };
 const hybrid = () => cfg().sys === 'hybrid';
@@ -1984,6 +2040,7 @@ function useSample(id) {
 /* ---------- saved calculations ---------- */
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
+  if (rec.hcSnapshot) return JSON.stringify(rec.hcSnapshot) !== JSON.stringify(window.DFA.hcSnap());
   if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
@@ -2531,7 +2588,7 @@ function computeHyd() {
   const { q, fromWell } = effectiveQ(h, well && !well.error ? well : null);
   const { d: bitDia, auto: bitAuto } = effectiveBitDia(h, well && !well.error ? well : null);
   const cd = num(h.cd);
-  const res = DF.hydraulicsPowerLaw({
+  const input = {
     MW: mw, TVD: tvd, MD: well && !well.error ? well.TD : undefined,
     Q_gpm: q, R600: num(h.r600), R300: num(h.r300), R100: num(h.r100), R3: num(h.r3),
     surfaceCase: Number(h.surfaceCase || 0),
@@ -2540,8 +2597,8 @@ function computeHyd() {
     nozzles: h.nozzles, bitDia, Cd: Number.isFinite(cd) ? cd : 0.95,
     spp: num(h.spp), targetDp: num(h.targetDp),
     shoeMD: num(h.shoeMD), shoeTVD: num(h.shoeTVD), shoeFG: num(h.shoeFG)
-  });
-  return { res, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
+  }, res = DF.hydraulicsPowerLaw(input);
+  return { res, input, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
 }
 
 function computeSwabSurge() {
@@ -2841,7 +2898,7 @@ function resultsHTML() {
       x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + U('length', c.len, 0) + ', ' + U('vel', c.vel_fpm, 1) + ' (Vc ' + N('vel', c.vc_fpm, 1) + ', Qc ' + U('flow', c.qc_gpm, 0) + '), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + U('pressure', c.dP_psi, 1) + '</b></div>').join('') +
       '<div class="res"><b>Total pipe loss</b><b>' + U('pressure', x.totalPipe_psi, 1) + '</b></div></div>';
   }
-  h += ssHtml;
+  h += A.hcResults() + ssHtml;
   if (learning || S.showWorking) {
     h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
       (learning ? '<div class="why">Power Law constants use API RP 13D / M-I Ch. 5. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
@@ -2850,7 +2907,7 @@ function resultsHTML() {
 }
 
 function hydScreen() {
-  return '<div class="col">' + inputsCard() + '</div><div class="col" id="hydResults">' + resultsHTML() + '</div>';
+  return '<div class="col">' + inputsCard() + A.hcCard() + '</div><div class="col" id="hydResults">' + resultsHTML() + '</div>';
 }
 function refresh() {
   const el = document.getElementById('hydResults');
@@ -2978,6 +3035,82 @@ document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
 A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap;
+})();
+
+/* Drilling Fluids App: UI part 7 (hole cleaning, on the Hydraulics and ECD screen). Data in job.hc, kept apart from job.hyd so that saved ECD results do not turn STALE. */
+(function () {
+'use strict';
+const A = window.DFA;
+const { S, esc, fmt, parseNum, touch } = A;
+const { U, N, uL, show, store, eg, workNote } = A.U;
+const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
+const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
+const DEF = { rop: '', dc: '', th: '', sg: '2.6', r6: '', angle: '' };
+const D = () => Object.assign({}, DEF, S.job.hc);
+const snap = () => { const h = S.job.hyd || {}, w = S.job.well || {}; return JSON.parse(JSON.stringify({ hc: D(), hyd: { mw: h.mw, q: h.q, r600: h.r600, r300: h.r300, r100: h.r100, r3: h.r3, bitDia: h.bitDia, ssFG: h.ssFG }, well: w })); };
+const active = () => { const d = D(); return [d.rop, d.dc, d.th].some((x) => String(x).trim() !== ''); };
+function inp(k, label, o) {
+  o = o || {}; return '<div class="fld"><label class="lab">' + label + ' ' + badge(o.b || 'F') + '</label><input class="inp" data-hc="' + k + '"' + (o.q ? ' data-q="' + o.q + '"' : '') + ' value="' + esc(show(o.q, D()[k])) + '" inputmode="decimal" aria-label="' + esc(label) + '" placeholder="' + esc(o.ph || '') + '"></div>';
+}
+function card() {
+  const has = S.job.samples && S.job.samples.length;
+  return '<div class="card"><h2>Hole cleaning (optional, M-I Ch. 20B)</h2><div class="note">For vertical and near-vertical sections. Uses the well, mud weight, flow rate and Fann readings above.</div><div class="two">' +
+    inp('rop', 'ROP, ' + uL('rop'), { q: 'rop', ph: eg('rop', 60) }) + inp('angle', 'Max. angle, degrees', { ph: 'e.g. 5' }) + inp('dc', 'Cutting size, ' + uL('dia'), { q: 'dia', ph: eg('dia', 0.25) }) + inp('th', 'Thickness, ' + uL('dia'), { q: 'dia', ph: eg('dia', 0.125) }) +
+    inp('sg', 'Cuttings SG', { b: 'TYPICAL' }) + inp('r6', 'R6 dial (optional)', { b: 'L', ph: 'e.g. 9' }) + '</div>' +
+    (has ? '<div class="btns"><button class="btn btn-2 sm" data-hcact="r6">Fill R6 from latest sample</button></div>' : '') +
+    '<div class="cap">Cutting size is the diameter. Measure the cuttings at the shaker and use the largest common size. Angle is the maximum inclination. Drill cuttings range from about SG 2.0 to 2.8. R6 is used for the low-shear yield point.</div></div>';
+}
+function compute() {
+  const d = D(), hy = A.hydCompute(), h = S.job.hyd || {};
+  if (hy.well && hy.well.error) return { ok: false, errors: [hy.well.error], warnings: [] };
+  return DF.holeCleaning(Object.assign({}, hy.input, { bitDia: hy.bitDia, ROP: num(d.rop), dc: num(d.dc), hc: num(d.th), SG: num(d.sg), R6: num(d.r6), angle: num(d.angle), fracGrad: num(h.ssFG) }));
+}
+const verdict = (x) => (!x.judged ? 'Not judged at this inclination' : x.allOk ? 'Within the guidelines' : 'Not enough: improve hole cleaning');
+const pct = (v) => (v == null ? 'not lifted' : fmt(v, 2) + ' %');
+function rows(x) {
+  const o = [['Cuttings slip velocity (' + x.slipRegime + ' around the cutting)', U('vel', x.slip_fpm, 1)], ['Lowest transport ratio (guideline 50 % or more)', fmt(x.minCTR_pct, 1) + ' %'], ['Highest cuttings concentration (limit 5 %)', pct(x.maxConc_pct)]];
+  if (x.judged) o.push(['Minimum flow rate for both guidelines (' + x.minQ_where + ')', U('flow', x.minQ_gpm, 0)], ['Maximum ROP at the present flow rate', U('rop', x.maxROP, 0)]);
+  o.push(['ECD without cuttings', U('density', x.ECD_clean, 3)], ['ECD with cuttings', x.ECD_cuttings == null ? 'not available, cuttings not lifted' : U('density', x.ECD_cuttings, 3)]);
+  if (x.judged && x.ECD_atMinQ != null) o.push(['ECD with cuttings at the minimum flow rate', U('density', x.ECD_atMinQ, 3)]);
+  if (x.LSYP != null) o.push(['Low-shear yield point, 2 × R3 − R6 (guideline ' + fmt(x.LSYP_lo, 1) + ' to ' + fmt(x.LSYP_hi, 1) + ')', fmt(x.LSYP, 1)]);
+  return o;
+}
+const segRows = (x) => x.segments.map((s) => ['Annulus ' + N('length', s.from, 0) + ' to ' + U('length', s.to, 0) + ', ' + s.label, 'velocity ' + U('vel', s.vel_fpm, 1) + ', transport ' + fmt(s.CTR_pct, 1) + ' %, cuttings ' + pct(s.conc_pct)]);
+function work(x) {
+  const s = x.segments[x.segments.length - 1], g = s.holeId * s.holeId - s.od * s.od;
+  return 'Fp = 7.4 × √(' + fmt(x.hc, 3) + ' × (8.34 × ' + fmt(x.SG, 2) + ' − ' + fmt(x.MW, 2) + ')) = ' + fmt(x.Fp, 2) + ' (dial units)\nSpeed where the Fann curve reads Fp: Rp = ' + fmt(x.Rp, 1) + ' RPM; change to turbulent at Rc = 109 ÷ (' + fmt(x.dc, 3) + ' × √' + fmt(x.MW, 2) + ') = ' + fmt(x.Rc, 1) + ' RPM\n' +
+    (x.slipRegime === 'laminar' ? 'Slip velocity = 1.7 × Fp × √(dc × Rp ÷ √W) = ' : 'Slip velocity = 17.72 × Fp ÷ √W = ') + fmt(x.slip_fpm, 1) + ' ft/min\nAt the bit (' + s.label + '):\nTransport ratio = 100 × (' + fmt(s.vel_fpm, 1) + ' − ' + fmt(x.slip_fpm, 1) + ') ÷ ' + fmt(s.vel_fpm, 1) + ' = ' + fmt(s.CTR_pct, 1) + ' %\nCuttings = 1.667 × ' + fmt(x.ROP, 1) + ' × ' + fmt(x.bitDia, 3) + '² ÷ (' + fmt(g, 2) + ' × ' + fmt(s.rise_fpm, 1) + ') = ' + pct(s.conc_pct) +
+    (x.judged ? '\nVelocity for 5 % cuttings and 50 % transport = ' + fmt(s.needVel_fpm, 1) + ' ft/min = ' + fmt(s.needQ_gpm, 0) + ' gpm' : '') + '\nECD with cuttings = ECD + (8.34 × SG − MW) × cuttings fraction, weighted by interval length';
+}
+function results() {
+  if (!active()) return '';
+  const q = compute(); let h = '<div class="card" id="hcResult"><h2>Hole cleaning</h2>';
+  if (!q.ok) return h + q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
+  const x = q.r, learning = S.mode === 'learning', row = (r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + badge('C') + '</span></div>';
+  h += '<div class="' + (x.judged && x.allOk ? 'okb' : 'warn') + '"><span class="ic">' + (x.judged && x.allOk ? '✓' : '!') + '</span><span><b>' + esc(verdict(x)) + '</b></span></div><div>' + rows(x).map(row).join('') + '</div><div class="cap" style="margin-top:8px"><b>By interval</b></div>' + segRows(x).map((r, k) => '<div class="res"><span>' + esc(r[0]) + '<br><span class="cap">' + esc(r[1]) + '</span></span>' + (x.judged ? '<b>' + (x.segments[k].ok ? 'OK' : 'LOW') + '</b>' : '') + '</div>').join('');
+  q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  h += '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button></div>';
+  if (S.notice && S.notice.screen === 'hc') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
+  h += '</div>'; if (learning || S.showWorking) h += '<div class="card"><h2>Hole cleaning: the working</h2><div class="wk">' + esc(workNote() + work(x)) + '</div></div>';
+  return h;
+}
+function save() {
+  const q = compute(); if (!q.ok) return; const x = q.r, d = D(), h = S.job.hyd || {}, inputs = {};
+  const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
+  add('hc.mw', 'Mud weight', U('density', x.MW, 2)); add('hc.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C'); add('hc.rop', 'ROP', U('rop', x.ROP, 1)); add('hc.bit', 'Bit diameter', U('dia', x.bitDia, 3));
+  add('hc.cut', 'Cuttings', U('dia', x.dc, 3) + ' diameter, ' + U('dia', x.hc, 3) + ' thick, SG ' + fmt(x.SG, 2), 'F'); add('hc.fann', 'Fann readings', 'R600 ' + h.r600 + ', R300 ' + h.r300 + (h.r100 ? ', R100 ' + h.r100 : '') + (d.r6 ? ', R6 ' + d.r6 : '') + (h.r3 ? ', R3 ' + h.r3 : ''), 'L'); add('hc.ang', 'Maximum inclination', x.angle == null ? 'not entered, taken as vertical' : fmt(x.angle, 1) + ' degrees (' + x.range + ')');
+  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hyd', title: 'Hole cleaning (M-I Ch. 20B)', type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants, { cuttingsLimit_pct: 5, minTransport_pct: 50 }),
+    tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 20B (Walker and Mayes)' }, flaggedRows: [], results: x, display: { head: { big: verdict(x), note: 'Hole cleaning' }, rows: [['Hole cleaning', verdict(x)]].concat(rows(x), segRows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, hcSnapshot: snap() });
+  const id = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = id; touch(); S.notice = { screen: 'hc', text: 'Saved to results as ' + id + '. If you change the inputs later, the saved result shows STALE: save it again to update.' };
+}
+document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.hc === undefined) return; S.job.hc = Object.assign(D(), { [t.dataset.hc]: store(t.dataset.q, t.value) }); touch(); A.hydRefresh(); });
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest ? ev.target.closest('[data-hcact]') : null; if (!t) return;
+  if (t.dataset.hcact === 'save') { save(); A.persist(); }
+  else { const s = S.job.samples[S.job.samples.length - 1], f = s && s.fields.r6; S.job.hc = Object.assign(D(), { r6: f && Number.isFinite(f.v) ? String(f.v) : '' }); touch(); }
+  A.render();
+});
+A.hcCard = card; A.hcResults = results; A.hcSnap = snap; A.hcCompute = compute;
 })();
 
 /* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
@@ -3516,7 +3649,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot && !c.hcSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +

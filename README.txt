@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.6.3 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.6.4 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,13 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.6.4 (Hole cleaning)
+- New optional card on the Hydraulics and ECD screen: enter ROP, cutting size, thickness and SG. It uses the well, mud weight, flow rate and Fann readings already entered.
+- Gives, for every annulus interval: annular velocity, transport ratio and cuttings concentration. Also slip velocity, the minimum flow rate for 5 % cuttings and 50 % transport, the maximum ROP at the present flow rate, ECD with cuttings, and the low-shear yield point check.
+- Method: M-I Mud Manual Chapter 20B (Walker and Mayes). It is for vertical sections. From 10 to 30 degrees it warns; above 30 degrees it does not judge the cleaning and hides the flow and ROP limits, because cuttings form beds.
+- ECD with cuttings is a separate line. The existing ECD result is unchanged.
+- Bumped service worker cache to dfapp-v0.6.4.
 
 CHANGES IN 0.6.3 (Contamination treatment)
 - New Mud math tab, Contamination, for water-based mud: cement or lime, gypsum or anhydrite, carbonate or bicarbonate, magnesium, and hydrogen sulfide. Gives the dose, total and sacks, with purity.

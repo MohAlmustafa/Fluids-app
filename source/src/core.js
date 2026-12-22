@@ -29,6 +29,7 @@ const UNITS = {
   flow:    { canon: 'gpm', u: { gpm: 1, 'L/min': 1 / 3.785411784, 'm3/min': 1000 / 3.785411784, 'bbl/min': 42 } },
   vel:     { canon: 'ft/min', u: { 'ft/min': 1, 'm/min': 1 / 0.3048 } },
   velj:    { canon: 'ft/s', u: { 'ft/s': 1, 'm/s': 1 / 0.3048 } },
+  rop:     { canon: 'ft/hr', u: { 'ft/hr': 1, 'm/hr': 1 / 0.3048 } },
   lincap:  { canon: 'bbl/ft', u: { 'bbl/ft': 1, 'L/m': 0.3048 / (C.M3_PER_BBL * 1000), 'm3/m': 0.3048 / C.M3_PER_BBL } },
   pumpout: { canon: 'bbl/stk', u: { 'bbl/stk': 1, 'L/stk': 1 / (C.M3_PER_BBL * 1000), 'm3/stk': 1 / C.M3_PER_BBL } },
   area:    { canon: 'in²', u: { 'in²': 1, 'mm²': 1 / 645.16 } },
@@ -772,6 +773,61 @@ function hydraulicsPowerLaw(i) {
     bit, totalEstLoss_psi, pctHHP_ofEst: pctBitOfTotal } });
 }
 
+/* ---------- hole cleaning, vertical and near-vertical (M-I Mud Manual, Chapter 20B, p. 20B.8-20B.12; Walker and Mayes slip velocity) ---------- */
+const HC_LIMIT_PCT = 5, HC_MIN_CTR = 50;
+/* Shear rate (RPM) where the measured dial curve equals Fp: straight lines on log-log axes between the readings. */
+function rpmAtDial(points, F) {
+  const p = points; if (F <= p[0][1]) return { rpm: p[0][0], below: true };
+  let k = 0; while (k < p.length - 2 && F > p[k + 1][1]) k++;
+  const a = p[k], b = p[k + 1], m = Math.log(b[1] / a[1]) / Math.log(b[0] / a[0]);
+  return { rpm: a[0] * Math.exp(Math.log(F / a[1]) / m), below: false };
+}
+function slipVelocity(i) {
+  const Fp = 7.4 * Math.sqrt(i.hc * (8.34 * i.SG - i.MW)), at = rpmAtDial(i.points, Fp), Rc = 109 / (i.dc * Math.sqrt(i.MW)), laminar = at.rpm < Rc;
+  return { Fp, Rp: at.rpm, Rc, regime: laminar ? 'laminar' : 'turbulent', suspended: at.below, slip_fpm: laminar ? 1.7 * Fp * Math.sqrt(i.dc * at.rpm / Math.sqrt(i.MW)) : 17.72 * Fp / Math.sqrt(i.MW) };
+}
+function holeCleaning(i) {
+  const e = [], w = [], hy = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '' }));
+  if (!hy.ok) return result(hy.errors, w);
+  if (!pos(i.ROP)) e.push('Enter the rate of penetration (ROP).');
+  if (!pos(i.bitDia)) e.push('Enter the bit diameter.');
+  if (!pos(i.dc) || !pos(i.hc)) e.push('Enter the cutting diameter and thickness.'); else if (i.hc > i.dc) e.push('The cutting thickness cannot be larger than its diameter.');
+  if (!pos(i.SG)) e.push('Enter the specific gravity of the cuttings.'); else if (8.34 * i.SG <= i.MW) e.push('The cuttings are not heavier than the mud, so they do not settle. Check the specific gravity.');
+  if (i.angle != null && !(i.angle >= 0 && i.angle <= 90)) e.push('Inclination must be between 0 and 90 degrees.');
+  if (e.length) return result(e, w);
+  const low = pos(i.R100) && pos(i.R3), pts = low ? [[3, i.R3], [100, i.R100], [300, i.R300], [600, i.R600]] : [[300, i.R300], [600, i.R600]];
+  if (pos(i.R6) && low) { if (i.R6 > i.R3 && i.R6 < i.R100) pts.splice(1, 0, [6, i.R6]); else if (i.R6 !== i.R3) w.push('R6 is not between R3 and R100, so it is not used for the slip velocity. Recheck the readings.'); }
+  if (!low) { const m = Math.log(i.R600 / i.R300) / Math.log(2); pts.unshift([3, i.R300 * Math.pow(3 / 300, m)]); }
+  if (pts.some((p, k) => k && !(p[1] > pts[k - 1][1]))) return result(['The Fann readings must rise with speed. Recheck R3, R100, R300 and R600.'], w);
+  const s = slipVelocity({ MW: i.MW, SG: i.SG, dc: i.dc, hc: i.hc, points: pts }), Vs = s.slip_fpm, K = 5 / 3 * i.ROP * i.bitDia * i.bitDia;
+  const conc = (v, gap2) => (v > Vs ? K / (gap2 * (v - Vs)) : null), vertical = i.TVD / i.segments[i.segments.length - 1].to, rhoC = 8.34 * i.SG;
+  const ecdWith = (h, segs) => { let add = 0; for (const x of segs) { if (x.conc_pct == null) return null; add += HYDRO_K * (rhoC - i.MW) * x.conc_pct / 100 * x.len * vertical; } return h.ECD_ppg + add / (HYDRO_K * i.TVD); };
+  const run = (h) => h.annSegments.map((a) => { const g = a.holeId * a.holeId - a.od * a.od, c = conc(a.vel_fpm, g); const need = Math.max(K / (g * HC_LIMIT_PCT) + Vs, Vs / (1 - HC_MIN_CTR / 100));
+    return { from: a.from, to: a.to, len: a.len, label: a.label, holeId: a.holeId, od: a.od, regime: a.regime, vel_fpm: a.vel_fpm, rise_fpm: a.vel_fpm - Vs, CTR_pct: 100 * (a.vel_fpm - Vs) / a.vel_fpm, conc_pct: c, needVel_fpm: need, needQ_gpm: need * g / V_K, maxROP: a.vel_fpm > Vs ? HC_LIMIT_PCT * g * (a.vel_fpm - Vs) / (5 / 3 * i.bitDia * i.bitDia) : 0,
+      ok: c != null && c <= HC_LIMIT_PCT + 1e-9 && a.vel_fpm >= Vs / (1 - HC_MIN_CTR / 100) - 1e-9 }; });
+  const segs = run(hy.r), worst = segs.reduce((a, b) => (b.needQ_gpm > a.needQ_gpm ? b : a)), Qmin = worst.needQ_gpm, allOk = segs.every((x) => x.ok);
+  const at = hydraulicsPowerLaw(Object.assign({}, i, { nozzles: '', Q_gpm: Qmin })), ecdC = ecdWith(hy.r, segs), ecdMin = at.ok ? ecdWith(at.r, run(at.r)) : null;
+  const ang = i.angle, range = ang == null ? null : ang <= 10 ? 'near-vertical' : ang <= 30 ? 'low angle' : ang <= 60 ? 'intermediate angle' : 'high angle', judged = ang == null || ang <= 30;
+  const holeD = segs[segs.length - 1].holeId, LSYP = pos(i.R6) && pos(i.R3) ? 2 * i.R3 - i.R6 : null, tgt = ang != null && ang > 30 ? [1.0 * holeD, 1.2 * holeD] : [0.4 * holeD, 0.8 * holeD];
+  if (!judged) w.push('This method is for vertical sections. At this inclination cuttings form beds, so the app does not judge the cleaning: use directional hole-cleaning software and the approved program.');
+  else if (ang != null && ang > 10) w.push('The method is for vertical sections and is less reliable at this inclination: treat the results as optimistic.');
+  if (ang == null) w.push('No inclination entered: the hole is taken as vertical.');
+  if (ang != null && ang > 30) w.push('For inclined sections the manual advises: highest possible annular velocity, pipe rotation above about 50 RPM, and flat, elevated gels. From 30 to 60 degrees beds can slide back when the pumps stop.');
+  if (segs.some((x) => x.conc_pct == null)) w.push('In at least one interval the mud is slower than the falling cuttings: they are not lifted. Increase the flow rate or the low-shear viscosity.');
+  else if (segs.some((x) => x.conc_pct > HC_LIMIT_PCT)) w.push('Cuttings concentration is above 5 % by volume in at least one interval. Drilling problems increase above this level.');
+  if (segs.some((x) => x.CTR_pct < HC_MIN_CTR)) w.push('Transport ratio is below 50 % in at least one interval.');
+  if (Qmin > i.Q_gpm * 1.0001) w.push('The higher flow rate raises ECD and pump pressure. Check the fracture gradient, the pump limits and hole erosion first. Reduce ROP only if the flow or the mud cannot be improved.');
+  else if (judged) w.push('The minimum flow rate is a floor, not a target. The manual advises the highest annular velocity that ECD, pump pressure and the hole can take.');
+  if (pos(i.fracGrad) && ecdC != null && ecdC >= i.fracGrad) w.push('ECD with cuttings (' + UF('density', ecdC, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): high risk of losses.');
+  if (!low) w.push('Enter R100 and R3 for a reliable slip velocity. Without them the low-shear part of the curve is only estimated.');
+  if (s.suspended) w.push('The mud can almost hold these cuttings even when it is not moving. The slip velocity shown is an upper limit.');
+  if (LSYP != null && (LSYP < tgt[0] || LSYP > tgt[1])) w.push('Low-shear yield point ' + LSYP.toFixed(1) + ' is outside the manual guideline of ' + (tgt[0] + 1e-9).toFixed(1) + ' to ' + (tgt[1] + 1e-9).toFixed(1) + ' for this hole size and inclination' + (LSYP > tgt[1] ? ': it raises ECD without need.' : '.') + ' The guideline does not apply to visco-elastic drill-in fluids.');
+  if (Math.abs(vertical - 1) > 0.001 && ecdC != null) w.push('For the ECD with cuttings the inclination is spread evenly over the well (TVD ÷ MD).');
+  w.push('Quick estimate: assumes a gauge, centred annulus and uniform cuttings. Washouts, cavings, pipe eccentricity and downhole temperature are not included. Watch the shakers, drag and fill.');
+  return result(e, w, { type: 'holeCleaning.vertical', safety: SAFETY, r: { Q_gpm: i.Q_gpm, MW: i.MW, TVD: i.TVD, ROP: i.ROP, bitDia: i.bitDia, dc: i.dc, hc: i.hc, SG: i.SG, angle: ang == null ? null : ang, range, judged, allOk, slip_fpm: Vs, Fp: s.Fp, Rp: s.Rp, Rc: s.Rc, slipRegime: s.regime,
+    segments: segs, minCTR_pct: Math.min(...segs.map((x) => x.CTR_pct)), maxConc_pct: segs.some((x) => x.conc_pct == null) ? null : Math.max(...segs.map((x) => x.conc_pct)), minQ_gpm: Qmin, minQ_where: worst.label, maxROP: Math.min(...segs.map((x) => x.maxROP)), ECD_clean: hy.r.ECD_ppg, ECD_cuttings: ecdC, ECD_atMinQ: ecdMin, LSYP, LSYP_lo: tgt[0], LSYP_hi: tgt[1] } });
+}
+
 /* ---------- Version 4.0: Bit nozzle optimizer & Swab/Surge (M-I Ch. 5, pp. 5.27-5.31) ---------- */
 function optimizeNozzles(i) {
   const e = [], w = [];
@@ -1177,6 +1233,6 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

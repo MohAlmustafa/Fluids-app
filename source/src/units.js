@@ -5,15 +5,15 @@
 const A = window.DFA, { S, fmt, parseNum, FIELDS } = A;
 /* Quantities the user can set: key, name, linked quantities that follow it, unit options as [stored key, metric twin for the links]. */
 const QS = [
-  ['length', 'Depth and length', []], ['dia', 'Diameter (nozzle area follows)', ['area']], ['volume', 'Volume', []], ['density', 'Mud weight and density', []],
+  ['length', 'Depth and length (ROP follows)', ['rop']], ['dia', 'Diameter (nozzle area follows)', ['area']], ['volume', 'Volume', []], ['density', 'Mud weight and density', []],
   ['pressure', 'Pressure', []], ['gradient', 'Pressure gradient', []], ['flow', 'Flow rate', []], ['vel', 'Velocity (jet velocity follows)', ['velj']],
   ['lincap', 'Pipe and annular capacity', []], ['pumpout', 'Pump output', []], ['conc', 'Concentration', []], ['mass', 'Total mass (shown beside MT)', []],
   ['temp', 'Temperature', []], ['yp', 'Yield point and gels', []], ['power', 'Power (impact force and HSI follow)', ['force', 'hsi']]];
 const METRIC = { length: 'm', dia: 'mm', volume: 'm3', density: 'kg/m3', pressure: 'kPa', gradient: 'kPa/m', flow: 'L/min', vel: 'm/min', lincap: 'L/m', pumpout: 'L/stk', conc: 'kg/m3', mass: 'kg', temp: '°C', yp: 'Pa', power: 'kW' };
-const LINK = { area: ['dia', 'mm', 'mm²'], velj: ['vel', 'm/min', 'm/s'], force: ['power', 'kW', 'N'], hsi: ['power', 'kW', 'W/mm²'] };
+const LINK = { rop: ['length', 'm', 'm/hr'], area: ['dia', 'mm', 'mm²'], velj: ['vel', 'm/min', 'm/s'], force: ['power', 'kW', 'N'], hsi: ['power', 'kW', 'W/mm²'] };
 const LABEL = { m3: 'm³', 'kg/m3': 'kg/m³', 'lb/ft3': 'lb/ft³', 'm3/min': 'm³/min', 'm3/m': 'm³/m', 'm3/stk': 'm³/stk' };
 /* Decimals to add to the oilfield number of decimals so that no precision is lost on screen. */
-const DP = { m: 1, mm: -2, m3: 1, L: -1, gal: 0, 'kg/m3': -2, 'kg/L': 1, 'lb/ft3': 0, kPa: 0, bar: 2, 'kPa/m': -1, 'L/min': 0, 'm3/min': 3, 'bbl/min': 2, 'm/min': 1, 'm/s': 1, 'L/m': -3, 'm3/m': 0, 'L/stk': -2, 'm3/stk': 1, 'mm²': -3, kW: 1, N: 0, 'W/mm²': 0, '°C': 0, Pa: 1, kg: 0 };
+const DP = { m: 1, 'm/hr': 1, mm: -2, m3: 1, L: -1, gal: 0, 'kg/m3': -2, 'kg/L': 1, 'lb/ft3': 0, kPa: 0, bar: 2, 'kPa/m': -1, 'L/min': 0, 'm3/min': 3, 'bbl/min': 2, 'm/min': 1, 'm/s': 1, 'L/m': -3, 'm3/m': 0, 'L/stk': -2, 'm3/stk': 1, 'mm²': -3, kW: 1, N: 0, 'W/mm²': 0, '°C': 0, Pa: 1, kg: 0 };
 const canon = (q) => DF.UNITS[q].canon;
 const cfg = () => { const p = S.prefs; if (!p.units || !p.units.h) p.units = { sys: 'us', h: {} }; return p.units; };
 const hybrid = () => cfg().sys === 'hybrid';

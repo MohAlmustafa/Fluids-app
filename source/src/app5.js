@@ -80,7 +80,7 @@ function computeHyd() {
   const { q, fromWell } = effectiveQ(h, well && !well.error ? well : null);
   const { d: bitDia, auto: bitAuto } = effectiveBitDia(h, well && !well.error ? well : null);
   const cd = num(h.cd);
-  const res = DF.hydraulicsPowerLaw({
+  const input = {
     MW: mw, TVD: tvd, MD: well && !well.error ? well.TD : undefined,
     Q_gpm: q, R600: num(h.r600), R300: num(h.r300), R100: num(h.r100), R3: num(h.r3),
     surfaceCase: Number(h.surfaceCase || 0),
@@ -89,8 +89,8 @@ function computeHyd() {
     nozzles: h.nozzles, bitDia, Cd: Number.isFinite(cd) ? cd : 0.95,
     spp: num(h.spp), targetDp: num(h.targetDp),
     shoeMD: num(h.shoeMD), shoeTVD: num(h.shoeTVD), shoeFG: num(h.shoeFG)
-  });
-  return { res, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
+  }, res = DF.hydraulicsPowerLaw(input);
+  return { res, input, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
 }
 
 function computeSwabSurge() {
@@ -390,7 +390,7 @@ function resultsHTML() {
       x.pipeComponents.map((c) => '<div class="res"><span>' + esc(c.name) + ' ' + regimeBadge(c.regime) + '<br><span class="cap">' + U('length', c.len, 0) + ', ' + U('vel', c.vel_fpm, 1) + ' (Vc ' + N('vel', c.vc_fpm, 1) + ', Qc ' + U('flow', c.qc_gpm, 0) + '), μe ' + fmt(c.mu_cP, 1) + ' cP, Re ' + fmt(c.Re, 0) + '</span></span><b>' + U('pressure', c.dP_psi, 1) + '</b></div>').join('') +
       '<div class="res"><b>Total pipe loss</b><b>' + U('pressure', x.totalPipe_psi, 1) + '</b></div></div>';
   }
-  h += ssHtml;
+  h += A.hcResults() + ssHtml;
   if (learning || S.showWorking) {
     h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
       (learning ? '<div class="why">Power Law constants use API RP 13D / M-I Ch. 5. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
@@ -399,7 +399,7 @@ function resultsHTML() {
 }
 
 function hydScreen() {
-  return '<div class="col">' + inputsCard() + '</div><div class="col" id="hydResults">' + resultsHTML() + '</div>';
+  return '<div class="col">' + inputsCard() + A.hcCard() + '</div><div class="col" id="hydResults">' + resultsHTML() + '</div>';
 }
 function refresh() {
   const el = document.getElementById('hydResults');
