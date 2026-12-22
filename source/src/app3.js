@@ -10,8 +10,8 @@ const PRACTICE = [
   { id: 'p2', name: 'Dilution: 500 bbl from 14.0 to 13.0 ppg with fresh water', tab: 'dilution', set: { V1: 500, W1: 14, W2: 13 }, ans: { label: 'Water to add', unit: 'bbl', get: (r) => r.r.diluentVolume_bbl, tol: 0.5 } },
   { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
 ];
-const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['hole', 'Stuck pipe', 'Stuck pipe'], ['mud', 'Mud math', 'Mud'], ['solids', 'Solids analysis', 'Solids'], ['ref', 'Reference & units', 'Ref'], ['results', 'Results and export', 'Results']];
-const TITLES = { hole: 'Stuck pipe', job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['hole', 'Stuck pipe', 'Stuck pipe'], ['loss', 'Lost circulation', 'Losses'], ['mud', 'Mud math', 'Mud'], ['solids', 'Solids analysis', 'Solids'], ['ref', 'Reference & units', 'Ref'], ['results', 'Results and export', 'Results']];
+const TITLES = { hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -280,7 +280,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot && !c.hcSnapshot && !c.stuckSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot && !c.hcSnapshot && !c.stuckSnapshot && !c.lossSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
@@ -301,7 +301,7 @@ function resultsScreen() {
 /* ---------- render ---------- */
 function render() {
   const keepScroll = window.scrollY;
-  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
+  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
   $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }

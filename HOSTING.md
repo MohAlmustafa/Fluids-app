@@ -55,7 +55,7 @@ Use the installed icon from then on. Opening the installed app and a browser tab
 - Clearing the browser's site data deletes the jobs. Import the latest job file to restore them.
 
 ## Updating the app
-1. Replace the files on the host with the new version (same names). In `sw.js` the version in the first line (now `dfapp-v0.7.1`) changes with each release.
+1. Replace the files on the host with the new version (same names). In `sw.js` the version in the first line (now `dfapp-v0.8.0`) changes with each release.
 2. Open the app on the phone with internet on, close it fully and open it again. The first open fetches the new version in the background; the second open uses it.
 3. Your jobs are kept: an update changes the app files only.
 

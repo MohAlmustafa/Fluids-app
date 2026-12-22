@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.7.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.8.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,16 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.8.0 (Lost circulation)
+- New screen, Lost circulation (tab "Losses"), with five tools from the M-I Mud Manual, Chapter 14:
+  How bad is the loss: loss rate, class, LCM concentration and size, the manual's order of steps, and how long the spare mud lasts.
+  Mud weight the zone can hold: from the static mud level, or from the light fluid used to fill the annulus. STOP if the bottom of the hole falls to the formation pressure.
+  LCM pill: granular, fibre and flake with sacks, volume to cover the zone, strokes with the pipe pulled back, bridging size from permeability.
+  Soft plug: diesel and bentonite for water mud, organoclay in water for oil mud.
+  Squeeze limit: the lowest of the manual table, the overburden and the fracture gradient.
+- Not included: cement plugs and blind drilling, which need an approved program.
+- Bumped service worker cache to dfapp-v0.8.0.
 
 CHANGES IN 0.7.1 (Stuck pipe tab)
 - The tab "Hole" is now "Stuck pipe". The card for differential sticking is now called Pull needed, and buttons at the top jump to each of the four tools. No calculation changed.

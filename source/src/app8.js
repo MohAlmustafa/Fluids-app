@@ -96,5 +96,5 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.holeScreen = screen; A.stuckSnap = snap; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();

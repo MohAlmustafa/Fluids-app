@@ -461,7 +461,7 @@ function wellVolumes(i) {
     const t7 = pumpTable7aCheck(i.pump.liner, i.pump.stroke, i.pump.eff);
     if (t7.ok && t7.warnings.length) w.push(...t7.warnings);
   }
-  const r = { TD, bitDepth: bit, onBottom: Math.abs(bit - TD) < 1e-6, holeVolumeStringOut: holeTotal, stringCapacity: stringCap, annularVolume: annVol, belowBitVolume: below,
+  const r = { TD, holes: H.map((h) => ({ top: h.top, bottom: h.bottom, cap: h.cap, type: h.type })), bitDepth: bit, onBottom: Math.abs(bit - TD) < 1e-6, holeVolumeStringOut: holeTotal, stringCapacity: stringCap, annularVolume: annVol, belowBitVolume: below,
     holeVolumeStringIn: holeIn, displacement: disp, residual, surfaceVolume: surface, totalCirculating: tcv, vstk, pumpSource: pump.source, flow_bblmin: hasRate ? Q : null, gpm: hasRate ? Q * 42 : null,
     totalCirc: circ(tcv), holeCycle: circ(holeIn), bottomsUp: circ(annVol), surfaceToBit: circ(stringCap), gauge, tjOn: !!i.tjOn,
     segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, id: x.comp.id, disp: x.comp.disp, cap: x.comp.cap, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
@@ -582,6 +582,90 @@ function soakPill(i) {
   if (i.reserve === 0) w.push('No reserve in the string: fresh pill cannot be moved into the annulus during the soak.');
   w.push('Most failures happen because the whole stuck section is not covered (manual p. 15.13). Check pill and mud compatibility with a pilot test. Ignores U-tubing and mixing. Pump efficiency affects strokes: confirm with the pit volumes.');
   return result(e, w, { type: 'stuck.soakPill', safety: SAFETY, r: { top: i.top, bit, cover_bbl: cover, wash: i.wash, out_bbl: out, reserve_bbl: i.reserve, pill_bbl: pill, behind_bbl: behind, stringCap: i.stringCap, vstk: i.vstk, pillStrokes: stk(pill), behindStrokes: stk(pill + behind) - stk(pill), totalStrokes: stk(pill + behind), gaugeTop: top, MW: i.MW, PW: i.PW, drop_psi: drop, emw_ppg: emw, back_psi: back, drums, dose: pos(i.dose) ? i.dose : null, additive_gal: pos(i.dose) ? i.dose * pill : null, soak_hr: soak, each: i.each || null, every: i.every || null } });
+}
+
+/* ---------- lost circulation (M-I Mud Manual, Chapter 14) ---------- */
+const LOSS_LCM = { seep: [10, 20], partial: [15, 15], induced: [15, 30], complete: [20, 30], severe: [20, 30] };
+function lossSeverity(i) {
+  const e = [], w = [], none = i.returns === 'none';
+  if (i.returns !== 'some' && !none) e.push('Choose whether there are returns.'); if (i.mud !== 'wbm' && i.mud !== 'obm') e.push('Choose the mud type.');
+  const rate = pos(i.vol) && pos(i.min) ? i.vol / i.min * 60 : null;
+  if (!none && rate == null) e.push('Enter the volume lost and the time it took.'); if (i.level != null && !(i.level >= 0)) e.push('The static mud level cannot be negative.');
+  if (e.length) return result(e, w);
+  let k = none ? (i.cause === 'cavern' || i.level >= 500 ? 'severe' : 'complete') : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  if (i.cause === 'induced' && (k === 'partial' || k === 'complete')) k = 'induced';
+  if (rate != null && rate < 1) w.push('Below ' + UF('volume', 1, 0) + ' per hour. Check surface losses, solids control and mud temperature first.');
+  if (!none && rate > 500 + 1e-6) w.push('Above the range of a partial loss: treat it as a complete loss.');
+  if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. The manual counts a level of ' + UF('length', 200, 0) + ' or deeper as a complete loss: use the stronger treatment if the first step does not work.');
+  if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down the manual calls it a severe loss.');
+  w.push('First check that the mud is not lost at surface and that the well is not flowing. Keep the hole full. A falling mud level lowers the pressure on every open zone and can start a kick.');
+  if (i.mud === 'obm') w.push('Oil and synthetic mud: fractures heal less by waiting, and many fibre and flake materials water-wet the solids and lower the electrical stability. Pilot test, and treat with wetting agent if needed.');
+  const hours = pos(i.reserve) && rate ? i.reserve / rate : null;
+  return result([], w, { type: 'loss.severity', safety: SAFETY, r: { cls: k, rate_bblhr: rate, returns: i.returns, level: i.level == null ? null : i.level, cause: i.cause || null, mud: i.mud, lcm: LOSS_LCM[k], reserve: pos(i.reserve) ? i.reserve : null, hours } });
+}
+/* Pressure of the loss zone: static level, p. 14.10, or light fluid used to fill the annulus (same balance, two fluids). */
+function zoneSupport(i) {
+  const e = [], w = [], light = i.method === 'light';
+  if (!pos(i.Dz)) e.push('Enter the TVD of the loss zone.'); if (!pos(i.MW)) e.push('Enter the mud weight.');
+  if (pos(i.TVD) && pos(i.Dz) && i.Dz > i.TVD + 1e-6) e.push('The loss zone TVD is deeper than the well TVD.');
+  let L = null;
+  if (!light) { if (!(finite(i.level) && i.level >= 0)) e.push('Enter the depth down to the static mud level.'); else L = i.level; }
+  else { if (!pos(i.vol)) e.push('Enter the volume of light fluid needed to fill the annulus.'); if (!pos(i.light)) e.push('Enter the weight of the light fluid.'); else if (pos(i.MW) && i.light >= i.MW) e.push('The light fluid must be lighter than the mud.');
+    if (!(i.segments || []).length) e.push('Complete the Well and volumes screen first.');
+    if (!e.length) { let left = i.vol; L = 0; for (const s of i.segments) { const cap = s.annCap * (s.to - s.from), v = Math.min(left, cap); L += v / s.annCap; left -= v; if (left <= 1e-9) break; } if (left > 1e-6) e.push('The light fluid is more than the whole annulus. Check the volume.'); } }
+  if (!e.length && L >= i.Dz) e.push('The level is below the loss zone. Check the depths.');
+  if (e.length) return result(e, w);
+  const top = light ? i.light : 0, P = HYDRO_K * (top * L + i.MW * (i.Dz - L)), emw = P / (HYDRO_K * i.Dz), over = i.MW - emw, deep = pos(i.TVD) ? (top * L + i.MW * (i.TVD - L)) / i.TVD : null;
+  const fill = !light && (i.segments || []).length ? annulusVolume(i.segments, 0, L) : null;
+  if (deep != null && pos(i.PP)) { if (deep <= i.PP) w.push('STOP: with the hole in this condition the equivalent mud weight at the bottom (' + UF('density', deep, 2) + ') is at or below the formation pressure (' + UF('density', i.PP, 2) + '). The well can flow. Follow the well-control procedure.'); }
+  else w.push('Enter the highest formation pressure in the open hole to check the kick risk.');
+  if (pos(i.PP) && emw <= i.PP) w.push('No safe mud weight: the zone holds less than the highest formation pressure. Lower mud weight alone cannot solve this. The zone must be sealed or cased off.');
+  if (pos(i.ECD) && i.ECD > emw) w.push('The present ECD (' + UF('density', i.ECD, 3) + ') is above what the zone holds. Losses return when the pumps start unless the zone is sealed.');
+  if (pos(i.TD) && pos(i.TVD) && i.TVD < i.TD * 0.995) w.push('Deviated well: ' + (light ? 'the height of the light fluid is taken as vertical, which is correct only above the kick-off.' : 'enter the static level as vertical depth.'));
+  if (light && fill == null) w.push('Pump the light fluid only as long as the well stays under control.');
+  w.push('Valid only when the level is steady and the mud weight is the same in the whole column. Any mud weight reduction needs the approved program and a kick-tolerance check.');
+  return result([], w, { type: 'loss.zone', safety: SAFETY, r: { method: light ? 'light' : 'level', Dz: i.Dz, L, MW: i.MW, light: light ? i.light : null, vol: light ? i.vol : null, P_psi: P, emw_ppg: emw, over_ppg: over, over_psi: HYDRO_K * over * i.Dz, deep_ppg: deep, PP: pos(i.PP) ? i.PP : null, ECD: pos(i.ECD) ? i.ECD : null, fill_bbl: fill, TVD: i.TVD || null } });
+}
+const holeVol = (holes, a, b) => (holes || []).reduce((s, h) => { const lo = Math.max(a, h.top), hi = Math.min(b, h.bottom); return s + (hi > lo ? h.cap * (hi - lo) : 0); }, 0);
+/* String capacity when the pipe has been pulled so that its end is at depth d: pipe comes off the top. */
+function capacityAt(comps, bit, d) { let off = bit - d, v = 0; for (const c of comps) { const cut = Math.min(off, c.len); off -= cut; v += c.cap * (c.len - cut); } return v; }
+function lcmPill(i) {
+  const e = [], w = [];
+  if (!i.well) return result(['Complete the Well and volumes screen first.'], w); const W = i.well, zb = i.bottom == null ? i.top : i.bottom;
+  if (!pos(i.vol)) e.push('Enter the pill volume.'); if (!pos(i.conc)) e.push('Enter the total LCM concentration.'); if (!pos(i.gran)) e.push('Enter the parts of granular material.');
+  if (!(finite(i.top) && i.top >= 0 && i.top <= W.TD)) e.push('Enter the top of the loss zone, inside the hole.'); else if (!(zb >= i.top && zb <= W.TD + 1e-6)) e.push('The bottom of the loss zone must be below its top and inside the hole.');
+  const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be above the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
+  if (e.length) return result(e, w);
+  const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
+  const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
+  if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). The manual advises covering that length.');
+  if (i.conc > 30) w.push('Above 30 lb/bbl (' + UF('conc', 30, 1) + ') the manual sees no better sealing. For a worse loss use larger particles, not more material.');
+  if (i.gran < 3 || i.gran > 6) w.push('The manual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
+  if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. The manual sets it at the top of the zone or opposite it, and keeps the pipe moving so that it does not stick.');
+  w.push('Coarse LCM can plug bit nozzles, MWD and motors. Use open-ended pipe, or fine to medium sizes. Remove pump suction screens if needed. For a reservoir use acid-soluble material.');
+  w.push('With total losses the mud level is down and the pipe can run empty (U-tube), so strokes alone do not show where the pill is. LCM volume, about a few per cent, is not included.');
+  return result([], w, { type: 'loss.lcmPill', safety: SAFETY, r: { vol: i.vol, conc: i.conc, gran: i.gran, parts, mats, total_lb: i.conc * i.vol, sack: pos(i.sack) ? i.sack : null, top: i.top, bottom: zb, a, b, cover_bbl: cover, place, cap_bbl: cap, vstk: W.vstk, pillStrokes: stk(i.vol), toBit_bbl: Math.max(0, cap - i.vol), toBitStrokes: stk(Math.max(0, cap - i.vol)), allOut_bbl: cap, allOutStrokes: stk(cap), micron: pos(i.perm) ? [Math.sqrt(i.perm) / 3, Math.sqrt(i.perm) / 2] : null, perm: pos(i.perm) ? i.perm : null } });
+}
+/* Soft plug mixed downhole: diesel and bentonite for water mud (p. 14.21), organoclay in water for oil mud (p. 14.26). */
+function gunkPlug(i) {
+  const e = [], w = []; if (i.mud !== 'wbm' && i.mud !== 'obm') e.push('Choose the mud type in the first card.'); if (!pos(i.slurry)) e.push('Enter the slurry volume.');
+  const W = i.well, sub = finite(i.top) ? i.top - 50 : null; if (W && sub != null && !(sub > 0 && sub <= W.bitDepth + 1e-6)) e.push('The mixing sub (' + UF('length', 50, 0) + ' above the zone) must be above the present bit depth.');
+  if (e.length) return result(e, w);
+  const oil = i.mud === 'obm', base = oil ? null : i.slurry / 1.39, ahead = 10, behind = oil ? 10 : 5, cap = W && sub != null ? capacityAt(W.components, W.bitDepth, sub) : null;
+  if (cap != null && cap <= 1 + behind) return result(['The string is too short for this method. Check the zone depth.'], w);
+  w.push(oil ? 'Any oil mud in the pumps, lines or tanks sets the slurry too early. Drain and flush with water before mixing.' : 'Any water or mud in the pumps, lines or tanks sets the slurry too early. Drain them and flush with diesel before mixing.');
+  w.push('Never reverse circulate: the slurry gels inside the pipe. Leave ' + UF('volume', 1, 0) + ' of slurry in the pipe at the end.');
+  w.push('Needs a mixing sub, a second pump on the annulus, an agreed maximum squeeze pressure and an approved procedure.' + (oil ? ' Wait at least 8 hours before drilling out.' : ''));
+  return result([], w, { type: 'loss.gunk', safety: SAFETY, r: { oil, slurry: i.slurry, base_bbl: base, baseTotal_bbl: oil ? null : base + ahead + behind, clay_lb: oil ? 250 * i.slurry : 400 * base, sacks: oil ? null : Math.ceil(4 * base - 1e-9), polymer_lb: oil ? 0.5 * i.slurry : null, ahead, behind, mud_bbl: i.slurry / (oil ? 2 : 1), ratio: oil ? '2:1' : '1:1', dpRate: 4, annRate: oil ? 2 : 4, sub, cap_bbl: cap, vstk: W ? W.vstk : null, disp_bbl: cap == null ? null : cap - behind - 1 } });
+}
+function squeezeLimit(i) {
+  const e = [], w = []; if (!pos(i.D)) e.push('Enter the TVD of the loss zone.'); if (!pos(i.MW)) e.push('Enter the mud weight.'); if (e.length) return result(e, w);
+  const guide = i.D < 1000 ? [0, 200] : i.D < 5000 ? [100, 500] : [500, 500], over = i.D - HYDRO_K * i.MW * i.D, frac = pos(i.FG) ? HYDRO_K * (i.FG - i.MW) * i.D : null, all = [['guide', guide[1]], ['overburden', over]].concat(frac == null ? [] : [['frac', frac]]), low = all.reduce((x, y) => (y[1] < x[1] ? y : x));
+  if (low[1] <= 0) return result([low[0] === 'frac' ? 'The mud column already reaches the fracture gradient. There is no room for squeeze pressure.' : 'The mud column already reaches the overburden. Check the mud weight.'], w);
+  if (frac == null) w.push('Enter the fracture gradient of the weakest open zone. Without it the limit comes from the manual table and the overburden only, and it can still fracture another zone.');
+  if (low[1] < 50) w.push('The limit is below ' + UF('pressure', 50, 0) + ', the gentle squeeze of the manual. Do not squeeze to that value.');
+  w.push('Assumes the hole is full of mud. Squeeze slowly, about ' + UF('volume', 1, 0) + ' per minute, start gently, and read it on a low-range gauge on the annulus. Hold until it leaks off: 4 to 8 hours for an LCM slurry.');
+  return result([], w, { type: 'loss.squeeze', safety: SAFETY, r: { D: i.D, MW: i.MW, FG: pos(i.FG) ? i.FG : null, guide, over_psi: over, frac_psi: frac, limit_psi: low[1], by: low[0] } });
 }
 
 /* ---------- job file: canonical JSON (RFC 8785) and SHA-256 ---------- */
@@ -1361,7 +1445,7 @@ function makePdf(doc) {
 }
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
-  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, annulusVolume, stringProps,
+  canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
   parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);
