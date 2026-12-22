@@ -1,8 +1,8 @@
-# Drilling Fluids App — Handoff (v0.5.1)
+# Drilling Fluids App — Handoff (v0.5.2)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.5.1** (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
-GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`7be6153`** for v0.5.0, local v0.5.1 ready to push).
+Current live version: **0.5.2** (Version 1–4 + Version 5.1 Slugging with selectable weighting materials, OWR/WPS, Pilot Test, 6-Speed Lab, Shoe TVD & SVG Visuals).
+GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at repo root; prior release commit **`7be6153`** for v0.5.0, v0.5.1 commit `ace0d00`; v0.5.2 adds the safety label to Pilot Test results).
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
 
@@ -15,7 +15,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app (288,348 bytes locally)
-  sw.js                   # cache name: dfapp-v0.5.1 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.5.2 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -30,7 +30,7 @@ DrillingFluidsApp/
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.5.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.5.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (8 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
@@ -45,7 +45,7 @@ Build command on Windows:
 ```powershell
 py source\build.py
 ```
-Note: Node.js is not installed on this local Windows PC, so v0.5.1 was verified directly in headless Chromium against the built `index.html` (105/105 engine + DOM UI + SVG checks passing, zero runtime errors). Run `node source/tests/run.js` and `node source/tests/ui.js` in CI or a Node/Playwright environment when pushing.
+Note: v0.5.2 was verified with Node and Playwright on an independent build: 320 engine checks and 161 screen checks pass (`node source/tests/run.js`, `node source/tests/ui.js`). Node.js is not installed on the local Windows PC, so run them in a Node/Playwright environment.
 
 CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online load (may require two opens because of stale-while-revalidate; saved jobs remain untouched).
 

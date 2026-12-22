@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.5.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.5.2 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,10 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.5.2 (Pilot Test safety label)
+- Pilot Test results now carry the "Engineering calculation for review, not an approved procedure" label.
+- Bumped service worker cache to dfapp-v0.5.2.
 
 CHANGES IN 0.5.1 (Pipe Slug weighting material selector)
 - Updated Pipe Slugging tab to support any dry weighting material (Barite, Hematite, Calcium carbonate, or Other solid custom SG) with "Weighting material SG (for building slug)" label, matching pack selector, and material-aware slug build rows.
