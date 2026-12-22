@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.6.4 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.6.5 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,16 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.6.5 (Hole cleaning rating: Good, Fair, Poor)
+- Hole cleaning is now rated Good, Fair or Poor at every inclination, for the well and for each interval. "Not judged" is removed.
+- Inclined hole (above 10 degrees) uses the critical transport velocity of Larsen, Pilehvari and Azar (1997): ROP, cutting size, mud weight, PV, YP, hole and pipe size, angle. It gives the velocity needed, the flow rate needed, the maximum ROP and an estimated cuttings bed.
+- The method was built from tests at 55 to 90 degrees. From 30 to 55 degrees the app uses the most severe angle factor; from 10 to 30 degrees the method is extended below its test range and says so.
+- New optional inputs: kick-off depth (the hole above it is rated as vertical) and pipe RPM (below about 50 RPM above 30 degrees, the rating cannot be better than Fair).
+- The Fair limit, a bed of up to 10 % of the annulus, is a working limit of this app, not a standard.
+- New ECD warning: the manual's friction formula drops suddenly where annular flow turns turbulent, so ECD can be shown too low. The app now shows the higher possible value. The ECD number itself still follows the manual.
+- Vertical results are unchanged from 0.6.4.
+- Bumped service worker cache to dfapp-v0.6.5.
 
 CHANGES IN 0.6.4 (Hole cleaning)
 - New optional card on the Hydraulics and ECD screen: enter ROP, cutting size, thickness and SG. It uses the well, mud weight, flow rate and Fann readings already entered.
