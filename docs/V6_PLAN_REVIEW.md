@@ -16,10 +16,12 @@ Baseline: v0.5.2 (commit 2a756c8). Standing rules still apply: no operator, comp
 | Soda ash, Ca | 0.000928 | 0.00265 | 0.000928 | OK |
 | SAPP, Ca | 0.000971 | 0.00277 | 0.000971 | OK |
 | Sodium bicarbonate, Ca | **0.00735** | 0.002097 | 0.000735 | **US printed 10x high** |
-| Caustic, Ca+Mg | 0.00116 | **0.00285** | 0.00116 | **metric repeats the gyp figure; should be about 0.0033** |
-| Zinc oxide, sulfide | 0.00091 | 0.002596 | 0.00091 | OK |
+| Caustic, hard water | 0.00116 | **0.00285** | Mg only: 0.001154 | **metric repeats the gyp figure; should be about 0.0033. The factor is the magnesium one: apply it to Mg, not to Ca + Mg (for Ca as Ca(OH)2 it would be 0.000700, so 0.00116 overdoses by 66 %)** |
+| Zinc oxide, sulfide | 0.00091 | 0.002596 | 0.000890 | OK, table is 2 % higher (conservative) |
 | Excess lime (US) = 0.26 (Pm - Pf x Fw) | 0.26 | **0.074178** | 0.26 | **metric printed 10x low (0.742)** |
-| Lime/cement: NaHCO3, SAPP, citric per lb excess lime | 1.135, 1.150, 1.893 | **3.23, 3.281, 5.4** | same | **metric wrongly multiplied by 2.85; ratios are dimensionless** |
+| Lime/cement: sodium bicarbonate per lb excess lime | 1.135 | **3.23** | 1.134 | US OK; **metric wrongly multiplied by 2.85, ratio is dimensionless** |
+| Lime/cement: SAPP per lb excess lime | **1.150** | **3.281** | 1.498 (1 SAPP : 2 Ca, the same basis as the 0.000971 row) | **UNRESOLVED: printed value is 23 % below stoichiometry and disagrees with the manual's own SAPP/Ca row. Do not ship until the user decides** |
+| Lime/cement: citric acid per lb excess lime | 1.893 | **5.4** | 1.891 monohydrate, 1.729 anhydrous | US OK for monohydrate; **metric wrongly multiplied by 2.85**. Label the product form |
 
 Flag these rows in the app help text and keep them in the table workbook next to the other flagged rows. The stoichiometric basis for the first-principles values is TYPICAL (pure product); say so, and let the user enter product purity.
 
@@ -27,11 +29,15 @@ Flag these rows in the app help text and keep them in the table workbook next to
 4. **Product names.** Table 2 uses brand names (SULF-X etc.). Use generic names (zinc oxide, SAPP, sodium bicarbonate, soda ash, caustic soda, gypsum, lime, citric acid) so the report stays neutral.
 5. **Needs from the mud sample:** Fw (retort water fraction), Pm, Pf, Mf, Ca, Cl. Stale-sample warning must apply. Treatments are active-volume based: require system volume, never a flat sack count.
 
+6. **Reagent choice for carbonates depends on pH (Table 4, p. 4C.21):** pH below 10.3 lime; 10.3 to 11.3 lime and gyp; above 11.3 gyp. Require pH and show this rule.
+
+Check basis: factors recomputed from molar masses (1 mg/l = 0.00035051 lb/bbl) and both tables read from the page images. The first issue of this review had compared only Table 2 with Table 3, so the SAPP and hard-water rows were wrong; this issue replaces it.
+
 ## 2. Test cases (hand-checked)
 
 * Carbonate 400 mg/l, Fw 0.80: gyp 400 x 0.80 x 0.00100 = **0.320 lb/bbl** = 0.913 kg/m3 (x 2.853).
 * Excess lime, Pm 1.2, Pf 0.6, Fw 0.85: 0.26 x (1.2 - 0.51) = **0.1794 lb/bbl** = 0.512 kg/m3.
-  Sodium bicarbonate for that cement: 1.135 x 0.1794 = **0.2036 lb/bbl**; SAPP 1.150 x 0.1794 = 0.2063; citric acid 1.893 x 0.1794 = 0.3396.
+  Sodium bicarbonate for that cement: 1.135 x 0.1794 = **0.2036 lb/bbl**; citric acid monohydrate 1.893 x 0.1794 = 0.3396. SAPP: 0.2063 with the printed 1.150, 0.2687 with stoichiometric 1.498; no accepted value until the row above is resolved.
 * Gypsum Ca 600 mg/l, Fw 0.85: soda ash 600 x 0.85 x 0.000928 = **0.4733 lb/bbl**; SAPP 0.4952; sodium bicarbonate (stoichiometric 0.000735) 0.3748.
 * Hard water Mg 300 mg/l, Fw 0.9: caustic 300 x 0.9 x 0.00116 = **0.3132 lb/bbl**.
 * Sulfide 50 mg/l, Fw 0.85: zinc oxide 50 x 0.85 x 0.00091 = **0.0387 lb/bbl**, plus caustic to hold pH above 10.5.
