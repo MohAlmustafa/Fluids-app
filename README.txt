@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.8.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.8.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,10 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.8.1 (Clearer names)
+- Losses and Stuck pipe: "Formation" is now "Pore pressure", and "Mud weight" is now "Current MW". In Losses, "Fill weight" and "Fill volume" are now "Light weight" and "Light volume". No calculation changed.
+- Bumped service worker cache to dfapp-v0.8.1.
 
 CHANGES IN 0.8.0 (Lost circulation)
 - New screen, Lost circulation (tab "Losses"), with five tools from the M-I Mud Manual, Chapter 14:

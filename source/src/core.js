@@ -538,7 +538,7 @@ function contactWidth(hole, od, cake) {
 const STICK_MU = { wbm: [0.2, 0.35], obm: [0.1, 0.2] };
 function stickingForce(i) {
   const e = [], w = [];
-  if (!pos(i.MW)) e.push('Enter the mud weight.'); if (!pos(i.TVD)) e.push('Enter the TVD of the stuck zone.'); if (!pos(i.PP)) e.push('Enter the formation pressure as an equivalent mud weight.');
+  if (!pos(i.MW)) e.push('Enter the mud weight.'); if (!pos(i.TVD)) e.push('Enter the TVD of the stuck zone.'); if (!pos(i.PP)) e.push('Enter the pore pressure as an equivalent mud weight.');
   if (!pos(i.len)) e.push('Enter the length of pipe in contact.'); if (!pos(i.hole) || !pos(i.od)) e.push('Enter the hole size and the pipe OD.'); else if (i.od >= i.hole) e.push('The pipe OD must be smaller than the hole.');
   if (!pos(i.width) && !pos(i.cake)) e.push('Enter the filter cake thickness, or the contact width.'); if (!STICK_MU[i.mud]) e.push('Choose the mud type.');
   if (pos(i.wellTVD) && i.TVD > i.wellTVD + 1e-6) e.push('The stuck zone TVD is deeper than the well TVD.');
@@ -546,7 +546,7 @@ function stickingForce(i) {
   const width = pos(i.width) ? i.width : contactWidth(i.hole, i.od, i.cake), dP = HYDRO_K * (i.MW - i.PP) * i.TVD;
   if (width == null) return result(['The filter cake is thicker than the space beside the pipe. Check the thickness.'], w);
   if (width > i.od + 1e-9) return result(['The contact width cannot be larger than the pipe OD.'], w);
-  if (dP <= 0) return result(['The mud weight does not exceed the formation pressure, so differential sticking is not the cause here. Check the values, and check the well for flow.'], w);
+  if (dP <= 0) return result(['The mud weight does not exceed the pore pressure, so differential sticking is not the cause here. Check the values, and check the well for flow.'], w);
   const F = dP * width * i.len * 12, mu = STICK_MU[i.mud];
   if (pos(i.margin) && F * mu[0] > i.margin) w.push('Even the low estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '. Pulling alone will not free the pipe: jar down with torque and spot a soak pill.');
   else if (pos(i.margin) && F * mu[1] > i.margin) w.push('The high estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '.');
@@ -574,8 +574,8 @@ function soakPill(i) {
   const drums = pos(i.dose) ? Math.ceil(i.dose * pill / 55 - 1e-9) : null, soak = pos(i.each) && pos(i.every) ? i.reserve / i.each * i.every / 60 : null;
   if (i.PW < i.MW - 1e-9) {
     w.push('A pill lighter than the mud lowers the bottomhole pressure and migrates upward while soaking. A pill at the mud weight avoids both.');
-    if (emw != null && pos(i.PP)) { if (emw <= i.PP) w.push('STOP: with the pill in the annulus the equivalent mud weight at the bit (' + UF('density', emw, 2) + ') is at or below the formation pressure (' + UF('density', i.PP, 2) + '). The well can flow. Use a heavier or smaller pill.'); }
-    else w.push('Enter the formation pressure in the pull card to check the overbalance with this light pill in the annulus.');
+    if (emw != null && pos(i.PP)) { if (emw <= i.PP) w.push('STOP: with the pill in the annulus the equivalent mud weight at the bit (' + UF('density', emw, 2) + ') is at or below the pore pressure (' + UF('density', i.PP, 2) + '). The well can flow. Use a heavier or smaller pill.'); }
+    else w.push('Enter the pore pressure in the pull card to check the overbalance with this light pill in the annulus.');
   } else if (i.PW > i.MW + 1e-9) w.push('The pill is heavier than the mud: check the fracture gradient.');
   if (segs.some((s) => s.to > i.top && (s.holeBasis === 'washout' || s.holeBasis === 'caliper')) && i.wash > 0) w.push('The Well screen already includes washout or caliper for this interval. The extra here is added on top.');
   if (bit < (i.TD || bit) - 1) w.push('The bit is off bottom. A pill can fall or rise below the bit; the volume below the bit is not included.');
@@ -617,9 +617,9 @@ function zoneSupport(i) {
   if (e.length) return result(e, w);
   const top = light ? i.light : 0, P = HYDRO_K * (top * L + i.MW * (i.Dz - L)), emw = P / (HYDRO_K * i.Dz), over = i.MW - emw, deep = pos(i.TVD) ? (top * L + i.MW * (i.TVD - L)) / i.TVD : null;
   const fill = !light && (i.segments || []).length ? annulusVolume(i.segments, 0, L) : null;
-  if (deep != null && pos(i.PP)) { if (deep <= i.PP) w.push('STOP: with the hole in this condition the equivalent mud weight at the bottom (' + UF('density', deep, 2) + ') is at or below the formation pressure (' + UF('density', i.PP, 2) + '). The well can flow. Follow the well-control procedure.'); }
-  else w.push('Enter the highest formation pressure in the open hole to check the kick risk.');
-  if (pos(i.PP) && emw <= i.PP) w.push('No safe mud weight: the zone holds less than the highest formation pressure. Lower mud weight alone cannot solve this. The zone must be sealed or cased off.');
+  if (deep != null && pos(i.PP)) { if (deep <= i.PP) w.push('STOP: with the hole in this condition the equivalent mud weight at the bottom (' + UF('density', deep, 2) + ') is at or below the pore pressure (' + UF('density', i.PP, 2) + '). The well can flow. Follow the well-control procedure.'); }
+  else w.push('Enter the highest pore pressure in the open hole to check the kick risk.');
+  if (pos(i.PP) && emw <= i.PP) w.push('No safe mud weight: the zone holds less than the highest pore pressure. Lower mud weight alone cannot solve this. The zone must be sealed or cased off.');
   if (pos(i.ECD) && i.ECD > emw) w.push('The present ECD (' + UF('density', i.ECD, 3) + ') is above what the zone holds. Losses return when the pumps start unless the zone is sealed.');
   if (pos(i.TD) && pos(i.TVD) && i.TVD < i.TD * 0.995) w.push('Deviated well: ' + (light ? 'the height of the light fluid is taken as vertical, which is correct only above the kick-off.' : 'enter the static level as vertical depth.'));
   if (light && fill == null) w.push('Pump the light fluid only as long as the well stays under control.');
