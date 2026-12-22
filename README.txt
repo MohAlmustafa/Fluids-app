@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.7.0 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
+DRILLING FLUIDS APP, version 0.7.1 (Phase 0, Version 1, Version 2, Version 3, Version 4, Version 5.1)
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.7.1 (Stuck pipe tab)
+- The tab "Hole" is now "Stuck pipe". The card for differential sticking is now called Pull needed, and buttons at the top jump to each of the four tools. No calculation changed.
+- Fixed: the title at the top of this screen showed "undefined".
+- Bumped service worker cache to dfapp-v0.7.1.
 
 CHANGES IN 0.7.0 (Stuck pipe, and a safer ECD)
 - ECD: in annular flow just above the change from laminar to turbulent, the app now uses the higher (laminar) friction. ECD, swab and surge, and hole cleaning follow. ECD no longer falls when the flow rate rises. A note gives the value of the manual's printed formula. Laminar and fully turbulent results are unchanged.
