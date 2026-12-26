@@ -84,7 +84,9 @@ const go = (page, s) => page.click('.rail [data-screen="' + s + '"]');
       for (const s of await page.$$eval('.rail [data-screen]', (e) => e.map((x) => x.dataset.screen))) { await go(page, s); ok(t + s + ' opens', (await page.innerText('.main .body')).length > 50); }
       await go(page, 'job'); await page.fill('#f_pit', '700'); await page.waitForTimeout(500);
       const after = await readJob(page), strip = (j) => { const c = JSON.parse(JSON.stringify(j)); delete c.modified; delete c.appVersion; delete c.register.pit; return c; };
-      const d = lost(strip(before), strip(after), 'job', []);
+      /* since 0.10.2 the Mud Test form is emptied when it only repeats a saved test: allowed only for a box whose value is safe in a saved test */
+      const same = strip(before); Object.keys(same.register).filter((k) => k.startsWith('s.')).forEach((k) => { const o = same.register[k], n = after.register[k], f = k.slice(2); if (o.v !== null && n && n.v === null && n.text === '' && after.samples.some((x) => x.fields[f] && x.fields[f].v === o.v)) { o.v = null; o.text = ''; } });
+      const d = lost(same, strip(after), 'job', []);
       ok(t + 'nothing lost or changed', d.length === 0, d.slice(0, 8));
       ok(t + 'no script errors', errors.length === 0, errors.slice(0, 3));
     } catch (e) { ok(t + 'run', false, e.message.slice(0, 400)); }

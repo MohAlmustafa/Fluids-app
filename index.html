@@ -1718,9 +1718,11 @@ const store = {
     if (this.db) return new Promise((res) => { const t = this.db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); });
     try { const v = localStorage.getItem('df:' + k); return Promise.resolve(v ? JSON.parse(v) : undefined); } catch (e) { return Promise.resolve(this.mem[k]); }
   },
-  set(k, v) {
-    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(JSON.parse(JSON.stringify(v)), k); t.oncomplete = () => res(true); t.onerror = () => res(false); });
-    try { localStorage.setItem('df:' + k, JSON.stringify(v)); return Promise.resolve(true); } catch (e) { this.mem[k] = v; return Promise.resolve(false); }
+  set(k, v) { return this.setAll([[k, v]]); },
+  /* all or nothing, and sent at once: this still arrives when the page is closing */
+  setAll(kv) {
+    if (this.db) return new Promise((res) => { try { const t = this.db.transaction('kv', 'readwrite'), o = t.objectStore('kv'); kv.forEach((x) => o.put(JSON.parse(JSON.stringify(x[1])), x[0])); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); if (t.commit) t.commit(); } catch (e) { res(false); } });
+    try { kv.forEach((x) => localStorage.setItem('df:' + x[0], JSON.stringify(x[1]))); return Promise.resolve(true); } catch (e) { kv.forEach((x) => { this.mem[x[0]] = x[1]; }); return Promise.resolve(false); }
   }
 };
 
@@ -1822,7 +1824,7 @@ const FIELDS = {
 Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%', label: 'STANDARD', name: 'Purity, ' + DF.REAGENTS[k].toLowerCase().replace(/ \(.*/, '').replace('sapp', 'SAPP'), def: 100, std: true }; });
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, conSampleId: null, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
@@ -1868,8 +1870,9 @@ function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
 const shown = (e, u) => String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
 function showIn(e, u) { if (e.u === u) return; e.u = u; if (Number.isFinite(e.v)) e.text = shown(e, u); }
 function changeUnit(id, u) { showIn(entry(id), u); }
-let pt = null;
-function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
+/* write at once, then at most every 250 ms while typing goes on; closing the page writes the rest */
+let pt = null, last = 0;
+function persistSoon() { clearTimeout(pt); pt = setTimeout(() => { last = Date.now(); persist(); }, Math.max(0, last + 250 - Date.now())); }
 async function persist() {
   const w = ws();
   const list = S.jobLists[w];
@@ -1881,10 +1884,7 @@ async function persist() {
   S.jobs[w] = S.job;
   if (!S.prefs.activeJob) S.prefs.activeJob = {};
   if (S.job) S.prefs.activeJob[w] = S.job.id;
-  const ok1 = await store.set('jobs:' + w, S.jobLists[w]);
-  const ok2 = await store.set('job:' + w, S.job);
-  S.saved = ok1 && ok2;
-  await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
+  S.saved = await store.setAll([['jobs:' + w, S.jobLists[w]], ['job:' + w, S.job], ['prefs', S.prefs]]); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
 }
 
 /* ---------- field renderer ---------- */
@@ -2239,11 +2239,28 @@ function ageText(s) {
 /* with a field: the newest test that measured it */
 function latestTest(k) { return (S.job.samples || []).filter((s) => !k || (s.fields[k] && Number.isFinite(s.fields[k].v))).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
 function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
+/* fill boxes from a Mud Test and remember which test it was. What the test did not measure is cleared: an older value must not stay under its name. */
+function fillFrom(s, map) {
+  S.job.fill = Object.assign({}, S.job.fill);
+  Object.keys(map).forEach((k) => { const f = s.fields[k], id = map[k], e = entry(id), A = window.DFA;
+    if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); if (f.label) e.label = f.label; S.job.fill[id] = { id: s.id, k, v: f.v, top: latestTest(k).id }; if (k === 'Cl') S.job.fill[id].basis = s.basis || 'filtrate'; }
+    else { delete S.job.fill[id]; A.onInput(id, ''); }
+    A.commit(id); });
+  touch();
+}
+const SOL_MAP = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
 function useSample(id) {
-  const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
-  const map = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
-  Object.keys(map).forEach((k) => { const f = s.fields[k]; const e = entry(map[k]); if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); e.label = f.label; window.DFA.commit(map[k]); } });
-  S.solSample = { id: s.id, rev: s.rev }; S.basis = s.basis || 'filtrate'; touch();
+  const s = S.job.samples.find((x) => x.id === id); S.solSample = s ? { id: s.id, rev: s.rev } : null; S.job.solSample = S.solSample; touch(); if (s) fillFrom(s, SOL_MAP);
+}
+/* what to say above the boxes: where the values came from, how old that is, and whether it still holds */
+function fillInfo(tab) {
+  const T = TABS[tab], F = testLinks(tab, T.ids()) || {}, by = {}, out = []; Object.keys(F).forEach((id) => { (by[F[id].id] = by[F[id].id] || []).push(id); });
+  Object.keys(by).forEach((sid) => { const s = S.job.samples.find((x) => x.id === sid); if (!s) return; const a = ageText(s), n = latestTest();
+    out.push({ chip: by[sid].map((id) => FIELDS[id].name.replace('Current retort', 'Retort').replace('Initial mud weight', 'Mud weight')).join(', ') + ': from ' + a.txt }); if (a.msg) out.push({ warn: 'This Mud Test ' + a.msg });
+    if (by[sid].some((id) => movedOn(Object.assign({}, F[id], { top: undefined })))) out.push({ warn: n && n.id !== sid ? 'Mud Test ' + n.n + ' is newer than Mud Test ' + s.n + ' and has other values. Fill again if you want the mud as it is now.' : 'Mud Test ' + s.n + ' was edited after it was used here. Fill again.' });
+    const miss = tab === 'owr' ? ['oil', 'water'].filter((k) => !s.fields[k] && val('owr.' + k) == null) : []; if (miss.length) out.push({ warn: 'Mud Test ' + s.n + ' has no retort ' + miss.join(' and ') + ', so nothing older was kept here. Enter the retort values, or add them to the Mud Test.' });
+    if (tab === 'solids' && F['sol.Cl'] && F['sol.Cl'].id === sid && (F['sol.Cl'].basis === 'whole') !== (S.solSys !== 'water')) out.push({ warn: 'The chloride of Mud Test ' + s.n + ' is in mg/l of ' + (F['sol.Cl'].basis === 'whole' ? 'whole mud, but water-based mud needs the filtrate' : 'filtrate, but oil-based and synthetic mud need the whole mud') + ' value. Check the mud type or enter the right chloride.' }); });
+  return out;
 }
 
 /* ---------- saved calculations ---------- */
@@ -2262,18 +2279,25 @@ function isStale(rec) {
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
-  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; if ((s.fields[f.k] ? s.fields[f.k].v : null) !== f.v) return true; const n = latestTest(f.k); return n && n.fields[f.k].v !== f.v; })) return true;
-  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
+  if (rec.fromTest) return Object.values(rec.fromTest).some(movedOn);
+  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; return Object.keys(SOL_MAP).some((k) => { const n = latestTest(k), i = rec.inputs[SOL_MAP[k]]; return s && n && n.id !== s.id && i && s.fields[k] && s.fields[k].v === i.v && n.fields[k].v !== i.v; }); }
   return false;
 }
-/* Solids analysis belongs to the test the user chose, so a newer test does not make it STALE; the result says so instead */
+/* is a value taken from a Mud Test out of date: the test was edited, or a newer one measured something else?
+   top = the newest test when the boxes were filled: an older test chosen on purpose is not out of date at once */
+function movedOn(f) {
+  const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; const g = s.fields[f.k];
+  if ((g ? g.v : null) !== f.v || (f.basis && f.basis !== (s.basis || 'filtrate'))) return true;
+  const n = latestTest(f.k); return !!n && n.id !== f.id && n.id !== f.top && (n.fields[f.k].v !== f.v || (!!f.basis && f.basis !== (n.basis || 'filtrate')));
+}
+/* on Results: which test a Solids analysis belongs to */
 function newerTest(rec) {
   const s = rec.sampleId && S.job.samples.find((x) => x.id === rec.sampleId), n = latestTest(); if (!s) return '';
   return 'Worked out from Mud Test ' + s.n + '.' + (n.id !== s.id ? ' Mud Test ' + n.n + ' is newer.' : '');
 }
 /* boxes filled from a Mud Test and not typed over since: { box: { id: test, k: field, v: value } } */
 function testLinks(tab, ids) {
-  const F = S.job.fill || {}, o = {}; if (tab === 'owr' || tab === 'contam') ids.forEach((id) => { const v = entry(id).v; if (F[id] && Number.isFinite(v) && Math.abs(v - F[id].v) <= 1e-9 * Math.max(1, Math.abs(v))) o[id] = Object.assign({}, F[id]); });
+  const F = S.job.fill || {}, o = {}; if (tab === 'owr' || tab === 'contam' || tab === 'solids') ids.forEach((id) => { const v = entry(id).v; if (F[id] && Number.isFinite(v) && Math.abs(v - F[id].v) <= 1e-9 * Math.max(1, Math.abs(v))) o[id] = Object.assign({}, F[id]); });
   return Object.keys(o).length ? o : null;
 }
 function build(tab, res) {
@@ -2305,7 +2329,7 @@ function previewRecompute(rec) {
     return { label: q ? d[0].replace(/\([^()]*\)$/, '(' + uL(q) + ')') : d[0], dp: q ? window.DFA.U.dpOf(q, d[2]) : d[2], before: cv(a[d[1]]), after: cv(b[d[1]]) };
   });
   const changed = Object.keys(rec.inputs).map((id) => { const e = entry(id), i = rec.inputs[id]; return (e.v !== i.v) ? { name: FIELDS[id].name, before: i.text + ' ' + i.u, after: e.text + ' ' + e.u } : null; }).filter(Boolean);
-  return { id: rec.id, res, rows, changed };
+  return { id: rec.id, tab: rec.tab, res, rows, changed };
 }
 function confirmRecompute(id) {
   const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
@@ -2371,7 +2395,7 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, fillFrom, fillInfo, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();
 
 /* Drilling Fluids App: UI part 4 (Version 2: well, volumes, circulation, displacement). */
@@ -3536,8 +3560,13 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; /* the weight typed on ECD: records since 0.9.0 carry the mud weight they used in linked, so here it would only give false marks */
-A.stuckStale = (rec) => { const a = Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) }), b = snap(); if (rec.linked) { delete a.mw; delete b.mw; } return JSON.stringify(a) !== JSON.stringify(b); }; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; /* STALE only when something this card uses has changed. Records since 0.9.0 carry their mud weight in linked. */
+const PART = { 'stuck.mechanism': 'mech', 'stuck.freePoint': 'free', 'stuck.force': 'force', 'stuck.soakPill': 'pill' };
+A.stuckStale = (rec) => {
+  const id = PART[rec.type], a = Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) }), b = snap(), press = id === 'force' || id === 'pill';
+  const cut = (x) => ({ st: USES[id].concat(id === 'force' ? ['mud'] : []).map((k) => x.st[k]), mw: press && !rec.linked ? x.mw : 0, pp: press && String(x.st.pp).trim() === '' ? x.pp || '' : 0, well: id === 'mech' ? 0 : x.well });
+  return JSON.stringify(id ? cut(a) : a) !== JSON.stringify(id ? cut(b) : b);
+}; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();
 
 /* Drilling Fluids App: UI part 9 (Lost circulation, M-I Chapter 14). Data in job.loss. */
@@ -3649,9 +3678,15 @@ document.addEventListener('click', (ev) => {
   if (k === 'work') S.showWorking = !S.showWorking; else { save(t.dataset.id); A.persist(); }
   A.render();
 });
-A.lossScreen = screen; A.lossSnap = snap;
-/* only Zone holds uses the ECD, so only it depends on the weight, flow rate and readings typed there (the first six); records since 0.9.0 carry their mud weight in linked */
-A.lossStale = (rec) => { const a = rec.lossSnapshot, b = snap(), cut = (x) => (rec.linked && rec.type !== 'loss.zone' ? Object.assign({}, x, { hyd: x.hyd.slice(6) }) : x); return JSON.stringify(cut(a)) !== JSON.stringify(cut(b)); };
+A.lossScreen = screen; A.lossPart = (id) => PARTS.find((p) => p.id === id).run(); A.lossSnap = snap;
+/* STALE only when something this card uses has changed. Only Zone holds uses the ECD, so only it depends on the readings typed there. Records since 0.9.0 carry their mud weight in linked. */
+const PART = { 'loss.severity': 'sev', 'loss.zone': 'zone', 'loss.lcmPill': 'pill', 'loss.gunk': 'gunk', 'loss.squeeze': 'sq' };
+const ASK = ['returns', 'mud', 'cause'], ALSO = { sev: ASK, zone: ['method'], pill: ASK.concat(USES.sev), gunk: ['mud'], sq: [] };
+A.lossStale = (rec) => {
+  const id = PART[rec.type], a = rec.lossSnapshot, b = snap();
+  const cut = (x) => { const d = Object.assign({}, DEF, x.ls), h = x.hyd; return { ls: USES[id].concat(ALSO[id]).map((k) => d[k]), hyd: id === 'zone' ? h.slice(0, 6).concat(d.pp === '' ? h[6] : '') : id === 'sq' ? (rec.linked ? [] : [h[0]]).concat(d.fg === '' ? h[7] : '') : 0, well: id === 'sev' || id === 'sq' ? 0 : x.well }; };
+  return JSON.stringify(id ? cut(a) : a) !== JSON.stringify(id ? cut(b) : b);
+};
 })();
 
 /* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
@@ -4136,17 +4171,17 @@ function mudScreen() {
       packSelect();
   } else if (S.tab === 'owr') {
     const hasSamples = S.job.samples && S.job.samples.length > 0;
-    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest Mud Test</button></div>' : '') + owrNote() +
+    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest Mud Test</button></div>' : '') + fillNotes('owr') +
       field('V1', 'Initial mud volume') +
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
       '<div class="two">' + field('W1', 'Current mud weight (optional)') + field('sol.rhoOil', 'Base oil density') + '</div>';
   } else if (S.tab === 'contam') {
-    const K = DF.CONTAM[S.conType], smp = S.conSampleId ? S.job.samples.find((x) => x.id === S.conSampleId) : null, ag = smp ? A.ageText(smp) : null;
+    const K = DF.CONTAM[S.conType];
     inputs += '<div class="fld"><label class="lab" for="conType">Contaminant</label><select class="sel-lg" id="conType" data-contype="1">' + Object.keys(DF.CONTAM).map((k) => '<option value="' + k + '"' + (S.conType === k ? ' selected' : '') + '>' + esc(DF.CONTAM[k].name) + '</option>').join('') + '</select><div class="cap">' + esc(K.signs) + '</div></div>' +
       (S.job.mud.type === 'water' || S.job.mud.type === 'brine' ? '' : warnBox('This job is set to oil-based or synthetic mud. These treatments are for water-based mud only.')) +
       (S.job.samples.length && ['cement', 'gypsum', 'carbonate'].includes(S.conType) ? '<div class="btns"><button class="btn btn-2 sm" data-act="consample">Fill from latest Mud Test</button></div>' : '') +
-      (ag ? '<div class="chip" style="align-self:flex-start">Filled from ' + esc(ag.txt) + '</div>' + (ag.cls ? warnBox('This Mud Test ' + ag.msg) : '') : '') +
+      fillNotes('contam') +
       '<div class="two">' + field('V1', 'Active system volume') + field('con.water') + T.inputs().map((i) => field(i, undefined, i === 'con.HCO3' ? { ph: 'optional' } : undefined)).join('') + '</div>' +
       (S.conType === 'gypsum' ? '<div class="cap">Keep 150 to 200 mg/l free calcium in the mud.</div>' : S.conType === 'carbonate' ? '<div class="cap">Leave 20 mmol/l (1,200 mg/l) of carbonate in the mud. The pH decides between lime and gypsum.</div>' : S.conType === 'cement' ? '<div class="cap">Pm and Pf in mL of 0.02 N sulfuric acid per mL.</div>' : '') +
       (K.reagents.length > 1 ? '<div class="fld"><label class="lab" for="conReagent">Treatment product</label><select class="sel-lg" id="conReagent" data-conreagent="1">' + K.reagents.map((k) => '<option value="' + k + '"' + (T.reagent() === k ? ' selected' : '') + '>' + esc(DF.REAGENTS[k]) + '</option>').join('') + '</select></div>' : '') +
@@ -4163,10 +4198,9 @@ function mudScreen() {
 
 function solidsScreen() {
   const samples = S.job.samples, cur = A.currentSample();
-  const age = cur ? A.ageText(cur) : null;
   const sys = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic']];
   let inputs = '<div class="fld"><label class="lab" for="solSample">Mud Test</label><select class="sel-lg" id="solSample" data-solsample="1"><option value="">No Mud Test (typed values)</option>' + samples.map((s) => '<option value="' + s.id + '"' + (cur && cur.id === s.id ? ' selected' : '') + '>Mud Test ' + s.n + '</option>').join('') + '</select></div>' +
-    (age ? '<div class="chip" style="align-self:flex-start">' + esc(age.txt) + ' (warning after ' + fmt(val('age.warn') || 12, 0) + ' hr)</div>' + (age.cls ? warnBox('This Mud Test is ' + fmt(age.h, 0) + ' hours old. ' + (age.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+    fillNotes('solids') +
     '<div class="pills">' + sys.map((s) => '<span class="pill' + (s[0] === S.solSys ? ' on' : '') + '" data-act="solsys" data-s="' + s[0] + '" role="button" tabindex="0">' + s[1] + '</span>').join('') + '</div>';
   {
     inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox(S.solSys === 'water' ? 'Chloride basis: mg/l of filtrate (water-based).' : 'Chloride basis: mg/l of WHOLE MUD (titrate the whole mud, not the filtrate). Salt is taken as CaCl2.') +
@@ -4180,16 +4214,12 @@ function solidsScreen() {
   return '<div class="col">' + card('Inputs', inputs) + bent + practiceCard('solids') + '</div><div class="col" id="results">' + A.resultsHTML('solids') + '</div>';
 }
 
-/* the latest Mud Test filled the mud weight but has no retort */
-function owrNote() {
-  const f = S.job.fill && S.job.fill.W1, s = f && S.job.samples.find((x) => x.id === f.id), miss = s ? ['oil', 'water'].filter((k) => !s.fields[k] && val('owr.' + k) == null) : [];
-  return miss.length ? warnBox('Mud Test ' + s.n + ' has no retort ' + miss.join(' and ') + ', so nothing older was kept here. Enter the retort values, or add them to the Mud Test.') : '';
-}
+const fillNotes = (tab) => A.fillInfo(tab).map((x) => (x.chip ? '<div class="note">' + esc(x.chip) + '</div>' : warnBox(x.warn))).join('');
 function diffCard() {
   const p = S.recompute; if (!p) return '';
   const old = (S.job.calculations.find((c) => c.id === p.id) || {}).fromTest;
   const rows = p.rows.map((r) => '<span>' + esc(r.label) + '</span><span>' + fmt(r.before, r.dp) + '</span><b>' + fmt(r.after, r.dp) + '</b><span>' + (Number.isFinite(r.before) && Number.isFinite(r.after) ? (r.after - r.before >= 0 ? '+' : '−') + fmt(Math.abs(r.after - r.before), r.dp) : '—') + '</span>').join('');
-  return card('Recompute preview', '<div class="note">' + (p.changed.length ? p.changed.map((c) => esc(c.name) + ': ' + esc(c.before) + ' → ' + esc(c.after)).join('; ') + '. ' : '') + 'Nothing is saved until you confirm; the old result stays in the history.</div>' + (old ? '<div class="note">Some values came from a Mud Test. If that test was edited, or a newer one was saved, open Mud math and fill from the latest Mud Test first, then recompute.</div>' : '') +
+  return card('Recompute preview', '<div class="note">' + (p.changed.length ? p.changed.map((c) => esc(c.name) + ': ' + esc(c.before) + ' → ' + esc(c.after)).join('; ') + '. ' : '') + 'Nothing is saved until you confirm; the old result stays in the history.</div>' + (old ? '<div class="note">Some values came from a Mud Test. If that test was edited, or a newer one was saved, ' + (p.tab === 'solids' ? 'open Solids analysis and choose the Mud Test again' : 'open Mud math and fill from the latest Mud Test') + ' first, then recompute.</div>' : '') +
     (p.res.ok ? '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px 8px;font-size:13px;font-variant-numeric:tabular-nums"><b class="cap">Value</b><b class="cap">Before</b><b class="cap">After</b><b class="cap">Change</b>' + rows + '</div><div class="btns"><button class="btn" data-act="confirmrecompute" data-id="' + p.id + '">Confirm recompute</button><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>' : p.res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '<div class="btns"><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>'));
 }
 function resultsScreen() {
@@ -4297,12 +4327,18 @@ function loadSampleForm(id) {
   const s = S.job.samples.find((x) => x.id === id); if (!s) return; S.sampleEdit = id; S.basis = s.basis || 'filtrate';
   const d = new Date(s.time); S.sampleTime = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); const f = s.fields[k]; if (f) { e.v = f.v; e.label = f.label; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); } else { e.v = null; e.text = ''; } });
+  keepForm();
 }
 /* another job is open: forget what belonged to the one before */
-function freshJob() { S.solSample = null; S.conSampleId = null; S.selCalc = null; S.recompute = null; S.sampleEdit = null; S.sampleTime = ''; S.pvAuto = {}; }
-function clearSampleForm() { S.sampleEdit = null; S.sampleTime = ''; S.pvAuto = {}; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
-/* remember which Mud Test filled a box, so that a saved calculation turns STALE when that value is edited */
-function noteFill(id, s, k) { S.job.fill = Object.assign({}, S.job.fill, { [id]: { id: s.id, k, v: s.fields[k].v } }); touch(); }
+function freshJob() { S.solSample = S.job.solSample || null; S.selCalc = null; S.recompute = null; openForm(); }
+/* The boxes of the Mud Test form are stored with the job, so what the form was doing is stored too (job.form): a half typed or half edited test goes on as it was, with its time.
+   Boxes that only repeat a saved test (left by versions up to 0.10.1) are emptied. */
+function openForm() {
+  const f = S.job.form || {}, s = f.edit && S.job.samples.find((x) => x.id === f.edit), L = A.latestTest(); S.pvAuto = {}; S.sampleEdit = s ? s.id : null; S.sampleTime = f.time || ''; S.basis = f.basis || (L && L.basis) || 'filtrate'; if (s) return;
+  const now = sampleFromForm(), ks = Object.keys(now); if (ks.length && S.job.samples.some((x) => ks.every((k) => x.fields[k] && x.fields[k].v === now[k].v))) clearSampleForm();
+}
+const keepForm = () => { S.job.form = { edit: S.sampleEdit, time: S.sampleTime, basis: S.basis }; touch(); };
+function clearSampleForm() { if (S.job.form) { delete S.job.form; touch(); } S.sampleEdit = null; S.sampleTime = ''; S.pvAuto = {}; A.SAMPLE_KEYS.forEach((k) => { const e = entry('s.' + k); e.v = null; e.text = ''; }); }
 function switchMode(m) {
   if (m === S.mode) return; S.jobs[ws()] = S.job; persist();
   S.mode = m; S.job = S.jobs[ws()]; freshJob(); S.notice = null; S.answerFor = null; S.answer = ''; S.saved = null; render(); persist();
@@ -4355,15 +4391,15 @@ function onClick(ev) {
     if (dp) setValue('slug.pipeId', A.parseNum(dp.id), 'in.');
   } else if (a === 'owrsample') {
     const s = A.latestTest();
-    if (s && s.fields) [['oil', 'owr.oil', '% v/v'], ['water', 'owr.water', '% v/v'], ['MW', 'W1', 'ppg']].forEach((m) => { if (s.fields[m[0]] && Number.isFinite(s.fields[m[0]].v)) { setValue(m[1], s.fields[m[0]].v, m[2]); noteFill(m[1], s, m[0]); } else { if (S.job.fill) delete S.job.fill[m[1]]; onInput(m[1], ''); commit(m[1]); } });
+    if (s) A.fillFrom(s, { oil: 'owr.oil', water: 'owr.water', MW: 'W1' });
   } else if (a === 'consample') {
     const s = A.latestTest(), map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
-    if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) { setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); noteFill(id, s, k); } else { if (S.job.fill) delete S.job.fill[id]; onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
+    if (s) A.fillFrom(s, Object.assign({ water: 'con.water' }, map));
   }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
   else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : (t.dataset.t === 'synthetic' ? 'synthetic' : 'oil'); touch(); }
-  else if (a === 'basis') S.basis = t.dataset.b;
+  else if (a === 'basis') { S.basis = t.dataset.b; keepForm(); }
   else if (a === 'working') { S.showWorking = !S.showWorking; }
   else if (a === 'save') { const rec = A.saveCalc(t.dataset.tab); S.notice = rec ? { tab: t.dataset.tab, text: 'Saved to results as ' + rec.id + '.' } : null; }
   else if (a === 'selcalc') S.selCalc = t.dataset.id;
@@ -4390,22 +4426,22 @@ function syncOtherBag(id) {
 }
 function onInputEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { if (S.job.fill) delete S.job.fill[t.dataset.reg]; onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { if (t.dataset.reg === 's.r600' || t.dataset.reg === 's.r300') fillPV(true); $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  if (t.dataset.reg) { if (S.job.fill) delete S.job.fill[t.dataset.reg]; onInput(t.dataset.reg, t.value); touch(); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { if (t.dataset.reg === 's.r600' || t.dataset.reg === 's.r300') fillPV(true); $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
-  else if (t.dataset.stime) { S.sampleTime = t.value; }
+  else if (t.dataset.stime) { S.sampleTime = t.value; keepForm(); }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 }
 function onChangeEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } if (/^con\./.test(t.dataset.reg) && S.conSampleId) S.conSampleId = null; }
+  if (t.dataset.reg) { commit(t.dataset.reg); syncOtherBag(t.dataset.reg); if (t.dataset.reg === 'con.pH') { const el = $('#conPurity'); if (el) el.innerHTML = TABS.contam.products().map((k) => field('pur.' + k)).join(''); } }
   else if (t.dataset.unit) { changeUnit(t.dataset.unit, t.value); touch(); render(); }
   else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persistBoth(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
-  else if (t.dataset.contype) { S.conType = t.value; S.conSampleId = null; S.notice = null; render(); }
+  else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
   else if (t.dataset.conreagent) { S.conReagent = Object.assign({}, S.conReagent, { [S.conType]: t.value }); render(); }
   else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
-  else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
+  else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else { S.solSample = S.job.solSample = null; touch(); } render(); }
   else if (t.id === 'importFile' && t.files[0]) { importJob(t.files[0]); t.value = ''; }
 }
 
@@ -4432,7 +4468,7 @@ async function init() {
   };
   await loadWs('field', 'job');
   await loadWs('practice', 'practice');
-  S.job = S.jobs.field; S.saved = store.db ? true : null;
+  S.job = S.jobs.field; freshJob(); S.saved = store.db ? true : null;
   if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
   A.render = render; document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);
   document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); } });

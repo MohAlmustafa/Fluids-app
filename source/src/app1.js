@@ -21,9 +21,11 @@ const store = {
     if (this.db) return new Promise((res) => { const t = this.db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); });
     try { const v = localStorage.getItem('df:' + k); return Promise.resolve(v ? JSON.parse(v) : undefined); } catch (e) { return Promise.resolve(this.mem[k]); }
   },
-  set(k, v) {
-    if (this.db) return new Promise((res) => { const t = this.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(JSON.parse(JSON.stringify(v)), k); t.oncomplete = () => res(true); t.onerror = () => res(false); });
-    try { localStorage.setItem('df:' + k, JSON.stringify(v)); return Promise.resolve(true); } catch (e) { this.mem[k] = v; return Promise.resolve(false); }
+  set(k, v) { return this.setAll([[k, v]]); },
+  /* all or nothing, and sent at once: this still arrives when the page is closing */
+  setAll(kv) {
+    if (this.db) return new Promise((res) => { try { const t = this.db.transaction('kv', 'readwrite'), o = t.objectStore('kv'); kv.forEach((x) => o.put(JSON.parse(JSON.stringify(x[1])), x[0])); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); if (t.commit) t.commit(); } catch (e) { res(false); } });
+    try { kv.forEach((x) => localStorage.setItem('df:' + x[0], JSON.stringify(x[1]))); return Promise.resolve(true); } catch (e) { kv.forEach((x) => { this.mem[x[0]] = x[1]; }); return Promise.resolve(false); }
   }
 };
 
@@ -125,7 +127,7 @@ const FIELDS = {
 Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%', label: 'STANDARD', name: 'Purity, ' + DF.REAGENTS[k].toLowerCase().replace(/ \(.*/, '').replace('sapp', 'SAPP'), def: 100, std: true }; });
 
 /* ---------- state ---------- */
-const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, conSampleId: null, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
+const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
   solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
@@ -171,8 +173,9 @@ function touch() { S.job.modified = new Date().toISOString(); persistSoon(); }
 const shown = (e, u) => String(parseFloat(fromCanon(e.q, e.v, u).toPrecision(8)));
 function showIn(e, u) { if (e.u === u) return; e.u = u; if (Number.isFinite(e.v)) e.text = shown(e, u); }
 function changeUnit(id, u) { showIn(entry(id), u); }
-let pt = null;
-function persistSoon() { clearTimeout(pt); pt = setTimeout(persist, 250); }
+/* write at once, then at most every 250 ms while typing goes on; closing the page writes the rest */
+let pt = null, last = 0;
+function persistSoon() { clearTimeout(pt); pt = setTimeout(() => { last = Date.now(); persist(); }, Math.max(0, last + 250 - Date.now())); }
 async function persist() {
   const w = ws();
   const list = S.jobLists[w];
@@ -184,10 +187,7 @@ async function persist() {
   S.jobs[w] = S.job;
   if (!S.prefs.activeJob) S.prefs.activeJob = {};
   if (S.job) S.prefs.activeJob[w] = S.job.id;
-  const ok1 = await store.set('jobs:' + w, S.jobLists[w]);
-  const ok2 = await store.set('job:' + w, S.job);
-  S.saved = ok1 && ok2;
-  await store.set('prefs', S.prefs); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
+  S.saved = await store.setAll([['jobs:' + w, S.jobLists[w]], ['job:' + w, S.job], ['prefs', S.prefs]]); const c = $('#chipSaved'); if (c && window.DFA.savedChip) c.innerHTML = window.DFA.savedChip();
 }
 
 /* ---------- field renderer ---------- */

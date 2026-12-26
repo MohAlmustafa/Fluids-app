@@ -5,14 +5,15 @@ Current version: **0.10.2** (published 26 Dec 2026). The dated list below is the
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Second review by Antigravity (0.10.1, 26 Dec 2026) and what 0.10.2 changed
-All 6 points were confirmed in the code and fixed. `tests/review.js` (parts b1 to b6) repeats them.
+All 6 points were confirmed in the code and fixed, then the same kinds of fault were searched for everywhere. `tests/review.js` repeats the points (b1 to b6) and the extra ones (c1 to c3).
 - `saveSample()` empties the form after a new test as well as after an update.
 - `fromTest()` (app5): a 10 s gel used as R3, or an estimated R100, that crosses the other reading is dropped with it (`cross`). A measured R3 at or above a measured R100 stays an error.
-- `A.latestTest(k)` gives the newest test that measured field k. `isStale` uses it for `fromTest`, so a newer mud check without a retort does not mark an OWR result.
-- Solids analysis belongs to the test the user chose (`sampleId`): a newer test does not make it STALE. `A.newerTest()` shows a note on Results instead.
-- `A.stuckStale` and `A.lossStale` ignore the values typed on the ECD screen for records with `linked`, except for Zone holds, which uses the ECD.
+- `A.fillFrom(s, map)` (app2) is the only way to fill boxes from a Mud Test (OWR, Contamination, Solids). It clears what the test did not measure and writes `job.fill[box] = { id, k, v, top, basis }`. `A.fillInfo(tab)` gives the text and warnings above the boxes.
+- `movedOn(f)` decides STALE for a filled value: the test was edited, or a newer test that measured the same field has another value. `top` is the newest test when the box was filled, so an older test chosen on purpose is not STALE at once. Records without `fromTest` use the older rules.
+- `A.stuckStale` and `A.lossStale` compare only what the card uses (`USES`, `ALSO`). If a card starts to read another value, add it there: test c3 changes every value and fails if one is missed.
+- `job.form = { edit, time, basis }` lets a half typed or half edited Mud Test go on after a reload. `job.solSample` remembers the test chosen on Solids. Both are optional.
+- `store.setAll()` writes job, list and settings in one transaction. `persistSoon()` writes at once and then at most every 250 ms.
 - In `core.js` only two messages were added to `swabSurge` (shoe check skipped). No formula or constant changed.
-- Known and left: a value typed less than 0.25 s before the page is closed or reloaded is not stored (same in all versions).
 
 ## Review of 0.10.0 by Antigravity (26 Dec 2026) and what 0.10.1 changed
 All 11 points were confirmed in the code and fixed. `tests/review.js` repeats the reviewer's steps and numbers.
@@ -23,7 +24,6 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - `job.well.flowTyped` keeps a typed flow rate; strokes follow it. Typing strokes removes it.
 - `job.hyd.shoeTyped` means the shoe depths are typed on the ECD screen.
 - In `core.js` only one warning was added (shoe TVD deeper than TVD at TD). No formula or constant changed.
-- Known and left: typing in another card of Stuck pipe or Lost circulation still marks saved results of that tool STALE (the snapshot covers the whole tool). This is on the safe side.
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
 - `source/src/units.js` (built between app1 and app2) is the only place that decides display units. `S.prefs.units = { sys: 'us'|'hybrid', h: { quantity: unit } }`, stored per device, never in the job file.

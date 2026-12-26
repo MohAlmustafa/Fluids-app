@@ -11,8 +11,11 @@ CHANGES IN 0.10.2 (Fixes from the second independent review)
 - The Mud Test form is now empty after saving a new test, so no reading of the last test can be saved with the next one.
 - ECD works when the 10 s gel is as high as the 100 rpm reading. It then uses the 600 and 300 readings and says so.
 - OWR: filling from a Mud Test without a retort clears the old oil and water and says why. Contamination no longer names the wrong Mud Test after the contaminant is changed.
-- STALE: Contamination and OWR results are marked when a newer Mud Test has different values. A Solids result stays with the Mud Test you chose and says when a newer one exists.
-- STALE: a planned mud weight typed on Hydraulics and ECD no longer marks Stuck pipe and Lost circulation results that did not use it.
+- STALE: Contamination, OWR and Solids results are marked when a newer Mud Test has different values. An older test chosen on purpose is not marked, and the screen says that a newer one exists.
+- STALE: a Stuck pipe or Lost circulation result is marked only when something its own card uses has changed. A planned mud weight typed on Hydraulics and ECD no longer marks results that did not use it.
+- Solids: choosing a Mud Test clears what that test did not measure. The chosen test is remembered after closing the app. A chloride with the wrong basis for the mud type gives a warning.
+- Contamination, OWR and Solids say which boxes came from which Mud Test, how old it is, and whether it was edited since.
+- Values are stored while you type, so closing the app right after typing does not lose them. An open edit of a Mud Test goes on after closing the app.
 - Swab and surge says when the casing shoe check was skipped because of wrong shoe depths.
 - No formula or constant changed. Bumped service worker cache to dfapp-v0.10.2.
 

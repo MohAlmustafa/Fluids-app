@@ -277,11 +277,28 @@ function ageText(s) {
 /* with a field: the newest test that measured it */
 function latestTest(k) { return (S.job.samples || []).filter((s) => !k || (s.fields[k] && Number.isFinite(s.fields[k].v))).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
 function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
+/* fill boxes from a Mud Test and remember which test it was. What the test did not measure is cleared: an older value must not stay under its name. */
+function fillFrom(s, map) {
+  S.job.fill = Object.assign({}, S.job.fill);
+  Object.keys(map).forEach((k) => { const f = s.fields[k], id = map[k], e = entry(id), A = window.DFA;
+    if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); if (f.label) e.label = f.label; S.job.fill[id] = { id: s.id, k, v: f.v, top: latestTest(k).id }; if (k === 'Cl') S.job.fill[id].basis = s.basis || 'filtrate'; }
+    else { delete S.job.fill[id]; A.onInput(id, ''); }
+    A.commit(id); });
+  touch();
+}
+const SOL_MAP = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
 function useSample(id) {
-  const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
-  const map = { MW: 'sol.MW', Cl: 'sol.Cl', oil: 'sol.oil', water: 'sol.water', solids: 'sol.solids', MBT: 'sol.MBT' };
-  Object.keys(map).forEach((k) => { const f = s.fields[k]; const e = entry(map[k]); if (f && Number.isFinite(f.v)) { e.v = f.v; e.text = String(parseFloat(DF.fromCanon(e.q, f.v, e.u).toPrecision(8))); e.label = f.label; window.DFA.commit(map[k]); } });
-  S.solSample = { id: s.id, rev: s.rev }; S.basis = s.basis || 'filtrate'; touch();
+  const s = S.job.samples.find((x) => x.id === id); S.solSample = s ? { id: s.id, rev: s.rev } : null; S.job.solSample = S.solSample; touch(); if (s) fillFrom(s, SOL_MAP);
+}
+/* what to say above the boxes: where the values came from, how old that is, and whether it still holds */
+function fillInfo(tab) {
+  const T = TABS[tab], F = testLinks(tab, T.ids()) || {}, by = {}, out = []; Object.keys(F).forEach((id) => { (by[F[id].id] = by[F[id].id] || []).push(id); });
+  Object.keys(by).forEach((sid) => { const s = S.job.samples.find((x) => x.id === sid); if (!s) return; const a = ageText(s), n = latestTest();
+    out.push({ chip: by[sid].map((id) => FIELDS[id].name.replace('Current retort', 'Retort').replace('Initial mud weight', 'Mud weight')).join(', ') + ': from ' + a.txt }); if (a.msg) out.push({ warn: 'This Mud Test ' + a.msg });
+    if (by[sid].some((id) => movedOn(Object.assign({}, F[id], { top: undefined })))) out.push({ warn: n && n.id !== sid ? 'Mud Test ' + n.n + ' is newer than Mud Test ' + s.n + ' and has other values. Fill again if you want the mud as it is now.' : 'Mud Test ' + s.n + ' was edited after it was used here. Fill again.' });
+    const miss = tab === 'owr' ? ['oil', 'water'].filter((k) => !s.fields[k] && val('owr.' + k) == null) : []; if (miss.length) out.push({ warn: 'Mud Test ' + s.n + ' has no retort ' + miss.join(' and ') + ', so nothing older was kept here. Enter the retort values, or add them to the Mud Test.' });
+    if (tab === 'solids' && F['sol.Cl'] && F['sol.Cl'].id === sid && (F['sol.Cl'].basis === 'whole') !== (S.solSys !== 'water')) out.push({ warn: 'The chloride of Mud Test ' + s.n + ' is in mg/l of ' + (F['sol.Cl'].basis === 'whole' ? 'whole mud, but water-based mud needs the filtrate' : 'filtrate, but oil-based and synthetic mud need the whole mud') + ' value. Check the mud type or enter the right chloride.' }); });
+  return out;
 }
 
 /* ---------- saved calculations ---------- */
@@ -300,18 +317,25 @@ function isStale(rec) {
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
-  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; if ((s.fields[f.k] ? s.fields[f.k].v : null) !== f.v) return true; const n = latestTest(f.k); return n && n.fields[f.k].v !== f.v; })) return true;
-  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
+  if (rec.fromTest) return Object.values(rec.fromTest).some(movedOn);
+  if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; return Object.keys(SOL_MAP).some((k) => { const n = latestTest(k), i = rec.inputs[SOL_MAP[k]]; return s && n && n.id !== s.id && i && s.fields[k] && s.fields[k].v === i.v && n.fields[k].v !== i.v; }); }
   return false;
 }
-/* Solids analysis belongs to the test the user chose, so a newer test does not make it STALE; the result says so instead */
+/* is a value taken from a Mud Test out of date: the test was edited, or a newer one measured something else?
+   top = the newest test when the boxes were filled: an older test chosen on purpose is not out of date at once */
+function movedOn(f) {
+  const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; const g = s.fields[f.k];
+  if ((g ? g.v : null) !== f.v || (f.basis && f.basis !== (s.basis || 'filtrate'))) return true;
+  const n = latestTest(f.k); return !!n && n.id !== f.id && n.id !== f.top && (n.fields[f.k].v !== f.v || (!!f.basis && f.basis !== (n.basis || 'filtrate')));
+}
+/* on Results: which test a Solids analysis belongs to */
 function newerTest(rec) {
   const s = rec.sampleId && S.job.samples.find((x) => x.id === rec.sampleId), n = latestTest(); if (!s) return '';
   return 'Worked out from Mud Test ' + s.n + '.' + (n.id !== s.id ? ' Mud Test ' + n.n + ' is newer.' : '');
 }
 /* boxes filled from a Mud Test and not typed over since: { box: { id: test, k: field, v: value } } */
 function testLinks(tab, ids) {
-  const F = S.job.fill || {}, o = {}; if (tab === 'owr' || tab === 'contam') ids.forEach((id) => { const v = entry(id).v; if (F[id] && Number.isFinite(v) && Math.abs(v - F[id].v) <= 1e-9 * Math.max(1, Math.abs(v))) o[id] = Object.assign({}, F[id]); });
+  const F = S.job.fill || {}, o = {}; if (tab === 'owr' || tab === 'contam' || tab === 'solids') ids.forEach((id) => { const v = entry(id).v; if (F[id] && Number.isFinite(v) && Math.abs(v - F[id].v) <= 1e-9 * Math.max(1, Math.abs(v))) o[id] = Object.assign({}, F[id]); });
   return Object.keys(o).length ? o : null;
 }
 function build(tab, res) {
@@ -343,7 +367,7 @@ function previewRecompute(rec) {
     return { label: q ? d[0].replace(/\([^()]*\)$/, '(' + uL(q) + ')') : d[0], dp: q ? window.DFA.U.dpOf(q, d[2]) : d[2], before: cv(a[d[1]]), after: cv(b[d[1]]) };
   });
   const changed = Object.keys(rec.inputs).map((id) => { const e = entry(id), i = rec.inputs[id]; return (e.v !== i.v) ? { name: FIELDS[id].name, before: i.text + ' ' + i.u, after: e.text + ' ' + e.u } : null; }).filter(Boolean);
-  return { id: rec.id, res, rows, changed };
+  return { id: rec.id, tab: rec.tab, res, rows, changed };
 }
 function confirmRecompute(id) {
   const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
@@ -409,5 +433,5 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, fillFrom, fillInfo, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();

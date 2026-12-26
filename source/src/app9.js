@@ -107,7 +107,13 @@ document.addEventListener('click', (ev) => {
   if (k === 'work') S.showWorking = !S.showWorking; else { save(t.dataset.id); A.persist(); }
   A.render();
 });
-A.lossScreen = screen; A.lossSnap = snap;
-/* only Zone holds uses the ECD, so only it depends on the weight, flow rate and readings typed there (the first six); records since 0.9.0 carry their mud weight in linked */
-A.lossStale = (rec) => { const a = rec.lossSnapshot, b = snap(), cut = (x) => (rec.linked && rec.type !== 'loss.zone' ? Object.assign({}, x, { hyd: x.hyd.slice(6) }) : x); return JSON.stringify(cut(a)) !== JSON.stringify(cut(b)); };
+A.lossScreen = screen; A.lossPart = (id) => PARTS.find((p) => p.id === id).run(); A.lossSnap = snap;
+/* STALE only when something this card uses has changed. Only Zone holds uses the ECD, so only it depends on the readings typed there. Records since 0.9.0 carry their mud weight in linked. */
+const PART = { 'loss.severity': 'sev', 'loss.zone': 'zone', 'loss.lcmPill': 'pill', 'loss.gunk': 'gunk', 'loss.squeeze': 'sq' };
+const ASK = ['returns', 'mud', 'cause'], ALSO = { sev: ASK, zone: ['method'], pill: ASK.concat(USES.sev), gunk: ['mud'], sq: [] };
+A.lossStale = (rec) => {
+  const id = PART[rec.type], a = rec.lossSnapshot, b = snap();
+  const cut = (x) => { const d = Object.assign({}, DEF, x.ls), h = x.hyd; return { ls: USES[id].concat(ALSO[id]).map((k) => d[k]), hyd: id === 'zone' ? h.slice(0, 6).concat(d.pp === '' ? h[6] : '') : id === 'sq' ? (rec.linked ? [] : [h[0]]).concat(d.fg === '' ? h[7] : '') : 0, well: id === 'sev' || id === 'sq' ? 0 : x.well }; };
+  return JSON.stringify(id ? cut(a) : a) !== JSON.stringify(id ? cut(b) : b);
+};
 })();
