@@ -279,4 +279,5 @@ quiz: [
 videos: [] };
 
 LESSONS.push(GEO, CHE, CLA, POL, RHE);
+Object.assign(window.DFA.learnKit, { TB, B, ION, seq, seq2, pic, plate, chain, rock }); /* also used by app12.js */
 })();
