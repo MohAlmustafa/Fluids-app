@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.11.0
+DRILLING FLUIDS APP, version 0.12.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.12.0 (Learning, lessons 2 to 6)
+- Five new lessons: Introduction to geology, Basic chemistry, Clay chemistry, Polymers, Rheology and hydraulics. 51 pages, 10 graphs, 16 calculations, 50 quiz questions.
+- Every lesson now has its own graphs and calculations. The list shows the progress of each lesson, and the quiz leads to the next lesson.
+- No formula or constant of the calculations changed. Bumped service worker cache to dfapp-v0.12.0.
 
 CHANGES IN 0.11.0 (Learning)
 - New Learning section under Other tools. First lesson: Functions of drilling fluids.

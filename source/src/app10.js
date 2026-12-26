@@ -1,4 +1,4 @@
-/* Drilling Fluids App: UI part 10 (Learning). Lessons are plain data plus drawings made here, so they work offline.
+/* Drilling Fluids App: UI part 10 (Learning). This file holds the screen and lesson 1; the next lessons are in app11.js. Lessons are plain data plus drawings made here, so they work offline.
    Nothing on this screen reads or changes a job. Progress is kept in S.prefs.learn. */
 (function () {
 'use strict';
@@ -67,17 +67,18 @@ quiz: [
   { q: 'What happens when mud solids block the pores of the reservoir?', o: ['The ECD goes down', 'The well produces less', 'The mud gets lighter', 'Nothing important'], a: 1, w: 'This is formation damage. It costs production, or it needs an extra treatment.' }],
 videos: [] /* { name, url }: shown only when there is one. The links open outside the app because the app blocks outside content. */ };
 const LESSONS = [FN];
+const CALCS = () => LESSONS.reduce((a, l) => a.concat(l.calcs), []);
 
 /* ---------- calculations: example first, then the same with other numbers ---------- */
 const n0 = (v) => fmt(v, 0), n1 = (v) => fmt(v, 1), n2 = (v) => fmt(v, 2);
-const CALCS = [
+FN.calcs = [
   { id: 'hydro', t: 'Hydrostatic pressure', f: 'Pressure = 0.052 × mud weight × TVD', u: 'psi', dp: 0, ask: (v) => 'Mud weight ' + n1(v[0]) + ' ppg, TVD ' + n0(v[1]) + ' ft. What is the hydrostatic pressure?', get: (v) => K * v[0] * v[1], steps: (v, r) => ['0.052 × ' + n1(v[0]) + ' × ' + n0(v[1]), '= ' + n0(r) + ' psi'], sets: [[12, 10000], [10, 8000], [13.5, 9500], [9.2, 6000], [15, 12000]] },
   { id: 'av', t: 'Annular velocity', f: 'Velocity = 24.48 × flow rate ÷ (hole ID² − pipe OD²)', u: 'ft/min', dp: 1, ask: (v) => 'Flow rate ' + n0(v[0]) + ' gpm, hole ' + v[1] + ' in., pipe ' + v[2] + ' in. What is the annular velocity?', get: (v) => VK * v[0] / (v[1] * v[1] - v[2] * v[2]), steps: (v, r) => ['Hole² − pipe² = ' + n2(v[1] * v[1]) + ' − ' + n2(v[2] * v[2]) + ' = ' + n2(v[1] * v[1] - v[2] * v[2]), '24.48 × ' + n0(v[0]) + ' ÷ ' + n2(v[1] * v[1] - v[2] * v[2]), '= ' + n1(r) + ' ft/min'], sets: [[800, 12.25, 5], [450, 8.5, 5], [1000, 17.5, 5], [250, 6, 3.5], [900, 12.25, 5.5]] },
   { id: 'ecd', t: 'ECD', f: 'ECD = mud weight + annular pressure loss ÷ (0.052 × TVD)', u: 'ppg', dp: 2, ask: (v) => 'Mud weight ' + n1(v[0]) + ' ppg, annular pressure loss ' + n0(v[1]) + ' psi, TVD ' + n0(v[2]) + ' ft. What is the ECD?', get: (v) => v[0] + v[1] / (K * v[2]), steps: (v, r) => ['0.052 × ' + n0(v[2]) + ' = ' + n1(K * v[2]), n0(v[1]) + ' ÷ ' + n1(K * v[2]) + ' = ' + n2(v[1] / (K * v[2])) + ' ppg', n1(v[0]) + ' + ' + n2(v[1] / (K * v[2])) + ' = ' + n2(r) + ' ppg'], sets: [[12, 260, 10000], [10.5, 200, 8000], [14, 350, 12000], [9.5, 150, 7000], [13, 300, 9000]] },
   { id: 'buoy', t: 'Weight of the string in mud', f: 'Weight in mud = weight in air × (1 − mud weight ÷ 65.5)', u: 'lb', dp: 0, ask: (v) => 'The string weighs ' + n0(v[0]) + ' lb in air. Mud weight ' + n1(v[1]) + ' ppg. What does it weigh in the mud?', get: (v) => v[0] * (1 - v[1] / STEEL), steps: (v, r) => ['Buoyancy factor = 1 − ' + n1(v[1]) + ' ÷ 65.5 = ' + fmt(1 - v[1] / STEEL, 4), n0(v[0]) + ' × ' + fmt(1 - v[1] / STEEL, 4), '= ' + n0(r) + ' lb'], sets: [[200000, 12], [150000, 10], [250000, 14], [180000, 9.5], [300000, 16]] }];
 
 /* ---------- state ---------- */
-const V = { id: null, part: 'read', page: 0, calc: {}, quiz: {}, hc: { q: 800, hole: 12.25, slip: 30 }, mw: { w: 12, pump: false } };
+const V = { id: null, part: 'read', page: 0, calc: {}, quiz: {}, g: {} };
 const lesson = () => LESSONS.find((l) => l.id === V.id);
 const prog = (id) => { const p = S.prefs.learn || (S.prefs.learn = {}); return p[id] || (p[id] = { seen: [], best: null }); };
 const saveProg = () => A.store.set('prefs', S.prefs);
@@ -88,23 +89,25 @@ const res = (k, v) => '<div class="res"><span>' + k + '</span><b>' + v + '</b></
 
 /* ---------- screens ---------- */
 function list() {
-  return '<div class="col lrn">' + LESSONS.map((l, i) => { const p = prog(l.id), done = p.seen.length;
-    return card('Lesson ' + (i + 1) + ': ' + l.name, '<div class="note">' + l.about + '</div><div class="bar" role="img" aria-label="Read ' + done + ' of ' + l.pages.length + ' pages"><i style="width:' + Math.round(100 * done / l.pages.length) + '%"></i></div><div class="note">Read ' + done + ' of ' + l.pages.length + ' pages. ' + (p.best === null ? 'Quiz not done yet.' : 'Best quiz result: ' + p.best + ' of ' + l.quiz.length + '.') + '</div><div class="btns">' + btn('open', done ? 'Continue' : 'Start', ' data-id="' + l.id + '"') + '</div>'); }).join('') +
+  return '<div class="col lrn">' + card('Lessons', '<div class="lst">' + LESSONS.map((l, i) => { const p = prog(l.id), done = p.seen.length;
+    return '<button type="button" class="li les" data-lrn="open" data-id="' + l.id + '"><span class="tb">Lesson ' + (i + 1) + ': ' + l.name + '</span><span class="note">' + l.about + '</span><span class="bar" role="img" aria-label="Read ' + done + ' of ' + l.pages.length + ' pages"><i style="width:' + Math.round(100 * done / l.pages.length) + '%"></i></span><span class="note">Read ' + done + ' of ' + l.pages.length + ' pages. ' + (p.best === null ? 'Quiz not done yet.' : 'Best quiz result: ' + p.best + ' of ' + l.quiz.length + '.') + '</span></button>'; }).join('') + '</div>') +
     '<div class="note">Lessons work without internet. They never change your jobs.</div></div>';
 }
+const table = (t) => '<div class="tbl-wrap"><table class="ref-tbl txt"><tr>' + t[0].map((h) => '<th>' + h + '</th>').join('') + '</tr>' + t.slice(1).map((q) => '<tr>' + q.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
 function read(l) {
   const p = l.pages[V.page], last = V.page === l.pages.length - 1, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return card(p.t, '<div class="fig">' + PICS[p.pic]() + '</div>' + (p.anim ? '<div class="btns">' + btn('play', V.stop || still ? 'Play' : 'Pause', '', 'btn-2 sm') + '</div>' : '') +
-    '<ul class="pts">' + p.b.map((x) => '<li>' + x + '</li>').join('') + '</ul>' + box('warn', p.x) +
+  return card(p.t, (p.pic ? '<div class="fig">' + (typeof p.pic === 'function' ? p.pic() : PICS[p.pic]()) + '</div>' : '') + (p.anim ? '<div class="btns">' + btn('play', V.stop || still ? 'Play' : 'Pause', '', 'btn-2 sm') + '</div>' : '') +
+    '<ul class="pts">' + p.b.map((x) => '<li>' + x + '</li>').join('') + '</ul>' + (p.tbl ? table(p.tbl) : '') + (p.x ? box('warn', p.x) : '') +
     (p.go ? '<button type="button" class="link go" data-act="nav" data-screen="' + p.go.s + '">Open ' + p.go.t + '</button>' : '') +
     '<div class="pager">' + btn('page', 'Back', ' data-d="-1"' + (V.page ? '' : ' disabled'), 'btn-2') + '<span class="note">' + (V.page + 1) + ' of ' + l.pages.length + '</span>' + (last ? btn('part', 'Go to the graphs', ' data-p="graph"') : btn('page', 'Next', ' data-d="1"')) + '</div>') +
     card('All pages', '<div class="lst">' + l.pages.map((q, i) => '<button type="button" class="li pg' + (i === V.page ? ' sel' : '') + '" data-lrn="goto" data-i="' + i + '"><span>' + q.t + '</span><span class="note">' + (prog(l.id).seen.includes(i) ? 'read' : '') + '</span></button>').join('') + '</div>') +
     (l.videos.length ? card('Videos', '<div class="note">Videos need internet and open outside the app.</div>' + l.videos.map((v) => '<a class="link" target="_blank" rel="noopener" href="' + esc(v.url) + '">' + esc(v.name) + '</a>').join('')) : '');
 }
+/* A graph: { id, t title, note, ctl controls, st start values, out(state) -> html, end }. A control is a slider { k, l, min, max, step, u } or a choice { k, l, o: [[value, name]] }. */
 /* graph 1: speed of mud and cuttings against flow rate */
 const PIPE = 5, DEPTH = 10000, AV = (q, h) => VK * q / (h * h - PIPE * PIPE);
-function hcOut() {
-  const { q, hole, slip } = V.hc, av = AV(q, hole), up = av - slip, Qm = 1200, top = Math.ceil(AV(Qm, hole) / 50) * 50, X = (v) => 44 + v / Qm * 262, Y = (v) => 168 - v / top * 146, step = top > 400 ? 200 : top > 200 ? 100 : 50, g = [];
+function hcOut({ q, hole, slip }) {
+  const av = AV(q, hole), up = av - slip, Qm = 1200, top = Math.ceil(AV(Qm, hole) / 50) * 50, X = (v) => 44 + v / Qm * 262, Y = (v) => 168 - v / top * 146, step = top > 400 ? 200 : top > 200 ? 100 : 50, g = [];
   for (let v = 0; v <= top; v += step) g.push(P('p-grid', 'M44 ' + Y(v) + 'H306') + T(38, Y(v) + 4, v, 'end'));
   const s0 = slip * (hole * hole - PIPE * PIPE) / VK, below = Y(slip) > 150;
   const pic = '<svg class="pic" viewBox="0 0 320 206" role="img" aria-label="Annular velocity against flow rate, with the slip velocity as a limit">' + g.join('') + [0, 400, 800, 1200].map((v) => T(X(v), 184, v, 'middle')).join('') + P('p-ref', 'M44 ' + Y(slip) + 'H306') + T(306, Y(slip) + (below ? -6 : 14), 'Slip velocity ' + slip, 'end') + P('l1', 'M' + X(0) + ' ' + Y(0) + 'L' + X(Qm) + ' ' + Y(AV(Qm, hole))) + P('p-line', 'M' + X(q) + ' ' + Y(0) + 'V' + Y(av)) + O('l1 dot', X(q), Y(av), 5) + '<text class="tb" x="' + (q > 900 ? X(q) - 10 : X(q) - 8) + '" y="' + Math.max(12, Y(av) - 9) + '" text-anchor="' + (q < 250 ? 'start' : 'end') + '">' + n0(av) + ' ft/min</text>' + T(4, 10, 'Annular velocity, ft/min') + T(175, 201, 'Flow rate, gpm', 'middle') + '</svg>';
@@ -115,8 +118,8 @@ function hcOut() {
 /* graph 2: mud weight window of an invented well */
 const W = { shoe: 5000, td: 10000, pp: [9, 11.5], fg: [13.5, 16], apl: 0.03 }; /* ppg at the shoe and at TD; annular loss in psi per ft */
 const at = (a, d) => a[0] + (a[1] - a[0]) * (d - W.shoe) / (W.td - W.shoe);
-function mwOut() {
-  const { w, pump } = V.mw, e = w + (pump ? W.apl / K : 0), X = (v) => 44 + (v - 8) / 10 * 262, Y = (d) => 24 + (d - W.shoe) / (W.td - W.shoe) * 132;
+function mwOut({ w, pump }) {
+  const e = w + (pump ? W.apl / K : 0), X = (v) => 44 + (v - 8) / 10 * 262, Y = (d) => 24 + (d - W.shoe) / (W.td - W.shoe) * 132;
   const kick = e < W.pp[1], loss = e > W.fg[0], dK = kick ? Math.max(W.shoe, W.shoe + (e - W.pp[0]) / (W.pp[1] - W.pp[0]) * (W.td - W.shoe)) : null, dL = loss ? Math.min(W.td, W.shoe + (e - W.fg[0]) / (W.fg[1] - W.fg[0]) * (W.td - W.shoe)) : null;
   const line = (c, a) => P(c, 'M' + X(a[0]) + ' ' + Y(W.shoe) + 'L' + X(a[1]) + ' ' + Y(W.td));
   const pic = '<svg class="pic" viewBox="0 0 320 206" role="img" aria-label="Mud weight window: pore pressure, mud and fracture gradient against depth">' + [5000, 7500, 10000].map((d) => P('p-grid', 'M44 ' + Y(d) + 'H306') + T(38, Y(d) + 4, n0(d), 'end')).join('') + [8, 10, 12, 14, 16, 18].map((v) => T(X(v), 172, v, 'middle')).join('') + P('p-ok', 'M' + X(W.pp[0]) + ' ' + Y(W.shoe) + 'L' + X(W.pp[1]) + ' ' + Y(W.td) + 'H' + X(W.fg[1]) + 'L' + X(W.fg[0]) + ' ' + Y(W.shoe) + 'z') +
@@ -125,11 +128,18 @@ function mwOut() {
   return '<div class="fig">' + pic + '</div>' + res(pump ? 'ECD (pumps on)' : 'Mud weight (pumps off)', n2(e) + ' ppg') + res('Pressure at ' + n0(W.td) + ' ft', n0(K * e * W.td) + ' psi') + res('Pore pressure at ' + n0(W.td) + ' ft', n0(K * W.pp[1] * W.td) + ' psi') +
     (kick ? box('stop', 'Kick: from ' + n0(Math.round(dK / 100) * 100) + ' ft down, the pressure in the well is lower than the pore pressure. Formation fluid comes in.') : '') + (loss ? box('stop', 'Losses: from the shoe down to ' + n0(Math.round(dL / 100) * 100) + ' ft, the pressure in the well is higher than the fracture pressure. The rock breaks and takes mud.') : '') + (!kick && !loss ? box('okb', 'Inside the window: 11.5 ppg at the bottom is the lowest, 13.5 ppg at the shoe is the highest.') : '');
 }
-const slider = (id, label, min, max, step, v, u) => '<div class="fld"><label class="lab" for="lr_' + id + '">' + label + ' <b id="lv_' + id + '">' + v + ' ' + u + '</b></label><input type="range" class="rng" id="lr_' + id + '" data-rng="' + id + '" data-u="' + u + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '"></div>';
-function graph() {
-  const seg = (k, v, opts) => '<div class="seg" role="group" style="align-self:flex-start">' + opts.map((o) => '<span role="button" tabindex="0" class="' + (o[0] === v ? 'on' : '') + '" data-lrn="' + k + '" data-v="' + o[0] + '">' + o[1] + '</span>').join('') + '</div>';
-  return card('Can the mud lift the cuttings?', '<div class="note">Move the sliders. Pipe OD is ' + PIPE + ' in.</div><div class="fld"><div class="lab">Hole size</div>' + seg('hole', V.hc.hole, [[8.5, '8½ in.'], [12.25, '12¼ in.'], [17.5, '17½ in.']]) + '</div>' + slider('q', 'Flow rate', 0, 1200, 10, V.hc.q, 'gpm') + slider('slip', 'Slip velocity', 5, 100, 5, V.hc.slip, 'ft/min') + '<div id="hcOut" class="out">' + hcOut() + '</div>') +
-    card('Stay inside the mud weight window', '<div class="note">Invented example well: casing shoe at 5,000 ft, open hole to 10,000 ft. The mud must stay between the two lines at every depth.</div>' + slider('w', 'Mud weight', 8.5, 16, 0.1, V.mw.w, 'ppg') + '<div class="fld"><div class="lab">Pumps</div>' + seg('pump', V.mw.pump ? 'on' : 'off', [['off', 'Off'], ['on', 'On']]) + '</div><div id="mwOut" class="out">' + mwOut() + '</div><div class="note">Try this: set 13.2 ppg with the pumps off, then switch them on. The mud weight is fine, but the ECD is too high.</div>') +
+FN.graphs = [
+  { id: 'hc', t: 'Can the mud lift the cuttings?', note: 'Move the sliders. Pipe OD is ' + PIPE + ' in.', st: { q: 800, hole: 12.25, slip: 30 }, ctl: [{ k: 'hole', l: 'Hole size', o: [[8.5, '8½ in.'], [12.25, '12¼ in.'], [17.5, '17½ in.']] }, { k: 'q', l: 'Flow rate', min: 0, max: 1200, step: 10, u: 'gpm' }, { k: 'slip', l: 'Slip velocity', min: 5, max: 100, step: 5, u: 'ft/min' }], out: hcOut },
+  { id: 'mw', t: 'Stay inside the mud weight window', note: 'Invented example well: casing shoe at 5,000 ft, open hole to 10,000 ft. The mud must stay between the two lines at every depth.', st: { w: 12, pump: false }, ctl: [{ k: 'w', l: 'Mud weight', min: 8.5, max: 16, step: 0.1, u: 'ppg' }, { k: 'pump', l: 'Pumps', o: [[false, 'Off'], [true, 'On']] }], out: mwOut, end: 'Try this: set 13.2 ppg with the pumps off, then switch them on. The mud weight is fine, but the ECD is too high.' }];
+const GR = (id) => LESSONS.reduce((a, l) => a || l.graphs.find((g) => g.id === id), null);
+const gs = (g) => V.g[g.id] || (V.g[g.id] = Object.assign({}, g.st));
+function control(g, c) {
+  const v = gs(g)[c.k], id = g.id + '_' + c.k;
+  if (!c.o) return '<div class="fld"><label class="lab" for="lr_' + id + '">' + c.l + ' <b id="lv_' + id + '">' + v + ' ' + c.u + '</b></label><input type="range" class="rng" id="lr_' + id + '" data-g="' + g.id + '" data-rng="' + c.k + '" min="' + c.min + '" max="' + c.max + '" step="' + c.step + '" value="' + v + '"></div>';
+  return '<div class="fld"><div class="lab">' + c.l + '</div><div class="picks" role="group" aria-label="' + c.l + '">' + c.o.map((o, i) => '<button type="button" class="pill' + (o[0] === v ? ' on' : '') + '" aria-pressed="' + (o[0] === v) + '" data-lrn="pick" data-g="' + g.id + '" data-k="' + c.k + '" data-i="' + i + '">' + o[1] + '</button>').join('') + '</div></div>';
+}
+function graph(l) {
+  return l.graphs.map((g) => card(g.t, (g.note ? '<div class="note">' + g.note + '</div>' : '') + g.ctl.map((c) => control(g, c)).join('') + '<div id="go_' + g.id + '" class="out">' + g.out(gs(g)) + '</div>' + (g.end ? '<div class="note">' + g.end + '</div>' : ''), 'lg_' + g.id)).join('') +
     '<div class="btns">' + btn('part', 'Go to the calculations', ' data-p="calc"') + '</div>';
 }
 const cs = (id) => V.calc[id] || (V.calc[id] = { n: 1, text: '', state: '' });
@@ -138,36 +148,35 @@ function calcMsg(c) {
   const sol = '<div class="wk">' + c.steps(v, r).join('\n') + '</div>';
   return s.state === 'right' ? box('okb', 'Correct.') + sol : s.state === 'show' ? sol : s.state === 'none' ? box('warn', 'Type your answer first.') : box('warn', 'Not yet. Check the units and try again, or tap Show the solution.');
 }
-function calc() {
-  return '<div class="note">Read the example, then do the same with new numbers. An answer within 1 % is correct. The numbers here are for training only.</div>' + CALCS.map((c) => { const v = c.sets[0], s = cs(c.id);
+function calc(l) {
+  return '<div class="note">Read the example, then do the same with new numbers. An answer within 1 % is correct. The numbers here are for training only.</div>' + l.calcs.map((c) => { const v = c.sets[0], s = cs(c.id);
     return card(c.t, '<div class="wk">' + c.f + '</div><div class="h3">Example</div><div>' + c.ask(v) + '</div><div class="wk">' + c.steps(v, c.get(v)).join('\n') + '</div><div class="h3">Your turn</div><label for="la_' + c.id + '">' + c.ask(c.sets[s.n]) + '</label><div class="row"><input class="inp" id="la_' + c.id + '" data-la="' + c.id + '" inputmode="decimal" autocomplete="off" placeholder="Your answer" value="' + esc(s.text) + '"><span class="unit">' + c.u + '</span></div><div class="btns">' + btn('check', 'Check', ' data-id="' + c.id + '"') + btn('show', 'Show the solution', ' data-id="' + c.id + '"', 'btn-2') + btn('newnum', 'New numbers', ' data-id="' + c.id + '"', 'btn-2') + '</div><div class="out" id="lm_' + c.id + '" aria-live="polite">' + calcMsg(c) + '</div>', 'lc_' + c.id); }).join('') +
     '<div class="btns">' + btn('part', 'Go to the quiz', ' data-p="quiz"') + '</div>';
 }
 function quiz(l) {
   const done = l.quiz.filter((q, i) => V.quiz[i] !== undefined).length, right = l.quiz.filter((q, i) => V.quiz[i] === q.a).length, best = prog(l.id).best;
-  return (done === l.quiz.length ? card('Your result: ' + right + ' of ' + l.quiz.length, '<div class="note">' + (right === l.quiz.length ? 'Excellent. All answers are correct.' : right >= 0.8 * l.quiz.length ? 'Good. Read again the pages of the questions you missed.' : 'Read the notes again, then try once more.') + ' Best result: ' + best + ' of ' + l.quiz.length + '.</div><div class="btns">' + btn('again', 'Try again') + '</div>', 'quizRes') : '<div class="note">' + l.quiz.length + ' questions. Answered: ' + done + '.</div>') +
+  return (done === l.quiz.length ? card('Your result: ' + right + ' of ' + l.quiz.length, '<div class="note">' + (right === l.quiz.length ? 'Excellent. All answers are correct.' : right >= 0.8 * l.quiz.length ? 'Good. Read again the pages of the questions you missed.' : 'Read the notes again, then try once more.') + ' Best result: ' + best + ' of ' + l.quiz.length + '.</div><div class="btns">' + btn('again', 'Try again', '', 'btn-2') + (LESSONS[LESSONS.indexOf(l) + 1] ? btn('open', 'Next lesson', ' data-id="' + LESSONS[LESSONS.indexOf(l) + 1].id + '"') : '') + '</div>', 'quizRes') : '<div class="note">' + l.quiz.length + ' questions. Answered: ' + done + '.</div>') +
     l.quiz.map((q, i) => { const a = V.quiz[i], d = a !== undefined; return card((i + 1) + '. ' + q.q, '<div class="ans">' + q.o.map((o, j) => '<button type="button" class="opt' + (d && j === q.a ? ' good' : d && j === a ? ' bad' : '') + '" data-lrn="ans" data-i="' + i + '" data-j="' + j + '"' + (d ? ' aria-disabled="true"' : '') + '>' + o + (d && j === q.a ? ' <b>✓ correct</b>' : d && j === a ? ' <b>✗ your answer</b>' : '') + '</button>').join('') + '</div>' + (d ? '<div class="note">' + q.w + '</div>' : ''), 'lq_' + i); }).join('');
 }
 function screen() {
   const l = lesson(); if (!l) return list();
   if (V.part === 'read' && !prog(l.id).seen.includes(V.page)) { prog(l.id).seen.push(V.page); saveProg(); }
   const tabs = [['read', 'Lesson'], ['graph', 'Graphs'], ['calc', 'Calculations'], ['quiz', 'Quiz']].map((t) => '<button type="button" class="pill' + (V.part === t[0] ? ' on' : '') + '" data-lrn="part" data-p="' + t[0] + '"' + (V.part === t[0] ? ' aria-current="true"' : '') + '>' + t[1] + '</button>').join('');
-  return '<div class="col lrn"><div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + (V.part === 'graph' ? graph() : V.part === 'calc' ? calc() : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
+  return '<div class="col lrn"><div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
 }
 const $ = (s) => document.querySelector(s);
 const top = () => window.scrollTo(0, 0);
 function check(c) { const s = cs(c.id), x = parseNum(s.text), r = c.get(c.sets[s.n]); s.state = !Number.isFinite(x) ? 'none' : Math.abs(x - r) <= Math.abs(r) * 0.01 ? 'right' : 'wrong'; }
 document.addEventListener('click', (ev) => {
   if (ev.target.closest && ev.target.closest('.lrn [data-act="nav"]')) setTimeout(top, 0);
-  const t = ev.target.closest ? ev.target.closest('[data-lrn]') : null; if (!t || t.disabled) return; const k = t.dataset.lrn, l = lesson(), c = CALCS.find((q) => q.id === t.dataset.id);
+  const t = ev.target.closest ? ev.target.closest('[data-lrn]') : null; if (!t || t.disabled) return; const k = t.dataset.lrn, l = lesson(), c = CALCS().find((q) => q.id === t.dataset.id);
   if (k === 'play') { const e = $('.lrn .pic'); V.stop = !e.animationsPaused(); if (V.stop) e.pauseAnimations(); else e.unpauseAnimations(); t.textContent = V.stop ? 'Play' : 'Pause'; return; }
   if (k === 'check' || k === 'show') { if (k === 'check') check(c); else cs(c.id).state = 'show'; $('#lm_' + c.id).innerHTML = calcMsg(c); return; }
   if (k === 'ans') { const i = Number(t.dataset.i); if (V.quiz[i] !== undefined) return; V.quiz[i] = Number(t.dataset.j); let end = false;
     if (Object.keys(V.quiz).length === l.quiz.length) { const n = l.quiz.filter((q, j) => V.quiz[j] === q.a).length, p = prog(l.id); end = true; if (p.best === null || n > p.best) { p.best = n; saveProg(); } }
     A.render(); if (end) top(); return; }
   if (k === 'newnum') { const s = cs(c.id); s.n = s.n % (c.sets.length - 1) + 1; s.text = ''; s.state = ''; A.render(); return; }
-  if (k === 'hole') { V.hc.hole = Number(t.dataset.v); A.render(); return; }
-  if (k === 'pump') { V.mw.pump = t.dataset.v === 'on'; A.render(); return; }
+  if (k === 'pick') { const g = GR(t.dataset.g); gs(g)[t.dataset.k] = g.ctl.find((q) => q.k === t.dataset.k).o[t.dataset.i][0]; A.render(); return; }
   if (k === 'open') { const p = LESSONS.find((q) => q.id === t.dataset.id), un = p.pages.findIndex((q, i) => !prog(p.id).seen.includes(i)); Object.assign(V, { id: p.id, part: 'read', page: un < 0 ? 0 : un, quiz: {} }); }
   else if (k === 'list') V.id = null;
   else if (k === 'part') V.part = t.dataset.p;
@@ -176,14 +185,15 @@ document.addEventListener('click', (ev) => {
   else if (k === 'again') V.quiz = {};
   A.render(); top();
 });
-document.addEventListener('keydown', (ev) => { const t = ev.target; if (!t.dataset) return; if (t.dataset.la && ev.key === 'Enter') { const c = CALCS.find((q) => q.id === t.dataset.la); check(c); $('#lm_' + c.id).innerHTML = calcMsg(c); } else if (t.dataset.lrn && t.tagName === 'SPAN' && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); t.click(); } });
+document.addEventListener('keydown', (ev) => { const t = ev.target; if (!t.dataset) return; if (t.dataset.la && ev.key === 'Enter') { const c = CALCS().find((q) => q.id === t.dataset.la); check(c); $('#lm_' + c.id).innerHTML = calcMsg(c); } else if (t.dataset.lrn && t.tagName === 'SPAN' && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); t.click(); } });
 document.addEventListener('input', (ev) => {
   const t = ev.target; if (!t.dataset) return;
   if (t.dataset.la) { const s = cs(t.dataset.la); s.text = t.value; if (s.state) { s.state = ''; $('#lm_' + t.dataset.la).innerHTML = ''; } return; }
-  if (!t.dataset.rng) return; const k = t.dataset.rng, v = Number(t.value); $('#lv_' + k).textContent = v + ' ' + t.dataset.u;
-  if (k === 'w') { V.mw.w = v; $('#mwOut').innerHTML = mwOut(); } else { V.hc[k] = v; const open = !!$('#hcOut details[open]'); $('#hcOut').innerHTML = hcOut(); if (open) $('#hcOut details').open = true; }
+  if (!t.dataset.rng) return; const g = GR(t.dataset.g), k = t.dataset.rng, v = Number(t.value), out = $('#go_' + g.id), open = !!out.querySelector('details[open]');
+  gs(g)[k] = v; $('#lv_' + g.id + '_' + k).textContent = v + ' ' + g.ctl.find((c) => c.k === k).u; out.innerHTML = g.out(gs(g)); if (open) out.querySelector('details').open = true;
 });
 /* a redraw starts the moving picture again: keep it still when the user stopped it or the phone asks for less motion */
 function afterRender() { const p = S.screen === 'learn' && $('.lrn .pic'); if (p && p.querySelector('animateMotion')) { if (V.stop === undefined) V.stop = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); if (V.stop) p.pauseAnimations(); } }
-A.learnScreen = screen; A.learnAfter = afterRender; A.learnData = { LESSONS, CALCS };
+A.learnScreen = screen; A.learnAfter = afterRender; A.learnData = { LESSONS };
+A.learnKit = { LESSONS, svg, T, R, P, O, arrow, well, box, res, go, n0, n1, n2 };
 })();

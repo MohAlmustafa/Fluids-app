@@ -1,16 +1,23 @@
-# Drilling Fluids App — Handoff (v0.11.0)
+# Drilling Fluids App — Handoff (v0.12.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.11.0** (0.10.2 is published; check `main` to see whether 0.11.0 is). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.12.0** (0.11.0 is published; check `main` to see whether 0.12.0 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
+## v0.12.0 Learning, lessons 2 to 6
+- The owner sent slides for lessons 2 to 17. Lessons 2 to 6 are in `source/src/app11.js` (data and drawings only). Still to make, in this order: 7 water-based mud testing, 8 composition, 9 water-based systems, 10 inhibition, 11 filtration, 12 contamination, 13 lost circulation, 14 corrosion, 15 solids control, 16 hole cleaning, 17 formation damage and drill-in fluids.
+- A lesson is `{ id, name, about, pages, graphs, calcs, quiz, videos }`. A page may have `pic` (a function or a name in `PICS`), `tbl` (first row is the heading) or both. A graph is `{ id, t, note, ctl, st, out(state), end }`; ids of graphs and calculations must be unique over all lessons. Helpers come from `A.learnKit`.
+- Later slides have product names of suppliers. Do not use them: write the generic name.
+- Slides corrected: dolomite reaction needs one Mg2+ (slide shows two); salt flocculation raises the fluid loss (one slide says it lowers it); attapulgite keeps its viscosity in salt water (the table says it flocculates); carbonic acid is H2CO3 (typing error); Reynolds number depends on hole size, not on hole stability; xanthan is not placed above CMC and PAC for temperature, because the usual limits do not show that.
+- `tests/learn.js` walks through every page, choice and slider end of every lesson and works out every calculation again. A new calculation needs its own formula there (`F`).
+
 ## v0.11.0 Learning (first lesson)
-- `source/src/app10.js`, screen key `learn`, tile under Other tools. `LESSONS` is plain data: pages (`t` title, `pic` drawing, `b` points, `x` warning, `go` link to a screen), `quiz`, `videos`. `CALCS` holds the calculations. Add a lesson by adding data; the graphs and calculations are still those of lesson 1 and must move into the lesson when lesson 2 needs its own.
+- `source/src/app10.js`, screen key `learn`, tile under Other tools. `LESSONS` is plain data: pages (`t` title, `pic` drawing, `b` points, `x` warning, `go` link to a screen), `quiz`, `videos`. `CALCS` holds the calculations. Add a lesson by adding data.
 - The text follows the owner's own slides, reworded. The drawings are made in code: do not copy pictures from the slides (their source is unknown and the repository is public).
 - Two slides were corrected: slip velocity = annular velocity minus cutting velocity; the pressure pushes fluid into the formation, not the wellbore.
 - `videos: []` is empty: a video card appears when there is a `{ name, url }`. Links open outside the app because the security policy blocks outside content.
 - It must never read or change a job. Progress is in `S.prefs.learn`. It uses the engine's 0.052 and 24.48. Units are oilfield units only.
-- Inputs use `data-lrn`, `data-la` and `data-rng`. Chart colours are `--c1` to `--c3` (checked for colour blindness).
+- Inputs use `data-lrn`, `data-la`, `data-g` and `data-rng`. Chart colours are `--c1` to `--c3` (checked for colour blindness).
 
 ## Second review by Antigravity (0.10.1, 26 Dec 2026) and what 0.10.2 changed
 All 6 points were confirmed in the code and fixed, then the same kinds of fault were searched for everywhere. `tests/review.js` repeats the points (b1 to b6) and the extra ones (c1 to c3).
@@ -73,7 +80,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.11.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.12.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -92,7 +99,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.11.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.12.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
