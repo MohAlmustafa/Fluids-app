@@ -9,6 +9,7 @@ const ORIGIN = URL.startsWith('http') ? new (require('url').URL)(URL).origin : n
 const outside = [];
 let pass = 0, fail = 0;
 const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', n, extra === undefined ? '' : extra); } };
+const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); await p.click('.tool[data-screen="' + k + '"]'); };
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
@@ -90,7 +91,7 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.click('.rail [data-screen="sample"]');
   await page.fill('#f_s\\.MW', '16'); await page.fill('#f_s\\.oil', '5'); await page.fill('#f_s\\.water', '63'); await page.fill('#f_s\\.solids', '29'); await page.fill('#f_s\\.Cl', '50000'); await page.fill('#f_s\\.MBT', '25'); await page.fill('#f_s\\.temp', '120');
   let sw = await text('#sampleWarn'); ok('retort warn', sw.includes('Retort sum is 97%'), sw);
-  await page.click('[data-act="savesample"]'); ok('sample saved', (await text('body')).includes('Sample 1 saved'));
+  await page.click('[data-act="savesample"]'); ok('sample saved', (await text('body')).includes('Mud Test 1 saved'));
   await page.click('[data-act="usesample"]');
   // Solids
   await page.click('[data-act="hgs"][data-m="override"]'); await page.fill('[data-reg="sol.rhoHGSo"]', '35'); await page.fill('#f_sol\\.cecDS', '19.5');
@@ -147,10 +148,10 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.click('[data-wact="delcomp"][data-i="' + nn + '"]');
   // Table 7a triplex pump cross-check (normal 12 in. vs flagged 9.5 in. stroke misprint)
   let pc = await text('#pumpCheck');
-  ok('pump table7a 100%', pc.includes('0.1231 bbl/stk') && pc.includes('0.11697 bbl/stk') && !pc.includes('likely a manual misprint'), pc);
+  ok('pump table7a 100%', pc.includes('0.1231 bbl/stk') && pc.includes('0.11697 bbl/stk') && !pc.includes('Check the stroke'), pc);
   await page.fill('[data-w="pump.stroke"]', '9.5');
   pc = await text('#pumpCheck'); wr = await text('#wellResults');
-  ok('pump table7a 9.5 warn', pc.includes('9.25 in. stroke') && pc.includes('0.0949 bbl/stk') && pc.includes('0.0975 bbl/stk') && wr.includes('Table 7a'), pc);
+  ok('pump table7a 9.5 warn', pc.includes('9.25 in. stroke') && pc.includes('0.0949 bbl/stk') && pc.includes('0.0975 bbl/stk') && wr.includes('Check the stroke'), pc);
   await page.fill('[data-w="pump.stroke"]', '12');
   // [API] casing and open-hole additions
   const csgOpts = await page.$$eval('[data-wsel="holes.0"] option', (os) => os.map((o) => o.textContent));
@@ -203,15 +204,18 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   ok('hyd md shown with blank pump', (await text('#hydMdText')).includes('17,800 ft MD'), await text('#hydMdText'));
   let hr = await text('#hydResults');
   ok('hyd blank pump error + nav btn', hr.includes('Enter the liner ID and stroke length') && (await page.$('#hydResults [data-act="nav"][data-screen="well"]')) !== null, hr.slice(0, 300));
-  await page.fill('[data-h="q"]', '335'); await page.fill('[data-h="mw"]', '12.8'); await page.fill('[data-h="tvd"]', '17800');
+  ok('ecd takes MW from the Mud Test', (await text('#hydMw')).includes('16.00 ppg') && (await page.$('[data-h="mw"]')) === null && (await page.$('[data-h="tvd"]')) === null, await text('.body'));
+  const setTvd = async (v) => { await page.click('.rail [data-screen="well"]'); await page.fill('[data-w="tvd"]', v); await page.click('.rail [data-screen="hyd"]'); };
+  await setTvd('17800'); await page.click('[data-hact="typetest"]'); ok('typing starts from the Mud Test value', (await page.inputValue('[data-h="mw"]')) === '16');
+  await page.fill('[data-h="q"]', '335'); await page.fill('[data-h="mw"]', '12.8');
   await page.fill('[data-h="r600"]', '53'); await page.fill('[data-h="r300"]', '34');
   hr = await text('#hydResults');
   ok('hyd override runs + md live', (await text('#hydMdText')).includes('17,800 ft MD') && (await text('[data-hbadge="q"]')) === 'USER' && hr.includes('Equivalent circulating density'), hr.slice(0, 300));
   ok('hyd mwd vendor dp warn', hr.includes('String includes MWD/LWD or mud motor/RSS'), hr.slice(0, 500));
-  await page.fill('[data-h="tvd"]', '19000'); hr = await text('#hydResults');
+  await setTvd('19000'); hr = await text('#hydResults');
   ok('hyd tvd>md blocked', hr.includes('cannot be greater than measured depth MD'), hr.slice(0, 300));
-  await page.click('[data-hact="fillsample"]');
-  ok('hyd fill from sample', (await page.inputValue('[data-h="mw"]')) === '16');
+  await page.click('[data-hact="usetest"]');
+  ok('hyd back to the Mud Test', (await text('#hydMw')).includes('16.00 ppg'));
   // Set up exact V3-2 well using M-I + [API] table sizes
   await page.click('.rail [data-screen="well"]');
   while ((await page.$$('[data-wact="delhole"]')).length) await page.click('[data-wact="delhole"]');
@@ -228,7 +232,7 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.fill('[data-w="pump.liner"]', '6.5');
   await page.click('.rail [data-screen="hyd"]');
   ok('hyd v3-2 md', (await text('#hydMdText')).includes('12,031 ft MD'));
-  await page.fill('[data-h="mw"]', '12.8'); await page.fill('[data-h="tvd"]', '12031'); await page.fill('[data-h="q"]', '335');
+  await setTvd('12031'); if (await page.$('[data-hact="typetest"]')) await page.click('[data-hact="typetest"]'); await page.fill('[data-h="mw"]', '12.8'); await page.fill('[data-h="q"]', '335');
   await page.fill('[data-h="r600"]', '53'); await page.fill('[data-h="r300"]', '34'); await page.fill('[data-h="r100"]', '21'); await page.fill('[data-h="r3"]', '8');
   await page.selectOption('#surfCase', '3');
   await page.fill('[data-h="nozzles"]', '3x11'); await page.fill('[data-h="bitDia"]', '');
@@ -236,7 +240,7 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   hr = await text('#hydResults');
   ok('hyd v3-2 hydro & losses', hr.includes('8,008 psi') && hr.includes('41.54 psi') && hr.includes('1,070.67 psi') && hr.includes('222.32 psi'), hr.slice(0, 700));
   ok('hyd v3-2 crit vel', hr.includes('Vc 228.0') && hr.includes('Qc 538 gpm') && hr.includes('Vc 266.6') && hr.includes('Qc 277 gpm'), hr);
-  ok('hyd v3-5 ecd', hr.includes('13.155 ppg') && hr.includes('manual formula drops'), hr.slice(0, 300));
+  ok('hyd v3-5 ecd', hr.includes('13.155 ppg') && hr.includes('standard formula drops'), hr.slice(0, 300));
   ok('hyd v3-3 bit', hr.includes('0.2784 in²') && hr.includes('1,706.7 psi') && hr.includes('386.0 ft/s') && hr.includes('333.5 hp') && hr.includes('5.71 hp/in²') && hr.includes('857 lb'), hr.slice(0, 900));
   ok('hyd v3-4 tfareq', hr.includes('0.2605 in²'), hr.slice(0, 900));
   ok('hyd v4 nozzle opt list', hr.includes('Bit nozzle suggestions (3 jets)') && hr.includes('11, 11, 10') && hr.includes('0.2623 in²') && hr.includes('12, 10, 10'), hr);
@@ -284,12 +288,12 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   // contamination, in its own page so the job above is untouched
   { const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }), q = await c2.newPage(); q.on('pageerror', (e) => errors.push(e.message)); await q.goto(URL); await q.waitForSelector('.app'); const res = () => q.innerText('#results');
     await q.click('.tabs [data-screen="sample"]'); for (const [k, v] of [['s\\.MW', '10'], ['s\\.water', '85'], ['s\\.oil', '0'], ['s\\.solids', '15'], ['s\\.Pm', '1.2'], ['s\\.Pf', '0.6'], ['s\\.pH', '12']]) await q.fill('#f_' + k, v); await q.click('[data-act="savesample"]');
-    await q.click('.tabs [data-screen="mud"]'); await q.click('[data-act="tab"][data-tab="contam"]'); ok('con asks for data', /Enter .*active volume|Enter .*volume/.test(await res()), await res()); await q.fill('#f_V1', '1000'); await q.click('[data-act="consample"]');
+    await tool(q, 'mud'); await q.click('[data-act="tab"][data-tab="contam"]'); ok('con asks for data', /Enter .*active volume|Enter .*volume/.test(await res()), await res()); await q.fill('#f_V1', '1000'); await q.click('[data-act="consample"]');
     ok('con filled from sample', (await q.inputValue('#f_con\\.Pm')) === '1.2' && (await q.inputValue('#f_con\\.water')) === '85'); let t = await res(); ok('con cement bicarbonate', t.includes('0.203 lb/bbl') && t.includes('Do not use soda ash') && t.includes('for review'), t.slice(0, 300));
     await q.selectOption('#conReagent', 'sapp'); t = await res(); ok('con SAPP both factors', t.includes('0.269 lb/bbl') && t.includes('0.206 lb/bbl'), t.slice(0, 400)); await q.click('[data-act="save"]'); await q.selectOption('#conType', 'carbonate'); await q.fill('#f_con\\.CO3', '3000'); await q.fill('#f_con\\.pH', '9'); await q.press('#f_con\\.pH', 'Tab'); ok('con purity follows pH: lime', (await q.innerText('#conPurity')).includes('lime') && !(await q.innerText('#conPurity')).includes('gypsum'));
     await q.fill('#f_con\\.pH', '11'); await q.press('#f_con\\.pH', 'Tab'); ok('con purity follows pH: both', (await q.innerText('#conPurity')).includes('gypsum') && (await q.innerText('#conPurity')).includes('lime'));
     await q.selectOption('#conType', 'cement'); ok('con reagent remembered', (await q.inputValue('#conReagent')) === 'sapp'); await q.selectOption('#conReagent', 'bicarb'); await q.fill('#f_con\\.Pm', '2'); await q.press('#f_con\\.Pm', 'Tab'); await q.click('.tabs [data-screen="results"]'); ok('con stale', (await q.locator('.st-old').count()) === 1); await q.click('[data-act="recompute"]'); await q.click('[data-act="confirmrecompute"]'); t = await q.innerText('.main'); ok('con recompute keeps SAPP', t.includes('SAPP') && (await q.locator('.st-old').count()) === 0, t.slice(0, 400));
-    await q.click('.tabs [data-screen="job"]'); await q.click('[data-act="mudtype"][data-t="oil"]'); await q.click('.tabs [data-screen="mud"]'); ok('con refuses oil mud', (await res()).includes('water-based mud only')); ok('con no sideways scroll', (await q.evaluate(() => document.documentElement.scrollWidth)) <= 390); await c2.close(); }
+    await q.click('.tabs [data-screen="job"]'); await q.click('[data-act="mudtype"][data-t="oil"]'); await tool(q, 'mud'); ok('con refuses oil mud', (await res()).includes('water-based mud only')); ok('con no sideways scroll', (await q.evaluate(() => document.documentElement.scrollWidth)) <= 390); await c2.close(); }
   // hole cleaning
   { const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }), q = await c2.newPage(); q.on('pageerror', (e) => errors.push(e.message)); await q.goto(URL); await q.waitForSelector('.app');
     await q.evaluate(() => { const S = window.DFA.S; S.job.well = { tvd: '10000', holes: [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '10000', washout: '', caliper: '' }], string: [{ kind: 'dp', sel: 'custom', od: '5', id: '4.276', len: '10000', tj: {} }], pump: { mode: 'direct', output: '0.1194', liner: '', stroke: '', eff: '96.5' }, spm: '80', surface: { mode: 'direct', volume: '', pits: [] }, tjOn: false }; S.screen = 'hyd'; window.DFA.render(); });
@@ -297,9 +301,9 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
     await q.fill('[data-hc="rop"]', '60'); ok('hc asks for cuttings', (await q.innerText('#hcResult')).includes('cutting diameter')); await q.fill('[data-hc="dc"]', '0.25'); await q.fill('[data-hc="th"]', '0.125'); await q.fill('[data-hc="r6"]', '8'); let t = await q.innerText('#hcResult'); ok('hc result', t.includes('Good hole cleaning') && t.includes('9.4 ft/min') && t.includes('ECD with cuttings') && t.includes('for review'), t.slice(0, 500));
     await q.click('[data-hcact="save"]'); await q.fill('[data-hc="angle"]', '45'); t = await q.innerText('#hcResult'); ok('hc rated at 45', t.includes('Poor hole cleaning') && t.includes('cuttings bed') && !t.includes('Not judged'), t.slice(0, 400)); ok('hc no sideways scroll', (await q.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     /* stuck pipe on the same well */
-    await q.click('.tabs [data-screen="hole"]'); ok('nine tabs fit', (await q.evaluate(() => [...document.querySelectorAll('.tabs .tab')].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= 390.5) && document.documentElement.scrollWidth <= 390)));
+    await tool(q, 'hole'); ok('seven tabs fit', (await q.locator('.tabs .tab').count()) === 7 && (await q.evaluate(() => [...document.querySelectorAll('.tabs .tab')].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= 390.5) && document.documentElement.scrollWidth <= 390)));
     for (const w of [390, 360]) { await q.setViewportSize({ width: w, height: 844 }); ok('tab names fit at ' + w, await q.evaluate((w) => [...document.querySelectorAll('.tabs .tab')].every((e, i, a) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), n = a[i + 1]; if (n) { r.selectNodeContents(n); if (r.getBoundingClientRect().left < b.right + 2) return false; } return b.left >= 0 && b.right <= w && b.height < 36; }) && document.documentElement.scrollWidth <= w, w)); } await q.setViewportSize({ width: 390, height: 844 });
-    await q.click('[data-stact="go"][data-id="force"]'); ok('button jumps to pull needed', await q.evaluate(() => { const t = document.querySelector('#card_force').getBoundingClientRect().top; return t > -5 && t < 300; })); ok('every screen has a title', await q.evaluate(() => { const S = window.DFA.S, k = S.screen; const r = [...document.querySelectorAll('.tabs .tab')].map((e) => e.dataset.screen).every((x) => { S.screen = x; window.DFA.render(); return !/undefined/.test(document.querySelector('h1.title').textContent + document.querySelector('.body').textContent); }); S.screen = k; window.DFA.render(); return r; })); ok('pull card name', (await q.innerText('#card_force h2')).startsWith('Pull needed'));
+    await q.click('[data-stact="go"][data-id="force"]'); ok('button jumps to pull needed', await q.evaluate(() => { const t = document.querySelector('#card_force').getBoundingClientRect().top; return t > -5 && t < 300; })); ok('every screen has a title', await q.evaluate(() => { const S = window.DFA.S, k = S.screen; const r = [...document.querySelectorAll('.tabs .tab, .rail .nav-i')].map((e) => e.dataset.screen).every((x) => { S.screen = x; window.DFA.render(); return !/undefined/.test(document.querySelector('h1.title').textContent + document.querySelector('.body').textContent); }); S.screen = k; window.DFA.render(); return r; })); ok('pull card name', (await q.innerText('#card_force h2')).startsWith('Pull needed'));
     for (const [k, v] of [['before', 'still'], ['move', 'no'], ['rotate', 'no'], ['circ', 'free']]) await q.selectOption('[data-st="' + k + '"]', v); ok('stuck cause', (await q.innerText('#st_mech')).includes('Most likely: differential sticking'));
     for (const [k, v] of [['load1', '200000'], ['load2', '250000'], ['s1', '30'], ['s2', '30.4']]) await q.fill('[data-st="' + k + '"]', v); ok('free point shown', (await q.innerText('#st_free')).includes('Free down to about 7,9'), await q.innerText('#st_free')); await q.click('[data-stact="usefree"]'); ok('free point used for pill', /^79\d\d$/.test(await q.inputValue('[data-st="top"]')));
     ok('pull card uses ECD screen mud weight', (await q.getAttribute('[data-st="mw"]', 'placeholder')) === 'auto: 12'); await q.selectOption('[data-st="mud"]', 'wbm'); for (const [k, v] of [['pp', '10'], ['tvd', '9800'], ['len', '30'], ['cake', '0.125']]) await q.fill('[data-st="' + k + '"]', v); ok('pull range', /About [\d,]+ to [\d,]+ lb/.test(await q.innerText('#st_force')), await q.innerText('#st_force'));
@@ -309,11 +313,11 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
     /* sample time and stuck pipe must not share data */
     { const keep = await q.evaluate(() => { window.__n = window.DFA.S.job.samples.length; return JSON.stringify(window.DFA.S.job.stuck); }); await q.selectOption('[data-st="circ"]', 'no'); await q.selectOption('[data-st="circ"]', 'free'); await q.fill('[data-st="tvd"]', '12'); ok('stuck pipe leaves the sample time alone', (await q.evaluate(() => window.DFA.S.sampleTime)) === '');
       await q.evaluate((k) => { const A = window.DFA; A.S.job.stuck = JSON.parse(k); A.render(); }, keep); await q.click('#st_mech [data-stact="save"]'); await q.click('.tabs [data-screen="sample"]'); await q.fill('#sTime', '2026-12-22T10:00'); ok('sample time leaves stuck pipe alone', await q.evaluate(() => !('1' in window.DFA.S.job.stuck) && !window.DFA.isStale(window.DFA.S.job.calculations.slice(-1)[0]))); ok('old mixed data does not make a result stale', await q.evaluate(() => { const A = window.DFA, j = A.S.job; j.stuck['1'] = '2026-12-22T10:00'; const r = !A.isStale(j.calculations.slice(-1)[0]); delete j.stuck['1']; return r; }));
-      await q.evaluate(() => { window.DFA.S.sampleTime = 'free'; }); await q.fill('[data-reg="s.MW"]', '12'); await q.click('[data-act="savesample"]'); ok('bad sample time is refused, no crash', (await q.innerText('.body')).includes('valid sample time') && (await q.evaluate(() => window.DFA.S.job.samples.length === window.__n))); await q.evaluate(() => { const A = window.DFA; A.S.sampleTime = ''; A.S.job.calculations.pop(); A.S.notice = null; }); }
+      await q.evaluate(() => { window.DFA.S.sampleTime = 'free'; }); await q.fill('[data-reg="s.MW"]', '12'); await q.click('[data-act="savesample"]'); ok('bad sample time is refused, no crash', (await q.innerText('.body')).includes('valid test time') && (await q.evaluate(() => window.DFA.S.job.samples.length === window.__n))); await q.evaluate(() => { const A = window.DFA; A.S.sampleTime = ''; A.S.job.calculations.pop(); A.S.notice = null; }); }
     { const src = ['app3', 'app4', 'app5', 'app6', 'app7', 'app8', 'app9'].map((f) => fs.readFileSync(path.resolve(__dirname, '../src/' + f + '.js'), 'utf8')), own = src.map((s) => new Set([...s.matchAll(/<(?:input|select)[^>]*? data-([a-z]+)="/g)].map((m) => m[1]).concat([...s.matchAll(/ data-(st|ls|hc|h|w|stime|jl|reg)="/g)].map((m) => m[1]))));
       const shared = ['q']; let clash = ''; own.forEach((a, i) => own.slice(i + 1).forEach((b) => a.forEach((k) => { if (b.has(k) && !shared.includes(k)) clash += k + ' '; }))); ok('no two screens share an input tag', clash === '', clash); }
     /* losses on the same well */
-    await q.evaluate(() => { const h = window.DFA.S.job.hyd; window.__keep = JSON.stringify(h); h.ssPP = ''; h.ssFG = ''; }); await q.click('.tabs [data-screen="loss"]');
+    await q.evaluate(() => { const h = window.DFA.S.job.hyd; window.__keep = JSON.stringify(h); h.ssPP = ''; h.ssFG = ''; }); await tool(q, 'loss');
     await q.selectOption('[data-ls="returns"]', 'some'); await q.selectOption('[data-ls="mud"]', 'wbm'); for (const [k, v] of [['vol', '20'], ['min', '30']]) await q.fill('[data-ls="' + k + '"]', v); ok('loss class', (await q.innerText('#ls_sev')).includes('Partial loss, 40.0 bbl/hr')); ok('pill LCM filled from the class', (await q.getAttribute('[data-ls="conc"]', 'placeholder')) === 'auto: 15');
     for (const [k, v] of [['tvd', '9000'], ['pp', '9']]) await q.fill('[data-ls="' + k + '"]', v); await q.locator('#lcard_zone [data-ls="level"]').fill('600'); ok('static level on both cards', (await q.inputValue('#lcard_sev [data-ls="level"]')) === '600'); ok('zone mud weight', (await q.innerText('#ls_zone')).includes('About 11.20 ppg'), await q.innerText('#ls_zone')); ok('squeeze', (await q.innerText('#ls_sq')).includes('Not above 500 psi')); await q.fill('[data-ls="pp"]', '11.5'); { const n = await q.innerText('#lcard_zone'); ok('losses: clear names', n.includes('Current MW, ppg') && n.includes('Pore pressure, ppg') && !/Formation, |(^|\n)Mud weight, /.test(n)); } ok('losses: STOP shown', (await q.innerText('#ls_zone')).includes('STOP'));
     for (const [k, v] of [['top', '9000'], ['bottom', '9100'], ['sack', '50'], ['gunk', '69.5']]) await q.fill('[data-ls="' + k + '"]', v); ok('pill result', (await q.innerText('#ls_pill')).includes('100 bbl with 15.0 lb/bbl') && (await q.innerText('#ls_pill')).includes('15 sacks')); ok('gunk result', (await q.innerText('#ls_gunk')).includes('200 sacks of 100 lb')); { await q.fill('[data-ls="top"]', ''); await q.fill('[data-ls="vol"]', ''); const g = async (k) => q.getAttribute('[data-ls="' + k + '"]', 'placeholder'); ok('auto hints clear with their source', (await g('conc')) === 'e.g. 20' && (await g('place')) === 'zone top', await g('conc') + '|' + await g('place')); await q.fill('[data-ls="top"]', '9000'); await q.fill('[data-ls="vol"]', '20'); } ok('losses: no blank value', !/— |NaN|undefined/.test(await q.innerText('.body')));
@@ -328,21 +332,13 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   await page.reload(); await page.waitForSelector('.app');
   await page.click('.rail [data-screen="results"]'); r = await text('.main'); ok('persisted calcs', r.includes('Weight-up with barite') && r.includes('Solids analysis'), r.slice(0,300));
   await page.click('.rail [data-screen="job"]'); ok('persisted label', (await page.inputValue('#jobLabel')) === 'JOB-0417', await page.inputValue('#jobLabel'));
-  // Learning mode
-  await page.click('[data-act="mode"][data-mode="learning"]'); ok('practice banner', (await text('.practice')).includes('PRACTICE MODE'));
-  ok('separate store', (await page.inputValue('#jobLabel')) === 'PRACTICE-1');
-  await page.selectOption('#practiceSel', 'p1'); await page.click('[data-act="loadpractice"]');
-  r = await text('.main'); ok('learning working', r.includes('The working') && r.includes('139.9'), r.slice(0, 300));
-  await page.fill('#ans', '141.2'); ok('wrong answer', (await text('#ansFb')).includes('Not within 0.5')); await page.fill('#ans', '139.9'); ok('right answer', (await text('#ansFb')).includes('Within 0.5'));
-  await page.click('.rail [data-screen="results"]'); r = await text('.main'); ok('practice filename', r.includes('PRACTICE_PRACTICE-1_'));
-  const [dp] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="exportjob"]')]); const pobj = JSON.parse(fs.readFileSync(await dp.path(), 'utf8'));
-  ok('practice file', pobj.workspace === 'practice' && dp.suggestedFilename().startsWith('PRACTICE_'));
+  // Learning screens are gone until the new section is built; a practice file must still never enter a real job
+  ok('no learning switch', (await page.$('[data-act="mode"]')) === null && !/Learning|Practice|PRACTICE/.test(await text('.app')));
+  const pobj = await D.sealJob(Object.assign(JSON.parse(JSON.stringify(obj)), { workspace: 'practice', label: 'PRACTICE-1' }));
   // Import guards
   const realPath = path.join(TMP, 'real.dfjob.json'), tamPath = path.join(TMP, 'tam.dfjob.json'), pracPath = path.join(TMP, 'practice.dfjob.json');
   fs.writeFileSync(realPath, JSON.stringify(obj)); page.on('dialog', (d) => d.accept());
-  await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', realPath); await page.waitForTimeout(300);
-  ok('import guard real->practice', (await text('.main')).includes('real job file'));
-  await page.click('[data-act="mode"][data-mode="field"]'); const tam = JSON.parse(JSON.stringify(obj)); tam.label = 'TAMPERED'; fs.writeFileSync(tamPath, JSON.stringify(tam));
+  const tam = JSON.parse(JSON.stringify(obj)); tam.label = 'TAMPERED'; fs.writeFileSync(tamPath, JSON.stringify(tam));
   await page.click('.rail [data-screen="job"]'); await page.setInputFiles('#importFile', tamPath); await page.waitForTimeout(300); ok('import tamper', (await text('.main')).includes('checksum does not match'));
   fs.writeFileSync(pracPath, JSON.stringify(pobj)); await page.setInputFiles('#importFile', pracPath); await page.waitForTimeout(300); ok('import guard practice->real', (await text('.main')).includes('Practice files cannot be imported'));
   await page.setInputFiles('#importFile', realPath); await page.waitForTimeout(400); ok('import ok', (await text('.main')).includes('imported and verified'));
@@ -360,7 +356,7 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   let rp = await text('#refPipeOut');
   ok('v4.1 pipe search api', rp.includes('6.184') && rp.includes('29') && rp.includes('API'), rp);
   await page.selectOption('#refSalt', 'CaCl2');
-  ok('v4.1 salt table CaCl2', (await text('#refSaltOut')).includes('Table 11') && (await text('#refSaltOut')).includes('CaCl2'));
+  ok('v4.1 salt table CaCl2', (await text('#refSaltOut')).includes('CaCl2)') && (await text('#refSaltOut')).includes('CaCl2'));
   await page.click('.rail [data-screen="job"]');
   await page.click('[data-act="clonejob"]');
   ok('v4.1 multi-job clone', (await page.inputValue('#jobLabel')).includes('(copy)') && (await text('.main')).includes('Saved jobs (2)'));
@@ -391,22 +387,21 @@ const ok = (n, c, extra) => { if (c) pass++; else { fail++; console.log('FAIL', 
   ok('v5 sample 6-speed derived', (await text('#sampleFann')).includes('PV 19.0 cP') && (await text('#sampleFann')).includes('YP 15.0') && (await text('#sampleFann')).includes('LSYP'));
   await page.fill('#f_s\\.Pm', '2.5'); await page.fill('#f_s\\.Pf', '0.5'); await page.fill('#f_s\\.water', '60');
   ok('v5 sample excess lime', (await text('#sampleLime')).includes('0.57 lb/bbl'));
-  await page.click('[data-act="ltimer"][data-sec="10"]');
-  ok('v5 sample lab timer', (await text('#labTimerOut')).includes('RUNNING') && (await text('#labTimerOut')).includes('00:10'));
-  await page.click('[data-act="ltimerstop"]');
+  ok('lab timers are gone', (await page.$('[data-act="ltimer"]')) === null && !/timer/i.test(await text('.main')));
   await page.click('.rail [data-screen="well"]');
   ok('v5 well svg schematic', (await page.$('#wellResults svg')) !== null);
   await page.click('.rail [data-screen="hyd"]');
-  await page.click('[data-hact="fillshoe"]'); await page.fill('[data-h="shoeTVD"]', '10786'); await page.fill('[data-h="shoeFG"]', '13.05');
+  ok('shoe comes from Well', (await page.$('[data-h="shoeMD"]')) === null && /ft/.test(await text('#hydShoeMd')), await text('#hydShoeMd')); if ((await text('#hydShoeTvd')) === 'not set') { await page.click('.rail [data-screen="well"]'); await page.fill('[data-w="shoeTVD"]', '10786'); await page.click('.rail [data-screen="hyd"]'); }
+  await page.fill('[data-h="shoeFG"]', '13.05');
   ok('v5 hyd shoe + mw window svg', (await text('#hydResults')).includes('ECD at casing shoe') && (await text('#hydResults')).includes('shoe fracture gradient') && (await page.$('#hydResults svg')) !== null);
   ok('no page errors', errors.length === 0, errors.join(' | '));
   ok('no requests outside the app origin', outside.length === 0, outside.join(' | '));
   // layouts
-  await page.setViewportSize({ width: 390, height: 844 }); await page.click('.tabs [data-screen="mud"]'); await page.screenshot({ path: path.join(TMP, 'ui_phone_mud.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 }); await tool(page, 'mud'); await page.screenshot({ path: path.join(TMP, 'ui_phone_mud.png'), fullPage: true });
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone no horizontal scroll', !hscroll);
   await page.click('.tabs [data-screen="hyd"]');
   const hscrollHyd = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone hyd no horizontal scroll', !hscrollHyd);
-  await page.click('.tabs [data-screen="ref"]');
+  await tool(page, 'ref');
   const hscrollRef = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1); ok('phone ref no horizontal scroll', !hscrollRef);
   await page.click('.tabs [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_phone_solids.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 }); await page.click('.rail [data-screen="solids"]'); await page.screenshot({ path: path.join(TMP, 'ui_laptop_solids.png'), fullPage: true });

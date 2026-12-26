@@ -89,6 +89,14 @@ select.unit:after{display:none}
 .rowbox{border:1px solid #C9D1DB;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#F7F9FB}
 .rowhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+/* ---- 0.9.0: other tools, storage warning, automatic values ---- */
+.status:empty{display:none}
+.nav-h{font-size:12px;font-weight:700;color:#8FA1B5;padding:14px 12px 4px}
+.tools{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tool{background:#fff;border:1px solid #C9D1DB;border-radius:12px;padding:18px 16px;min-height:64px;display:flex;flex-direction:column;gap:4px;cursor:pointer;font-size:16px}
+[data-theme="dark"] .tool{background:#162230;border-color:#2A3B4E}
+.b-AUTO{background:#E6EAEE;color:#2F3B48}
+[data-theme="dark"] .b-AUTO{background:#243241;color:#C6D4E3}
 /* ---- reference tables ---- */
 .tbl-wrap{overflow-x:auto;border:1px solid #C9D1DB;border-radius:10px}
 .ref-tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}

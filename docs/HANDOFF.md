@@ -1,7 +1,7 @@
-# Drilling Fluids App — Handoff (v0.8.2)
+# Drilling Fluids App — Handoff (v0.9.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current live version: **0.8.2**. The dated list below is the current state; section 2 is the history by version.
+Current version: **0.9.0** (from the user's test findings; check `main` to see whether it is published). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
@@ -12,7 +12,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -25,6 +25,9 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - v0.7.0 stuck pipe: `stuckMechanism`, `freePoint`, `stickingForce`, `contactWidth`, `soakPill` in `core.js`; UI in `app8.js` (screen key `hole`, tab name "Stuck pipe" chosen by the user), data in `job.stuck`, records carry `stuckSnapshot`. Do not switch the main free point to nominal weight.
 - v0.8.0 lost circulation: `lossSeverity`, `zoneSupport`, `lcmPill`, `gunkPlug`, `squeezeLimit`, `capacityAt`, `holeVol` in `core.js`; UI in `app9.js` (screen `loss`), data in `job.loss`, records carry `lossSnapshot`. `wellVolumes` now also returns `holes` with capacities. Well segments have `from` and `to`, not `len`: always test new tools with a real `wellVolumes` result.
 - v0.8.2 fixes from the Antigravity review. Every screen needs its own `data-` tag on inputs, because all screens listen on `document` (`reg`, `stime` app3; `w` app4; `h` app5; `hc` app7; `st` app8; `ls` app9). `tests/ui.js` checks this. TVD belongs to the bottom of the hole: use the bit depth when the bit is off bottom.
+- **v0.9.0 (26 Dec 2026), user's test findings.** User rules for the screens: no mention of the M-I manual in any visible text, message or export (code comments and `tableVersions` in records keep the source); no C badge; no status chips row (only "Not saved" when saving fails); "Mud Test", never "Mud sample"; bottom tabs are Job, Mud Test, Well, ECD, Solids, Results, Other tools (`TOOLS` in `app3.js`).
+- v0.9.0 values typed once: `A.hydIn()` in `app5.js` gives the mud weight, Fann readings and casing shoe to use. A typed value in `job.hyd` wins; otherwise the latest Mud Test and Well are used. Rheology is taken as one group. Always read these through `A.hydIn()`, never from `job.hyd`, and never write the automatic values into `job.hyd`. New records carry `linked` (values used), which `isStale` compares; older records have none and behave as before. `job.well.shoeTVD` is optional and stored only when typed; never estimate it in a deviated well.
+- v0.9.0 Learning: the switch and practice screens have no entry point. The code, the `practice` stores and the import guard stay so that no stored job is lost. The user wants a new Learning section (short videos, notes, lectures, maths, graphs): agree the content first. After that, the design change comes last.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -38,7 +41,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.8.2 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.9.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -57,9 +60,9 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.8.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.9.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
-      app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, 6-speed Sample + lab timers, exports, init
+      app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
       app5.js             # V3–V5 Hydraulics, ECD, Nozzle Optimizer, Swab/Surge, Casing Shoe TVD & SVG MW Window chart
       app7.js             # V6.4 Hole cleaning card and results (job.hc)

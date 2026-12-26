@@ -10,8 +10,9 @@ const PRACTICE = [
   { id: 'p2', name: 'Dilution: 500 bbl from 14.0 to 13.0 ppg with fresh water', tab: 'dilution', set: { V1: 500, W1: 14, W2: 13 }, ans: { label: 'Water to add', unit: 'bbl', get: (r) => r.r.diluentVolume_bbl, tol: 0.5 } },
   { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
 ];
-const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud samples', 'Sample'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['hole', 'Stuck pipe', 'Stuck pipe'], ['loss', 'Lost circulation', 'Losses'], ['mud', 'Mud math', 'Mud'], ['solids', 'Solids analysis', 'Solids'], ['ref', 'Reference & units', 'Ref'], ['results', 'Results and export', 'Results']];
-const TITLES = { hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud sample', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud Test', 'Mud Test'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
+const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes']];
+const TITLES = { tools: 'Other tools', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -23,23 +24,26 @@ const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc
 const infoBox = (t) => '<div class="info"><span class="ic">i</span><span>' + t + '</span></div>';
 const card = (h, b) => '<div class="card"><h2>' + h + '</h2>' + b + '</div>';
 
-function savedChip() { return S.saved === false ? '<span class="chip chip-warn">Not saved: storage unavailable</span>' : '<span class="chip">Saved on this device</span>'; }
+/* shown only when something is wrong: a job that cannot be saved must never be silent */
+function savedChip() { return S.saved === false ? '<span class="chip chip-warn">Not saved: storage unavailable. Export the job file now.</span>' : ''; }
 function backupChip() {
   const t = S.prefs.lastExport[ws()]; if (!t) return '<span class="chip chip-warn">Backup due: no export yet</span>';
   const d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5);
   return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
 }
 function shell(body) {
-  const rail = NAV.map((n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>').join('');
-  const tabs = NAV.map((n) => '<div class="tab' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
+  const item = (n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>';
+  const inTools = S.screen === 'tools' || TOOLS.some((n) => n[0] === S.screen);
+  const rail = NAV.map(item).join('') + '<div class="nav-h">Other tools</div>' + TOOLS.map(item).join('');
+  const tabs = NAV.concat([['tools', '', 'Other tools']]).map((n) => '<div class="tab' + (S.screen === n[0] || (n[0] === 'tools' && inTools) ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
   const th = (S.prefs && S.prefs.theme) || 'light';
   return '<div class="app"><nav class="rail" aria-label="Screens"><div class="brand">Drilling Fluids App</div>' + rail + '</nav><div class="main"><div class="top"><h1 class="title">' + TITLES[S.screen] + '</h1>' +
-    '<div class="seg" role="group" aria-label="Mode"><span class="' + (learning() ? '' : 'on') + '" data-act="mode" data-mode="field" role="button" tabindex="0">Field</span><span class="' + (learning() ? 'on' : '') + '" data-act="mode" data-mode="learning" role="button" tabindex="0">Learning</span></div>' +
-    '<div class="seg" role="group" aria-label="Theme">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (th === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
-    '<div class="seg" role="group" aria-label="Language"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div></div>' +
-    (learning() ? '<div class="practice">PRACTICE MODE: numbers here are not real well data. Exports are marked PRACTICE.</div>' : '') +
-    '<div class="status"><span class="chip"><span class="dot"></span>Offline ready</span><span id="chipSaved">' + savedChip() + '</span><span id="chipBackup">' + backupChip() + '</span></div>' +
+    '<div class="seg" role="group" aria-label="Theme">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (th === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div></div>' +
+    '<div class="status" id="chipSaved">' + savedChip() + '</div>' +
     '<div class="body">' + body + '</div></div><div class="tabs">' + tabs + '</div></div>';
+}
+function toolsScreen() {
+  return '<div class="tools">' + TOOLS.map((n) => '<div class="tool" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0"><b>' + n[1] + '</b><span class="note">' + n[2] + '</span></div>').join('') + '</div>';
 }
 
 /* ---------- screens ---------- */
@@ -60,21 +64,18 @@ function savedJobsCard() {
   return card('Saved ' + (learning() ? 'practice ' : '') + 'jobs (' + list.length + ')',
     '<div class="lst">' + rows + '</div>' +
     '<div class="btns"><button class="btn btn-2 sm" data-act="addjob">Add new job</button><button class="btn btn-2 sm" data-act="clonejob">Clone current</button></div>' +
-    '<div class="cap">All jobs stay strictly on this device. Field and Practice workspaces are stored separately.</div>');
+    '<div class="cap">All jobs stay on this device.</div>');
 }
 function jobScreen() {
   const j = S.job, types = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic'], ['brine', 'Brine']];
-  const left = card('Job', '<div class="fld"><label class="lab" for="jobLabel">Job label <span class="b b-USER">USER</span></label><div class="row"><input class="inp" id="jobLabel" data-jl="1" value="' + esc(j.label) + '" placeholder="' + (learning() ? 'PRACTICE-1' : 'JOB-0417') + '" autocomplete="off"></div>' +
-      warnBox('Use a code, not a name. Do not enter well, rig, field or company names: the label appears on every export and job file.') + '</div>' +
-      '<div class="fld"><div class="lab">Workspace</div><div class="seg" style="align-self:flex-start"><span class="' + (learning() ? '' : 'on') + '">Job</span><span class="' + (learning() ? 'on' : '') + '">Practice</span></div>' +
-      why('Practice jobs live in a separate store. Exports carry a PRACTICE mark and the PRACTICE_ filename prefix, and cannot be imported into real jobs without a conversion step.') + '</div>') +
+  const left = card('Job', '<div class="fld"><label class="lab" for="jobLabel">Job label <span class="b b-USER">USER</span></label><div class="row"><input class="inp" id="jobLabel" data-jl="1" value="' + esc(j.label) + '" placeholder="' + (learning() ? 'PRACTICE-1' : 'JOB-0417') + '" autocomplete="off"></div>' + '</div>') +
     savedJobsCard() +
     card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
   const right = UN.unitsCard() +
-    card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Sample age warning') + field('age.strong', 'Strong warning') + '</div>') +
+    card('Language', '<div class="seg" role="group" aria-label="Language" style="align-self:flex-start"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div><div class="cap">French and Spanish are planned.</div>') +
+    card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Mud Test age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
-    card('Built-in tables', '<div class="note">' + esc(DF.TABLES.source) + '. ' + esc(DF.TABLES.supplementSource) + '. Salt tables are used for brine; CaCl2 is used for oil-based solids. Browse all pipe and salt tables on Reference & units.</div>') +
     (learning() ? card('Practice problem', '<select class="sel-lg" id="practiceSel" aria-label="Practice problem">' + PRACTICE.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><div class="btns"><button class="btn btn-2" data-act="loadpractice">Load problem</button></div>' + why('Loading a problem fills the register with example values. Your answer is checked against the worked result.')) : '') +
     '<div class="btns"><button class="btn" data-act="exportjob">Export job file</button><button class="btn btn-2" data-act="importjob">Import job file</button><button class="btn btn-2" data-act="newjob">New ' + (learning() ? 'practice ' : '') + 'job</button></div><input type="file" id="importFile" accept=".json,.dfjob,.dfjob.json,application/json" class="hidden">' +
     '<div class="cap" id="appVersion">App version ' + A.APP_VERSION + '</div>' +
@@ -112,49 +113,27 @@ function sampleLimeHTML() {
   }
   return '';
 }
-let labInt = null;
-function fmtClock(sec) { const s = Math.max(0, Math.ceil(sec)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
-function labTimerHTML() {
-  const lt = S.labTimer;
-  if (!lt.total) return '<div class="cap">Tap a preset to start a lab countdown timer (10 s gel, 10 min gel, or 30 min API fluid loss).</div>';
-  if (lt.done) return '<div class="okb"><span class="ic">✓</span><span><b>' + esc(lt.label) + ' complete!</b> Take reading now.</span></div>';
-  return '<div class="res"><span><b>' + esc(lt.label) + '</b> ' + (lt.running ? '<span class="st st-cur">RUNNING</span>' : '<span class="st st-old">PAUSED</span>') + '</span><b style="font-size:20px">' + fmtClock(lt.remain) + '</b></div>';
-}
-function startLabTimer(sec, label) {
-  clearInterval(labInt);
-  S.labTimer = { running: true, remain: sec, total: sec, label, done: false };
-  labInt = setInterval(() => {
-    const lt = S.labTimer;
-    if (!lt.running) return;
-    lt.remain -= 1;
-    if (lt.remain <= 0) { lt.remain = 0; lt.running = false; lt.done = true; clearInterval(labInt); }
-    const el = document.getElementById('labTimerOut');
-    if (el) el.innerHTML = labTimerHTML();
-  }, 1000);
-}
-function stopLabTimer() { clearInterval(labInt); S.labTimer = { running: false, remain: 0, total: 0, label: '', done: false }; }
 function sampleScreen() {
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
-  const left = card('Sample ' + n, '<div class="fld"><label class="lab" for="sTime">Sample time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-stime="1" value="' + esc(S.sampleTime) + '"></div>' +
+  const left = card('Mud Test ' + n, '<div class="fld"><label class="lab" for="sTime">Test time <span class="b b-F">F</span></label><div class="row"><input class="inp" id="sTime" type="datetime-local" data-stime="1" value="' + esc(S.sampleTime) + '"></div>' +
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
       '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
     card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
-      '<div class="cap">Enter 6-speed Fann readings below to feed exact dial readings directly into Hydraulics and ECD:</div>' +
+      '<div class="cap">Hydraulics and ECD takes the mud weight and Fann readings from the latest saved Mud Test.</div>' +
       '<div class="two">' + field('s.r600', 'Θ600 (600 rpm)') + field('s.r300', 'Θ300 (300 rpm)') + field('s.r200', 'Θ200 (200 rpm)') + field('s.r100', 'Θ100 (100 rpm)') + field('s.r6', 'Θ6 (6 rpm)') + field('s.r3', 'Θ3 (3 rpm)') + '</div>' +
       '<div id="sampleFann">' + sampleFannHTML() + '</div>' +
       '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + field('s.g30m') + field('s.MBT') + '</div>' +
-      (S.job.mud.type === 'water' ? '<div class="fld" style="opacity:.6"><div class="lab">Electrical stability</div><div class="note">Not used for water-based mud.</div></div>' : field('s.ES', 'Electrical stability', { note: 'Test at the same temperature each time. ES is a field check of emulsion stability, not a quality guarantee.' }))) +
-    card('Lab timers (API RP 13B)', '<div class="btns"><button class="btn btn-2 sm" data-act="ltimer" data-sec="10" data-lbl="10 s gel">10 s Gel</button><button class="btn btn-2 sm" data-act="ltimer" data-sec="600" data-lbl="10 min gel">10 min Gel</button><button class="btn btn-2 sm" data-act="ltimer" data-sec="1800" data-lbl="30 min API FL">30 min API FL</button><button class="btn btn-2 sm" data-act="ltimerstop">Reset</button></div><div id="labTimerOut">' + labTimerHTML() + '</div>');
+      (S.job.mud.type === 'water' ? '<div class="fld" style="opacity:.6"><div class="lab">Electrical stability</div><div class="note">Not used for water-based mud.</div></div>' : field('s.ES', 'Electrical stability', { note: 'Test at the same temperature each time. ES is a field check of emulsion stability, not a quality guarantee.' })));
   const right = card('Retort & sand', '<div class="two">' + field('s.oil') + field('s.water') + field('s.solids') + '<div class="fld"><div class="lab">Sum</div><div class="row"><div class="inp" id="retortSum" style="font-weight:700">' + (retortSum ? fmt(retortSum, 0) + ' %' : '—') + '</div></div></div></div>' + field('s.sand', 'Sand content') + '<div id="sampleWarn">' + sampleWarnHTML() + '</div>' +
       why('Oil, water and solids from one retort must add up to the sample volume. A gap usually means a misread cup or lost fluid.')) +
     card('Filtration & chemistry (API RP 13B)', '<div class="two">' + field('s.flApi') + field('s.flHthp') + field('s.cake') + field('s.pH') + field('s.Pf') + field('s.Mf') + field('s.Pm', obm ? 'Pom (mL 0.1 N / mL mud)' : 'Pm alkalinity') + field('s.Ca') + '</div><div id="sampleLime">' + sampleLimeHTML() + '</div>') +
     card('Chloride', '<div class="seg" style="align-self:flex-start"><span class="' + (S.basis === 'filtrate' ? 'on' : '') + '" data-act="basis" data-b="filtrate" role="button" tabindex="0">Filtrate</span><span class="' + (S.basis === 'whole' ? 'on' : '') + '" data-act="basis" data-b="whole" role="button" tabindex="0">Whole mud</span></div>' +
       field('s.Cl', 'Chloride (basis: mg/l of ' + (S.basis === 'filtrate' ? 'filtrate' : 'whole mud') + ')') + infoBox('Water-based mud uses mg/l of filtrate. For oil-based and synthetic mud, switch to whole mud and enter the whole-mud titration. Each calculation states which one it used.')) +
-    '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update sample' : 'Save sample') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
+    '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update Mud Test' : 'Save Mud Test') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
     (S.notice && S.notice.screen === 'sample' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '') +
-    (S.job.samples.length ? card('Saved samples', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Sample ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button></span></div>'; }).join('') + '</div>') : '');
+    (S.job.samples.length ? card('Saved Mud Tests', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Mud Test ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button></span></div>'; }).join('') + '</div>') : '');
   return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
 
@@ -178,13 +157,13 @@ function packSelect() {
     [['bag', bagLabel], ['sack', 'Sack (' + sk.text + ' ' + sk.u + ')'], ['none', 'No pack']].map((p) => '<option value="' + p[0] + '"' + (S.packChoice === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>').join('') + '</select></div>' + (ag.key === 'other' && S.packChoice === 'bag' ? field('pack.other', 'Bag size for this agent (your choice)', { note: 'Set only by you. It is kept for next time.' }) : '');
 }
 const saltOpts = (pre, cur) => { const L = DF.TABLES.meta.filter((m) => m.available), o = (m) => '<option value="' + pre + m.key + '"' + (cur === pre + m.key ? ' selected' : '') + '>' + esc(m.name + ' (' + m.formula + ')') + '</option>'; return [L.filter((m) => !m.supplement).map(o).join(''), L.filter((m) => m.supplement).map(o).join('')]; };
-const saltNote = (k) => { const m = DF.saltInfo(k), R = DF.TABLES[k], t = R[R.length - 1]; return (m.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(m.source) : 'Table ' + m.table + ', ' + esc(m.name)) + '. Range ' + R[0][0] + ' to ' + t[0] + ' % w/w, up to ' + U('density', t[2], 2) + '; no extrapolation.'; };
+const saltNote = (k) => { const m = DF.saltInfo(k), R = DF.TABLES[k], t = R[R.length - 1]; return (m.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' : '') + esc(m.name) + '. Range ' + R[0][0] + ' to ' + t[0] + ' % w/w, up to ' + U('density', t[2], 2) + '; no extrapolation.'; };
 function agentSelect(dryOnly, capText, labelText) {
   const so = saltOpts('salt:', S.agent);
   return '<div class="fld"><label class="lab" for="agentSel">' + esc(labelText || 'Weighting agent') + '</label><select class="sel-lg" id="agentSel" data-agent="1"><optgroup label="Dry weighting materials">' +
     A.AGENTS.map((a) => '<option value="' + a.key + '"' + (S.agent === a.key ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</optgroup>' +
-    (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid, M-I tables)">' + so[0] + '</optgroup><optgroup label="Bromides and formates (supplementary tables)">' + so[1] + '</optgroup>') + '</select>' +
-    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Chloride and sulfate salts come from the M-I Mud Manual tables; bromides and formates come from supplementary tables. Magnesium chloride and potassium acetate are not offered (their printed tables are inconsistent), and there is no reliable table yet for cesium formate or zinc bromide blends.')) + '</div></div>';
+    (dryOnly ? '' : '<optgroup label="Soluble salts (clear fluid)">' + so[0] + '</optgroup><optgroup label="Bromides and formates">' + so[1] + '</optgroup>') + '</select>' +
+    '<div class="cap">' + esc(capText || (dryOnly ? 'Dump and weight uses dry agents only. A salt dissolves, so its volume is not additive.' : 'Magnesium chloride, potassium acetate, cesium formate and zinc bromide blends are not offered: there is no reliable table for them yet.')) + '</div></div>';
 }
 function mudScreen() {
   const T = TABS[A.curTab()];
@@ -210,7 +189,7 @@ function mudScreen() {
       (S.mixMode === 'final' ? field('mix.dV', 'Volume contraction', { note: 'Zero for muds of the same type. Enter a value for brines or muds of different salinity.' }) : '');
   } else if (S.tab === 'brine') {
     const m = DF.saltInfo(S.brineSalt), bo = saltOpts('', S.brineSalt);
-    inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1"><optgroup label="M-I Mud Manual tables">' + bo[0] + '</optgroup><optgroup label="Bromides and formates (supplementary tables)">' + bo[1] + '</optgroup>' + '</select></div>' +
+    inputs += '<div class="fld"><label class="lab" for="brineSel">Salt</label><select class="sel-lg" id="brineSel" data-brinesalt="1"><optgroup label="Common salts">' + bo[0] + '</optgroup><optgroup label="Bromides and formates">' + bo[1] + '</optgroup>' + '</select></div>' +
       field('brine.d', 'Target brine density') + field('brine.V', 'Volume required') + '<div class="two">' + field('brine.purity', 'Salt purity') + field('brine.T', 'Temperature (optional)') + '</div>' +
       '<div class="note">Bag size: ' + esc(entry('pack.salt').text + ' ' + entry('pack.salt').u) + ' (set on Job setup). ' + saltNote(m.key) + '</div>';
   } else if (S.tab === 'slug') {
@@ -225,7 +204,7 @@ function mudScreen() {
       packSelect();
   } else if (S.tab === 'owr') {
     const hasSamples = S.job.samples && S.job.samples.length > 0;
-    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest sample</button></div>' : '') +
+    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest Mud Test</button></div>' : '') +
       field('V1', 'Initial mud volume') +
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
@@ -234,10 +213,10 @@ function mudScreen() {
     const K = DF.CONTAM[S.conType], smp = S.conSampleId ? S.job.samples.find((x) => x.id === S.conSampleId) : null, ag = smp ? A.ageText(smp) : null;
     inputs += '<div class="fld"><label class="lab" for="conType">Contaminant</label><select class="sel-lg" id="conType" data-contype="1">' + Object.keys(DF.CONTAM).map((k) => '<option value="' + k + '"' + (S.conType === k ? ' selected' : '') + '>' + esc(DF.CONTAM[k].name) + '</option>').join('') + '</select><div class="cap">' + esc(K.signs) + '</div></div>' +
       (S.job.mud.type === 'water' || S.job.mud.type === 'brine' ? '' : warnBox('This job is set to oil-based or synthetic mud. These treatments are for water-based mud only.')) +
-      (S.job.samples.length && ['cement', 'gypsum', 'carbonate'].includes(S.conType) ? '<div class="btns"><button class="btn btn-2 sm" data-act="consample">Fill from latest sample</button></div>' : '') +
-      (ag ? '<div class="chip" style="align-self:flex-start">Filled from ' + esc(ag.txt) + '</div>' + (ag.cls ? warnBox('This sample is ' + fmt(ag.h, 0) + ' hours old. ' + (ag.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+      (S.job.samples.length && ['cement', 'gypsum', 'carbonate'].includes(S.conType) ? '<div class="btns"><button class="btn btn-2 sm" data-act="consample">Fill from latest Mud Test</button></div>' : '') +
+      (ag ? '<div class="chip" style="align-self:flex-start">Filled from ' + esc(ag.txt) + '</div>' + (ag.cls ? warnBox('This Mud Test is ' + fmt(ag.h, 0) + ' hours old. ' + (ag.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
       '<div class="two">' + field('V1', 'Active system volume') + field('con.water') + T.inputs().map((i) => field(i, undefined, i === 'con.HCO3' ? { ph: 'optional' } : undefined)).join('') + '</div>' +
-      (S.conType === 'gypsum' ? '<div class="cap">The manual keeps 150 to 200 mg/l free calcium in the mud.</div>' : S.conType === 'carbonate' ? '<div class="cap">The manual leaves 20 mmol/l (1,200 mg/l) of carbonate in the mud. The pH decides between lime and gypsum.</div>' : S.conType === 'cement' ? '<div class="cap">Pm and Pf in mL of 0.02 N sulfuric acid per mL.</div>' : '') +
+      (S.conType === 'gypsum' ? '<div class="cap">Keep 150 to 200 mg/l free calcium in the mud.</div>' : S.conType === 'carbonate' ? '<div class="cap">Leave 20 mmol/l (1,200 mg/l) of carbonate in the mud. The pH decides between lime and gypsum.</div>' : S.conType === 'cement' ? '<div class="cap">Pm and Pf in mL of 0.02 N sulfuric acid per mL.</div>' : '') +
       (K.reagents.length > 1 ? '<div class="fld"><label class="lab" for="conReagent">Treatment product</label><select class="sel-lg" id="conReagent" data-conreagent="1">' + K.reagents.map((k) => '<option value="' + k + '"' + (T.reagent() === k ? ' selected' : '') + '>' + esc(DF.REAGENTS[k]) + '</option>').join('') + '</select></div>' : '') +
       '<div class="two" id="conPurity">' + T.products().map((k) => field('pur.' + k)).join('') + '</div><div class="note">Sack size: ' + esc(entry('pack.sack').text + ' ' + entry('pack.sack').u) + ' (set on Job setup). Use the purity from the product data sheet.</div>' +
       why('The test gives milligrams of the contaminant per litre of filtrate. Multiplying by the water fraction gives the amount in the whole mud, and the molar masses give the product that reacts with it.');
@@ -254,8 +233,8 @@ function solidsScreen() {
   const samples = S.job.samples, cur = A.currentSample();
   const age = cur ? A.ageText(cur) : null;
   const sys = [['water', 'Water-based'], ['oil', 'Oil-based'], ['synthetic', 'Synthetic']];
-  let inputs = '<div class="fld"><label class="lab" for="solSample">Sample</label><select class="sel-lg" id="solSample" data-solsample="1"><option value="">No sample (typed values)</option>' + samples.map((s) => '<option value="' + s.id + '"' + (cur && cur.id === s.id ? ' selected' : '') + '>Sample ' + s.n + '</option>').join('') + '</select></div>' +
-    (age ? '<div class="chip" style="align-self:flex-start">' + esc(age.txt) + ' (warning after ' + fmt(val('age.warn') || 12, 0) + ' hr)</div>' + (age.cls ? warnBox('This sample is ' + fmt(age.h, 0) + ' hours old. ' + (age.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
+  let inputs = '<div class="fld"><label class="lab" for="solSample">Mud Test</label><select class="sel-lg" id="solSample" data-solsample="1"><option value="">No Mud Test (typed values)</option>' + samples.map((s) => '<option value="' + s.id + '"' + (cur && cur.id === s.id ? ' selected' : '') + '>Mud Test ' + s.n + '</option>').join('') + '</select></div>' +
+    (age ? '<div class="chip" style="align-self:flex-start">' + esc(age.txt) + ' (warning after ' + fmt(val('age.warn') || 12, 0) + ' hr)</div>' + (age.cls ? warnBox('This Mud Test is ' + fmt(age.h, 0) + ' hours old. ' + (age.cls === 'stop' ? 'Strong warning: take a fresh sample.' : 'Consider a fresh sample.')) : '') : '') +
     '<div class="pills">' + sys.map((s) => '<span class="pill' + (s[0] === S.solSys ? ' on' : '') + '" data-act="solsys" data-s="' + s[0] + '" role="button" tabindex="0">' + s[1] + '</span>').join('') + '</div>';
   {
     inputs += '<div class="two">' + field('sol.MW') + field('sol.Cl') + '</div>' + infoBox(S.solSys === 'water' ? 'Chloride basis: mg/l of filtrate (water-based).' : 'Chloride basis: mg/l of WHOLE MUD (titrate the whole mud, not the filtrate). Salt is taken as CaCl2.') +
@@ -263,7 +242,7 @@ function solidsScreen() {
       '<div class="fld"><div class="lab">Barite density ' + (S.hgsMode === 'override' ? '<span class="b b-USER">USER</span>' : '<span class="b b-STANDARD">STANDARD</span>') + '</div><div class="seg" style="align-self:flex-start"><span class="' + (S.hgsMode === 'registered' ? 'on' : '') + '" data-act="hgs" data-m="registered" role="button" tabindex="0">Registered product</span><span class="' + (S.hgsMode === 'override' ? 'on' : '') + '" data-act="hgs" data-m="override" role="button" tabindex="0">Override</span></div>' +
       (S.hgsMode === 'override' ? '<div class="row"><input class="inp" data-reg="sol.rhoHGSo" value="' + esc(entry('sol.rhoHGSo').text) + '" aria-label="Barite density override" inputmode="decimal"><div class="unit fixed">' + esc(UN.label(entry('sol.rhoHGSo').u)) + '</div></div><div class="note">This calculation overrides the registered barite (' + fmt((val('sg') || 4.2), 2) + ' SG = ' + U('density', (val('sg') || 4.2) * C.PPG_PER_SG, 3) + ') with your value. The product is unchanged; tap Registered product to switch back.</div>'
         : '<div class="note">Registered barite: ' + fmt(val('sg') || 4.2, 2) + ' SG = ' + U('density', (val('sg') || 4.2) * C.PPG_PER_SG, 3) + ' (from Mud math).</div>') + '</div>' +
-      '<div class="two">' + field('sol.rhoOil') + field('sol.rhoLGS') + '</div><div class="cap">LGS density ' + U('density', 21.7, 1) + ' is SG 2.6, the manual\'s default unless specified.</div>';
+      '<div class="two">' + field('sol.rhoOil') + field('sol.rhoLGS') + '</div><div class="cap">LGS density ' + U('density', 21.7, 1) + ' is SG 2.6, the usual value.</div>';
   }
   const bent = S.solSys === 'water' ? card('Bentonite and drill solids', '<div class="two">' + field('sol.MBT') + field('sol.cecDS') + '</div>' + field('sol.cecB')) : '';
   return '<div class="col">' + card('Inputs', inputs) + bent + practiceCard('solids') + '</div><div class="col" id="results">' + A.resultsHTML('solids') + '</div>';
@@ -284,16 +263,16 @@ function resultsScreen() {
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
-      Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b> <span class="b b-' + i.label + '">' + i.label + '</span></span></div>').join('') +
-      (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> <span class="b b-C">C</span></span></div>').join('') : '') + '</div>' +
+      Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b>' + (i.label === 'C' ? '' : ' <span class="b b-' + i.label + '">' + i.label + '</span>') + '</span></div>').join('') +
+      (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b></span></div>').join('') : '') + '</div>' +
       (A.oldEcd(sel) ? warnBox('Saved before 0.7.0, with the lower ECD of the printed formula. Open Hydraulics and ECD and save it again to get the safer value.') : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '</div>';
   }
   const prefix = learning() ? 'PRACTICE_' : '', base = prefix + (S.job.label || 'JOB').replace(/[^\w\-]+/g, '-') + '_' + new Date().toISOString().slice(0, 10);
   const right = card('Export', '<div class="safe"><span class="ic">i</span><span>Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures and responsible drilling personnel.</span></div>' +
       '<div class="btns"><button class="btn" data-act="exportpdf">PDF calculation sheet</button><button class="btn btn-2" data-act="exportxlsx">Excel export</button><button class="btn btn-2" data-act="exportjob">Job file (.dfjob.json)</button></div>' +
       '<div class="fld"><div class="lab">File name</div><div class="inp" style="font-size:14px;overflow-wrap:anywhere">' + esc(base) + '.dfjob.json</div>' + (learning() ? warnBox('PRACTICE watermark on every page. Practice files cannot be imported into real jobs until converted.') : '') + '</div>' +
-      infoBox('Field and Learning are separate workspaces. Switching shows only that workspace\'s job. Your live job\'s data is not changed.') + '<div class="note">Reports use a neutral layout with no company branding. Stale results are printed with their snapshot time and a STALE mark.</div>') +
-    card('Backup', '<div class="res"><span>Persistent storage</span><b>' + (S.persistent === true ? 'On' : S.persistent === false ? 'Not granted' : 'Unknown') + '</b></div><div class="res"><span>Last export</span><b>' + (S.prefs.lastExport[ws()] ? new Date(S.prefs.lastExport[ws()]).toLocaleString() : 'Never') + '</b></div>' +
+      '<div class="note">Reports use a neutral layout with no company branding. Stale results are printed with their snapshot time and a STALE mark.</div>') +
+    card('Backup', '<div id="chipBackup">' + backupChip() + '</div><div class="res"><span>Persistent storage</span><b>' + (S.persistent === true ? 'On' : S.persistent === false ? 'Not granted' : 'Unknown') + '</b></div><div class="res"><span>Last export</span><b>' + (S.prefs.lastExport[ws()] ? new Date(S.prefs.lastExport[ws()]).toLocaleString() : 'Never') + '</b></div>' +
       warnBox('This device holds the only copy of the job. Export the job file after major changes.') + '<div class="btns"><button class="btn" data-act="exportjob">Export job file now</button></div>' + why('A job file moves a job between devices by email or USB. It holds your values and calculation records, not the built-in tables, and a checksum shows if it was damaged.'));
   return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
@@ -301,7 +280,7 @@ function resultsScreen() {
 /* ---------- render ---------- */
 function render() {
   const keepScroll = window.scrollY;
-  const body = { job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
+  const body = { tools: toolsScreen, job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
   $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
 }
 function $(s) { return document.querySelector(s); }
@@ -327,7 +306,7 @@ function exportXlsx() {
     { name: 'Inputs', rows: [['Calculation ID', 'Input', 'Value', 'Unit', 'Label']].concat([].concat(...calcs.map((c) => Object.values(c.inputs).map((i) => [c.id, i.name, Number.isFinite(A.parseNum(i.text)) ? A.parseNum(i.text) : i.text, i.u, i.label])))) },
     { name: 'Results', rows: [['Calculation ID', 'Item', 'Value']].concat([].concat(...calcs.map((c) => (c.display ? c.display.rows : []).map((r) => [c.id, r[0], r[1]])))) },
     { name: 'Raw results', rows: [['Calculation ID', 'Key', 'Value']].concat([].concat(...calcs.map((c) => { const out = []; const walk = (o, p) => Object.keys(o || {}).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') walk(v, p + k + '.'); else if (typeof v === 'number') out.push([c.id, p + k, v]); }); walk(c.results, ''); return out; }))) },
-    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Tables: ' + DF.TABLES.source], [DF.TABLES.supplementSource]] }
+    { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace + (learning() ? ' (PRACTICE)' : '')], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Built-in salt tables: 20 C, 100% purity. Bromide and formate crystallization points are typical values.']] }
   ];
   download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
 }
@@ -338,18 +317,18 @@ function exportPdf() {
   calcs.forEach((c) => {
     const st = A.isStale(c);
     blocks.push({ h2: c.title + (st ? '' : ' · ' + when(c.t)), mark: st ? 'STALE: snapshot ' + when(c.t) : '' });
-    Object.values(c.inputs).forEach((i) => blocks.push({ row: [i.name + ' [' + i.label + ']', i.text + ' ' + i.u] }));
-    (c.display ? c.display.rows : []).forEach((r) => blocks.push({ row: [r[0] + ' [C]', r[1]], bold: true }));
+    Object.values(c.inputs).forEach((i) => blocks.push({ row: [i.name + (i.label === 'C' ? '' : ' [' + i.label + ']'), i.text + ' ' + i.u] }));
+    (c.display ? c.display.rows : []).forEach((r) => blocks.push({ row: [r[0], r[1]], bold: true }));
     (c.warnings || []).forEach((w) => blocks.push({ text: 'Note: ' + w })); blocks.push({ text: c.safety || REVIEW, bold: true });
   });
-  blocks.push({ text: ' ' }, { small: true, text: 'Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Tables: ' + DF.TABLES.source + '. ' + DF.TABLES.supplementSource + '. Values are shown rounded; full precision is stored in the job file.' });
+  blocks.push({ text: ' ' }, { small: true, text: 'Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Salt tables: 20 C, 100% purity; bromide and formate crystallization points are typical values. Values are shown rounded; full precision is stored in the job file.' });
   download(baseName() + '_' + today() + '.pdf', new Blob([DF.makePdf({ blocks, footer: REVIEW, watermark: learning() ? 'PRACTICE' : '' })], { type: 'application/pdf' })); markExport();
 }
 async function importJob(file) {
   try {
     const obj = JSON.parse(await file.text()); const v = await DF.verifyJob(obj);
     if (!v.ok) { setNotice('job', 'Import refused: ' + v.error, true); return render(); }
-    if ((obj.workspace === 'practice') !== learning()) { setNotice('job', obj.workspace === 'practice' ? 'Practice files cannot be imported into real jobs. Switch to Learning mode to open it.' : 'This is a real job file. Switch to Field mode to open it.', true); return render(); }
+    if ((obj.workspace === 'practice') !== learning()) { setNotice('job', obj.workspace === 'practice' ? 'Practice files cannot be imported into real jobs.' : 'This is a real job file. Switch to Field mode to open it.', true); return render(); }
     if (!window.confirm('Replace the current ' + (learning() ? 'practice ' : '') + 'job with the imported file?')) return;
     delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length };
     const w = ws(), list = S.jobLists[w] || [];
@@ -368,10 +347,10 @@ function sampleFromForm() {
 function saveSample() {
   const fields = sampleFromForm();
   if (!fields.MW) { setNotice('sample', 'Enter at least the mud weight before saving.', true); return render(); }
-  if (S.sampleTime && Number.isNaN(new Date(S.sampleTime).getTime())) { setNotice('sample', 'Enter a valid sample time, or clear it to use the time now.', true); return render(); }
+  if (S.sampleTime && Number.isNaN(new Date(S.sampleTime).getTime())) { setNotice('sample', 'Enter a valid test time, or clear it to use the time now.', true); return render(); }
   const time = S.sampleTime ? new Date(S.sampleTime).toISOString() : new Date().toISOString();
-  if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Sample ' + s.n + ' updated. Calculations that used it are now marked STALE.'); S.sampleEdit = null; }
-  else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); setNotice('sample', 'Sample ' + n + ' saved.'); }
+  if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Mud Test ' + s.n + ' updated. Calculations that used it are now marked STALE.'); S.sampleEdit = null; }
+  else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); setNotice('sample', 'Mud Test ' + n + ' saved.'); }
   touch(); persist(); render();
 }
 function loadSampleForm(id) {
@@ -441,8 +420,7 @@ function onClick(ev) {
   } else if (a === 'fann2pvyp') {
     const r6 = val('s.r600'), r3 = val('s.r300');
     if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
-  } else if (a === 'ltimer') { startLabTimer(Number(t.dataset.sec), t.dataset.lbl); }
-  else if (a === 'ltimerstop') { stopLabTimer(); }
+  }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
   else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = t.dataset.t === 'water' ? 'water' : (t.dataset.t === 'synthetic' ? 'synthetic' : 'oil'); touch(); }

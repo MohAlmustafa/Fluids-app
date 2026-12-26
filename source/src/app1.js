@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.8.2';
+const APP_VERSION = '0.9.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -46,8 +46,8 @@ const FIELDS = {
   'pack.sack': { q: 'mass', u: 'kg', label: 'STANDARD', name: 'Sack size', def: 25, std: true },
   'pack.drum': { q: 'volume', u: 'gal', label: 'STANDARD', name: 'Liquid drum size', def: 55, std: true },
   'pack.salt': { q: 'mass', u: 'MT', label: 'STANDARD', name: 'Salt bag size', def: 1, std: true },
-  'age.warn': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age warning', def: 12 },
-  'age.strong': { q: 'hours', u: 'hr', label: 'USER', name: 'Sample age strong warning', def: 24 },
+  'age.warn': { q: 'hours', u: 'hr', label: 'USER', name: 'Mud Test age warning', def: 12 },
+  'age.strong': { q: 'hours', u: 'hr', label: 'USER', name: 'Mud Test age strong warning', def: 24 },
   'mix.V1': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 1' },
   'mix.W1': { q: 'density', u: 'ppg', label: 'F', name: 'Weight of mud 1' },
   'mix.V2': { q: 'volume', u: 'bbl', label: 'F', name: 'Volume of mud 2' },
@@ -127,8 +127,7 @@ Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%
 /* ---------- state ---------- */
 const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, conSampleId: null, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
-  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false,
-  labTimer: { running: false, remain: 0, total: 0, label: '', done: false } };
+  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
 function newJob(w) {

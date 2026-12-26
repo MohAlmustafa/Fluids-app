@@ -42,7 +42,7 @@ function optsFor(tableName, cur) {
   const miHtml = rows.slice(0, mi).map((r, i) => opt(r, i, false)).join('');
   const apiHtml = rows.slice(mi).map((r, i) => opt(r, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
-    (apiHtml ? '<optgroup label="M-I Mud Manual (1998)">' + miHtml + '</optgroup><optgroup label="Additional common API sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    (apiHtml ? '<optgroup label="Standard sizes">' + miHtml + '</optgroup><optgroup label="Additional common API sizes">' + apiHtml + '</optgroup>' : miHtml) +
     '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type OD and ID)</option>';
 }
 function openOpts(cur) {
@@ -51,7 +51,7 @@ function openOpts(cur) {
   const miHtml = rows.slice(0, mi).map((d, i) => opt(d, i, false)).join('');
   const apiHtml = rows.slice(mi).map((d, i) => opt(d, mi + i, true)).join('');
   return '<option value="">Choose a size…</option>' +
-    (apiHtml ? '<optgroup label="M-I Mud Manual (Table 2)">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
+    (apiHtml ? '<optgroup label="Standard bit sizes">' + miHtml + '</optgroup><optgroup label="Additional common bit sizes">' + apiHtml + '</optgroup>' : miHtml) +
     '<option value="custom"' + (cur === 'custom' ? ' selected' : '') + '>Custom entry (type diameter)</option>';
 }
 const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '"' + (extra && extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra && extra.q, v)) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
@@ -118,13 +118,14 @@ function holeCard() {
   return '<div class="card"><h2>Hole intervals</h2><div class="note">Enter casing, liner and open hole from surface down, in measured depth (MD).</div>' + rows +
     '<div class="btns"><button class="btn btn-2" data-wact="addhole">Add hole interval</button></div>' +
     inp('tvd', w.tvd || '', 'True vertical depth at TD, ' + uL('length') + ' TVD (for hydrostatic & ECD)', { q: 'length', badge: badge('F'), ph: 'optional for volumes' }) +
-    '<div class="cap">Volumes always use MD. TVD is used only on the Hydraulics and ECD screen (Version 3).</div></div>';
+    (w.holes.some((h) => h.type === 'casing' || h.type === 'liner') ? inp('shoeTVD', w.shoeTVD || '', 'Casing shoe TVD, ' + uL('length') + ' (deepest casing or liner)', { q: 'length', badge: badge('F'), ph: 'blank in a vertical well' }) : '') +
+    '<div class="cap">Volumes always use MD. Hydraulics and ECD takes the depth, TVD and casing shoe from here. In a vertical well (TVD equal to MD) the shoe TVD is filled for you.</div></div>';
 }
 function stringCard() {
   const w = W();
   const rows = w.string.map((c, i) => {
     const p = 'string.' + i, custom = c.sel === 'custom', bha = isBha(c.kind);
-    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you. The manual has no connection dimensions.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + '</div>' : '';
+    const tjBox = (w.tjOn && c.kind === 'dp') ? '<div class="note"><b>Connection (tool joint) data</b>, typed by you.</div><div class="two">' + inp(p + '.tj.od', (c.tj || {}).od, 'Connection OD, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.id', (c.tj || {}).id, 'Connection ID, ' + uL('dia'), { q: 'dia', badge: badge('USER') }) + inp(p + '.tj.len', (c.tj || {}).len, 'Tool-joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + inp(p + '.tj.joint', (c.tj || {}).joint, 'Average joint length, ' + uL('length'), { q: 'length', badge: badge('USER') }) + '</div>' : '';
     const toolNote = (c.kind === 'mwd' || c.kind === 'motor') ? '<div class="cap">Internal ΔP across MWD/LWD sensors and mud motors is NOT modelled by pipe-friction formulas — check the vendor sheet and add it separately.</div>' : '';
     const toolNameInp = bha ? '<div class="fld"><label class="lab">Tool label (optional) ' + badge('USER') + '</label><input class="inp" data-w="' + p + '.toolName" value="' + esc(c.toolName || '') + '" placeholder="e.g. MWD + LWD, 6.75 PDM" aria-label="Tool label"></div>' : '';
     return '<div class="rowbox"><div class="rowhead"><b>Component ' + (i + 1) + ': ' + KINDS[c.kind][0] + '</b><button class="btn btn-2 sm" data-wact="delcomp" data-i="' + i + '">Remove</button></div>' +
@@ -145,12 +146,12 @@ function pumpCheckHTML() {
   const chk = DF.pumpTable7aCheck(liner, stroke, eff);
   if (!chk.ok) return '';
   const x = chk.r;
-  let h = '<div class="res"><span>Triplex 100% output (Table 7a formula)</span><b>' + U('pumpout', x.v100, 4) + '</b></div>';
+  let h = '<div class="res"><span>Triplex 100% output</span><b>' + U('pumpout', x.v100, 4) + '</b></div>';
   if (x.vstk != null) h += '<div class="res"><span>At ' + fmt(eff, 1) + ' % efficiency</span><b>' + U('pumpout', x.vstk, 5) + '</b></div>';
   if (x.isStroke95Flag) {
-    h += '<div class="warn"><span class="ic">!</span><span>M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + U('pumpout', x.v100_925, 4) + ' at 100% — likely a manual misprint). This app uses the 9.5 in. formula (' + U('pumpout', x.v100, 4) + '). Confirm actual stroke length.</span></div>';
+    h += '<div class="warn"><span class="ic">!</span><span>Check the stroke: some printed pump tables show values for a 9.5 in. stroke that are about 2.6% low and match a 9.25 in. stroke (' + U('pumpout', x.v100_925, 4) + ' at 100%). This app uses the 9.5 in. formula (' + U('pumpout', x.v100, 4) + '). Confirm actual stroke length.</span></div>';
   } else {
-    h += '<div class="cap">Table 7a cross-check (p. 9.13, 100% eff.): agrees with printed values within ' + U('pumpout', 0.0006, 4) + ', except the manual\'s 9.5 in. stroke column (which prints 9.25 in. values).</div>';
+    h += '<div class="cap">Agrees with the printed pump table within ' + U('pumpout', 0.0006, 4) + '.</div>';
   }
   return h;
 }
@@ -190,7 +191,7 @@ function wellScreen() {
 }
 
 /* ---------- results ---------- */
-const row = (a, b, lab) => '<div class="res"><span>' + esc(a) + '</span><span><b>' + esc(b) + '</b> ' + badge(lab || 'C') + '</span></div>';
+const row = (a, b, lab) => '<div class="res"><span>' + esc(a) + '</span><span><b>' + esc(b) + '</b> ' + (lab ? badge(lab) : '') + '</span></div>';
 const bb = (x) => U('volume', x, 1);
 function timeText(c) { return (c.minutes != null ? fmt(c.minutes, 1) + ' min, ' : '') + fmt(c.strokes, 0) + ' stk'; }
 function summaryRows(x) {

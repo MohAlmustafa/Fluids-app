@@ -82,9 +82,8 @@ const TOK = /([+−-]?\d[\d,]*\.?\d*)(?:\s*(ft\/min|ft\/hr|ft\/s|ft|in²|in\.|bb
   /* choice is remembered after a reload, through the real buttons */
   await p.click('.tabs [data-screen="job"]'); await p.click('[data-act="unitsys"][data-v="hybrid"]'); await p.selectOption('[data-uq="pressure"]', 'bar'); await p.selectOption('[data-uq="density"]', 'ppg'); await p.waitForTimeout(500);
   await p.reload(); await p.waitForSelector('.app'); ok('hybrid remembered', await p.evaluate(() => { const U = window.DFA.U; return U.hybrid() && U.unitOf('pressure') === 'bar' && U.unitOf('density') === 'ppg' && U.unitOf('length') === 'm'; }));
-  /* a field created for the first time and a practice problem use the right unit */
-  await p.evaluate(() => { window.DFA.U.setAll(true); window.DFA.render(); }); await p.click('[data-act="mode"][data-mode="learning"]'); await p.click('[data-act="loadpractice"]');
-  ok('practice V1 500 bbl in m3', Math.abs(Number(await p.inputValue('#f_V1')) - 79.493647) < 1e-4, await p.inputValue('#f_V1')); await p.fill('#ans', '399'); ok('practice answer in kg/m3', (await p.textContent('#ansFb')).includes('Within'), await p.textContent('#ansFb'));
-  ok('working note', (await p.textContent('.wk')).includes('Worked in oilfield units')); ok('no page errors', errs.length === 0, errs.join('; '));
+  /* a field created for the first time uses the right unit */
+  await p.evaluate(() => { const A = window.DFA; A.U.setAll(true); A.S.screen = 'mud'; A.S.tab = 'weightUp'; A.setValue('V1', 500, 'bbl'); A.render(); });
+  ok('V1 500 bbl in m3', Math.abs(Number(await p.inputValue('#f_V1')) - 79.493647) < 1e-4, await p.inputValue('#f_V1')); ok('no page errors', errs.length === 0, errs.join('; '));
   await b.close(); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

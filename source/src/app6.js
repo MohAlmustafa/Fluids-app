@@ -159,13 +159,13 @@ function pipeTableHTML() {
     if (isOpen) {
       const cap = r * r / 1029.4, txt = frac(r) + ' ' + r + ' ' + raw('dia', r) + ' ' + (isApi ? 'api' : 'm-i');
       if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-      return '<tr><td>' + esc(frac(r)) + ' in.</td><td>' + N('dia', r, 3) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+      return '<tr><td>' + esc(frac(r)) + ' in.</td><td>' + N('dia', r, 3) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">STD</span>') + '</td></tr>';
     }
     const od = r[0], wt = r[1], id = r[2], cap = id * id / 1029.4;
     const disp = (cat === 'hwdp' && r[3] != null) ? r[3] : (od * od - id * id) / 1029.4;
     const txt = frac(od) + ' ' + od + ' ' + wt + ' ' + id + ' ' + raw('dia', od) + ' ' + raw('dia', id) + ' ' + (isApi ? 'api' : 'm-i');
     if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-    return '<tr><td>' + esc(frac(od)) + '</td><td>' + esc(wt) + '</td><td>' + idTxt(id) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + N('lincap', disp, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">M-I</span>') + '</td></tr>';
+    return '<tr><td>' + esc(frac(od)) + '</td><td>' + esc(wt) + '</td><td>' + idTxt(id) + '</td><td>' + N('lincap', cap, 5) + '</td><td>' + N('lincap', disp, 5) + '</td><td>' + (isApi ? '<span class="b b-TYPICAL">API</span>' : '<span class="b b-STANDARD">STD</span>') + '</td></tr>';
   }).filter(Boolean);
   if (!list.length) return '<div class="note">No matching sizes for "' + esc(R.pipeQ) + '".</div>';
   const head = isOpen
@@ -180,7 +180,7 @@ function pipeCard() {
     '<span class="pill' + (R.pipeCat === c[0] ? ' on' : '') + '" data-ract="pcat" data-v="' + c[0] + '" role="button" tabindex="0">' + esc(c[1]) + '</span>'
   ).join('');
   const srcSeg = '<div class="seg" style="align-self:flex-start">' +
-    [['all', 'All'], ['mi', 'M-I (1998)'], ['api', 'API']].map((s) =>
+    [['all', 'All'], ['mi', 'Standard'], ['api', 'API']].map((s) =>
       '<span class="' + (R.pipeSrc === s[0] ? 'on' : '') + '" data-ract="psrc" data-v="' + s[0] + '" role="button" tabindex="0">' + esc(s[1]) + '</span>'
     ).join('') + '</div>';
   return '<div class="card"><h2>Pipe, casing & hole tables</h2>' +
@@ -202,7 +202,7 @@ function saltTableHTML() {
     return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : (r[9] > 0 ? '≤ ' : '') + N('temp', r[7], 1)) + '</td></tr>';
   }).filter(Boolean);
   if (!body.length) return '<div class="note">No matching rows for "' + esc(R.saltQ) + '".</div>';
-  return '<div class="cap">' + (info.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(info.name + ' (' + info.formula + '). ' + info.source) : 'Table ' + info.table + ': ' + esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity') + ' (' + body.length + ' rows).</div>' +
+  return '<div class="cap">' + (info.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(info.name + ' (' + info.formula + '). ' + info.source.replace(', not from the M-I manual', '')) : esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity') + ' (' + body.length + ' rows).</div>' +
     '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>' + uL('density') + '</th><th>' + esc(anion) + ' mg/L</th><th>Salt ' + uL('conc') + '</th><th>Water ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³/m³') + '</th><th>TCT ' + uL('temp') + '</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
     (info.note ? '<div class="note">' + esc(info.note) + '</div>' : '');
 }

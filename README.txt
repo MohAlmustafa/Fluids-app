@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.8.2
+DRILLING FLUIDS APP, version 0.9.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.9.0 (Fixes from the user's test run)
+- Hydraulics and ECD takes the mud weight and Fann readings from the latest Mud Test, and the depth, TVD and casing shoe from Well and volumes. Nothing is typed twice. "Type other values" is there when needed; typed values always win.
+- A new Mud Test marks results that used the older one STALE. Stuck pipe, Losses and hole cleaning use the same mud weight and readings.
+- Well and volumes: new optional box, Casing shoe TVD. In a vertical well it is filled for you; in a deviated well the app asks and never guesses.
+- "Mud samples" is now "Mud Test". The lab timers are removed.
+- Stuck pipe, Lost circulation, Mud math and Reference & units are now under one tab, Other tools.
+- Removed: the status chips on every screen, the C mark beside results, the built-in tables card, the note under Job label, the book references, and the old Learning mode (a new Learning section is planned; practice jobs already stored are not deleted).
+- If a job cannot be saved, a "Not saved" message still appears. The backup reminder is on Results and export.
+- Fixed: blank gaps on Stuck pipe and Lost circulation. The language choice is now on Job setup.
+- No calculation changed. Bumped service worker cache to dfapp-v0.9.0.
 
 CHANGES IN 0.8.2 (Fixes from an independent review)
 - Fixed: Stuck pipe boxes and the mud sample time overwrote each other (since 0.7.0). It could stop Save sample, give a sample a wrong date, or mark stuck pipe results STALE. Check the date of any mud sample saved with 0.7.0 to 0.8.1.

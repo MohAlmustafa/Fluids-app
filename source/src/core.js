@@ -178,7 +178,7 @@ function saltProps(salt, kgL) {
 }
 const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : /Br/.test(salt) ? 'Bromide' : /COOH$/.test(salt) ? 'Formate' : 'Chloride');
 const saltSource = (salt) => { const m = saltInfo(salt); return m && m.supplement ? m.source : TABLES.source; };
-const saltRef = (salt) => { const m = saltInfo(salt); return m && m.supplement ? 'a supplementary table (not from the M-I manual)' : 'Table ' + (m ? m.table : '') + ' of the M-I Mud Manual'; };
+const saltRef = (salt) => { const m = saltInfo(salt); return m && m.supplement ? 'the supplementary salt table' : 'the built-in salt table'; };
 /* Extra warnings for the supplementary tables. pct is the highest concentration used. */
 function supplementWarn(info, pct, tct, limit, w) {
   if (!info.supplement) return;
@@ -297,7 +297,7 @@ function solidsWBM(i) {
       }
     }
   }
-  w.push('Method: M-I Mud Manual, Chapter 9 (NaCl saltwater curve). The API RP 13B-1 method is still to be added; check results against it before relying on them.');
+  w.push('Method: NaCl saltwater curve. The API RP 13B-1 method is still to be added; check results against it before relying on them.');
   return result(e, w, { type: 'solids.waterBased', safety: null, r });
 }
 function unweightedLGS(i) {
@@ -340,7 +340,7 @@ function solidsOilBased(i) {
   }
   if (r.OWR_oil < 50) w.push('The oil fraction is below 50 % of the liquid phase. Check the retort reading.');
   w.push('Assumes all the chloride is CaCl2. If NaCl is also present, this overstates the CaCl2 and the results change. Use the two-salt method with a calcium titration in that case.');
-  w.push('Method: M-I Mud Manual, Chapter 11 (CaCl2 equations, brine and solids balance). The API RP 13B-2 method differs in some cases and is still to be added; check results against it before relying on them.');
+  w.push('Method: CaCl2 equations, brine and solids balance. The API RP 13B-2 method differs in some cases and is still to be added; check results against it before relying on them.');
   return result(e, w, { type: 'solids.oilBased', safety: null, r });
 }
 
@@ -371,7 +371,7 @@ function pumpTable7aCheck(liner, stroke, eff) {
   const vstk = effOk ? v100 * eff / 100 : null;
   const w = [];
   if (isStroke95Flag) {
-    w.push('M-I Table 7a cross-check (p. 9.13): the manual\'s printed 9.5 in. stroke column is ~2.6% low and matches a 9.25 in. stroke (' + UF('pumpout', v100_925, 4) + ' at 100% vs ' + UF('pumpout', v100, 4) + ' for 9.5 in., likely a manual misprint). Confirm the actual pump stroke length.');
+    w.push('Check the stroke: some printed pump tables show values for a 9.5 in. stroke that are about 2.6% low and match a 9.25 in. stroke (' + UF('pumpout', v100_925, 4) + ' at 100% vs ' + UF('pumpout', v100, 4) + ' for 9.5 in.). Confirm the actual pump stroke length.');
   }
   return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
 }
@@ -524,10 +524,10 @@ function freePoint(i) {
   const avg = rd.reduce((a, b) => a + b, 0) / rd.length, P = i.load2 - i.load1, body = (c) => STEEL_WT * Math.PI / 4 * (c.od * c.od - c.id * c.id), d = freeDepth(comps, avg, P, body), nom = freeDepth(comps, avg, P, (c) => c.wt), bit = comps.reduce((s, c) => s + c.len, 0);
   if (d.beyond) return result(['The stretch is more than the whole string can give with this pull. The pipe may be moving, or a reading is wrong. Check the marks and the hook loads.'], w);
   if (pos(i.limit) && i.load2 > i.limit) w.push('STOP: the second hook load is above the entered safe limit of ' + UF('pull', i.limit, 0) + '.'); else if (!pos(i.limit)) w.push('No safe pull limit entered. Before pulling, check the weakest part of the string and the rig limit.');
-  if (rd.length === 1) w.push('Only one stretch reading. The manual advises several and using the average.');
+  if (rd.length === 1) w.push('Only one stretch reading. Take several and use the average.');
   else if ((Math.max(...rd) - Math.min(...rd)) / avg > 0.05) w.push('The stretch readings differ by more than 5 %. Repeat the measurement.');
   if (pos(i.TVD) && pos(i.TD) && i.TVD < i.TD * 0.995) w.push('This method is for vertical wells. Friction in a deviated well makes the result wrong: use a free-point tool.');
-  w.push('The main depth uses the steel area of the pipe body. The manual example uses the nominal weight, which includes tool joints, and gives a deeper point. To cover the stuck zone, use the shallower depth. Tool joints and friction are not included.');
+  w.push('The main depth uses the steel area of the pipe body. The second depth uses the nominal weight, which includes tool joints, and gives a deeper point. To cover the stuck zone, use the shallower depth. Tool joints and friction are not included.');
   return result(e, w, { type: 'stuck.freePoint', safety: SAFETY_LAB, r: { stretch_in: avg, readings: rd.length, pull_lb: P, load1: i.load1, load2: i.load2, limit: pos(i.limit) ? i.limit : null, depth_ft: d.depth, depthNominal_ft: nom && !nom.beyond ? nom.depth : null, bitDepth: bit, first: { od: comps[0].od, id: comps[0].id, wt: body(comps[0]), len: comps[0].len, nominal: comps[0].wt || null } } });
 }
 /* Width of pipe wall in contact with the cake: chord where the pipe circle meets the cake face (pipe lying against the wall). */
@@ -551,7 +551,7 @@ function stickingForce(i) {
   if (pos(i.margin) && F * mu[0] > i.margin) w.push('Even the low estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '. Pulling alone will not free the pipe: jar down with torque and spot a soak pill.');
   else if (pos(i.margin) && F * mu[1] > i.margin) w.push('The high estimate is above the available overpull of ' + UF('pull', i.margin, 0) + '.');
   if (dP > 1000) w.push('Overbalance is above ' + UF('pressure', 1000, 0) + ': the sticking force is very high.');
-  w.push('The force grows with time as the cake builds. The friction range is the manual\'s (p. 15.9). Contact length and width are rarely known: treat this as an order of size, not a pull instruction.');
+  w.push('The force grows with time as the cake builds. The friction range is a published guideline. Contact length and width are rarely known: treat this as an order of size, not a pull instruction.');
   w.push('Lower mud weight reduces the force, but it is a well-control decision: follow the approved procedure.');
   return result(e, w, { type: 'stuck.force', safety: SAFETY, r: { MW: i.MW, PP: i.PP, TVD: i.TVD, dP_psi: dP, width_in: width, widthEntered: pos(i.width), cake: pos(i.cake) ? i.cake : null, hole: i.hole, od: i.od, len: i.len, mud: i.mud, mu, force_lb: F, pullLow_lb: F * mu[0], pullHigh_lb: F * mu[1], margin: pos(i.margin) ? i.margin : null, perTenth_psi: HYDRO_K * 0.1 * i.TVD } });
 }
@@ -580,7 +580,7 @@ function soakPill(i) {
   if (segs.some((s) => s.to > i.top && (s.holeBasis === 'washout' || s.holeBasis === 'caliper')) && i.wash > 0) w.push('The Well screen already includes washout or caliper for this interval. The extra here is added on top.');
   if (bit < (i.TD || bit) - 1) w.push('The bit is off bottom. A pill can fall or rise below the bit; the volume below the bit is not included.');
   if (i.reserve === 0) w.push('No reserve in the string: fresh pill cannot be moved into the annulus during the soak.');
-  w.push('Most failures happen because the whole stuck section is not covered (manual p. 15.13). Check pill and mud compatibility with a pilot test. Ignores U-tubing and mixing. Pump efficiency affects strokes: confirm with the pit volumes.');
+  w.push('Most failures happen because the whole stuck section is not covered. Check pill and mud compatibility with a pilot test. Ignores U-tubing and mixing. Pump efficiency affects strokes: confirm with the pit volumes.');
   return result(e, w, { type: 'stuck.soakPill', safety: SAFETY, r: { top: i.top, bit, cover_bbl: cover, wash: i.wash, out_bbl: out, reserve_bbl: i.reserve, pill_bbl: pill, behind_bbl: behind, stringCap: i.stringCap, vstk: i.vstk, pillStrokes: stk(pill), behindStrokes: stk(pill + behind) - stk(pill), totalStrokes: stk(pill + behind), gaugeTop: top, MW: i.MW, PW: i.PW, drop_psi: drop, emw_ppg: emw, back_psi: back, drums, dose: pos(i.dose) ? i.dose : null, additive_gal: pos(i.dose) ? i.dose * pill : null, soak_hr: soak, each: i.each || null, every: i.every || null } });
 }
 
@@ -596,8 +596,8 @@ function lossSeverity(i) {
   if (i.cause === 'induced' && (k === 'partial' || k === 'complete')) k = 'induced';
   if (rate != null && rate < 1) w.push('Below ' + UF('volume', 1, 0) + ' per hour. Check surface losses, solids control and mud temperature first.');
   if (!none && rate > 500 + 1e-6) w.push('Above the range of a partial loss: treat it as a complete loss.');
-  if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. The manual counts a level of ' + UF('length', 200, 0) + ' or deeper as a complete loss: use the stronger treatment if the first step does not work.');
-  if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down the manual calls it a severe loss.');
+  if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss: use the stronger treatment if the first step does not work.');
+  if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down it is a severe loss.');
   w.push('First check that the mud is not lost at surface and that the well is not flowing. Keep the hole full. A falling mud level lowers the pressure on every open zone and can start a kick.');
   if (i.mud === 'obm') w.push('Oil and synthetic mud: fractures heal less by waiting, and many fibre and flake materials water-wet the solids and lower the electrical stability. Pilot test, and treat with wetting agent if needed.');
   const hours = pos(i.reserve) && rate ? i.reserve / rate : null;
@@ -638,10 +638,10 @@ function lcmPill(i) {
   if (e.length) return result(e, w);
   const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
   const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
-  if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). The manual advises covering that length.');
-  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' the manual sees no better sealing. For a worse loss use larger particles, not more material.');
-  if (i.gran < 3 || i.gran > 6) w.push('The manual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
-  if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. The manual sets it at the top of the zone or opposite it, and keeps the pipe moving so that it does not stick.');
+  if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). Cover that length.');
+  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' sealing does not improve. For a worse loss use larger particles, not more material.');
+  if (i.gran < 3 || i.gran > 6) w.push('The usual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
+  if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. Set it at the top of the zone or opposite it, and keep the pipe moving so that it does not stick.');
   w.push('Coarse LCM can plug bit nozzles, MWD and motors. Use open-ended pipe, or fine to medium sizes. Remove pump suction screens if needed. For a reservoir use acid-soluble material.');
   w.push('With total losses the mud level is down and the pipe can run empty (U-tube), so strokes alone do not show where the pill is. LCM volume, about a few per cent, is not included.');
   return result([], w, { type: 'loss.lcmPill', safety: SAFETY, r: { vol: i.vol, conc: i.conc, gran: i.gran, parts, mats, total_lb: i.conc * i.vol, sack: pos(i.sack) ? i.sack : null, top: i.top, bottom: zb, a, b, cover_bbl: cover, place, cap_bbl: cap, vstk: W.vstk, pillStrokes: stk(i.vol), toBit_bbl: Math.max(0, cap - i.vol), toBitStrokes: stk(Math.max(0, cap - i.vol)), allOut_bbl: cap, allOutStrokes: stk(cap), micron: pos(i.perm) ? [Math.sqrt(i.perm) / 3, Math.sqrt(i.perm) / 2] : null, perm: pos(i.perm) ? i.perm : null } });
@@ -662,8 +662,8 @@ function squeezeLimit(i) {
   const e = [], w = []; if (!pos(i.D)) e.push('Enter the TVD of the loss zone.'); if (!pos(i.MW)) e.push('Enter the mud weight.'); if (e.length) return result(e, w);
   const guide = i.D < 1000 ? [0, 200] : i.D < 5000 ? [100, 500] : [500, 500], over = i.D - HYDRO_K * i.MW * i.D, frac = pos(i.FG) ? HYDRO_K * (i.FG - i.MW) * i.D : null, all = [['guide', guide[1]], ['overburden', over]].concat(frac == null ? [] : [['frac', frac]]), low = all.reduce((x, y) => (y[1] < x[1] ? y : x));
   if (low[1] <= 0) return result([low[0] === 'frac' ? 'The mud column already reaches the fracture gradient. There is no room for squeeze pressure.' : 'The mud column already reaches the overburden. Check the mud weight.'], w);
-  if (frac == null) w.push('Enter the fracture gradient of the weakest open zone. Without it the limit comes from the manual table and the overburden only, and it can still fracture another zone.');
-  if (low[1] < 50) w.push('The limit is below ' + UF('pressure', 50, 0) + ', the gentle squeeze of the manual. Do not squeeze to that value.');
+  if (frac == null) w.push('Enter the fracture gradient of the weakest open zone. Without it the limit comes from the depth guide and the overburden only, and it can still fracture another zone.');
+  if (low[1] < 50) w.push('The limit is below ' + UF('pressure', 50, 0) + ', a gentle squeeze. Do not squeeze to that value.');
   w.push('Assumes the hole is full of mud. Squeeze slowly, about ' + UF('volume', 1, 0) + ' per minute, start gently, and read it on a low-range gauge on the annulus. Hold until it leaks off: 4 to 8 hours for an LCM slurry.');
   return result([], w, { type: 'loss.squeeze', safety: SAFETY, r: { D: i.D, MW: i.MW, FG: pos(i.FG) ? i.FG : null, guide, over_psi: over, frac_psi: frac, limit_psi: low[1], by: low[0] } });
 }
@@ -766,7 +766,7 @@ function makeXlsx(sheets) {
 /* ---------- Version 3: hydrostatic pressure, ECD, bit hydraulics, Power Law pressure losses (M-I Ch. 5 / API RP 13D 3rd Ed.) ---------- */
 const HYDRO_K = 0.052, BIT_K = 12031, HHP_K = 1714.3, NOZ_V_K = 0.3208, JET_IMP_K = 1 / 1930.4, V_K = 24.48, RE_FPM_K = 15.467, DP_FPM_K = 92916, AREA_INV = 1.273;
 const SURF_CASES = { 0: 0, 1: 2600, 2: 946, 3: 610, 4: 424 }; // eq. ft of 3.826 in. ID pipe (verified M-I manual Rev. A-0, p. 5.24 / PDF p. 190)
-const HYD_NOTE = 'Quick estimate (Power Law, M-I Ch. 5 / API RP 13D 3rd Ed.). Excludes cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure and tool-joint/MWD/motor pressure losses. Review before use.';
+const HYD_NOTE = 'Quick estimate (Power Law, API RP 13D 3rd Ed.). Excludes cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure and tool-joint/MWD/motor pressure losses. Review before use.';
 function parseNozzles(input) {
   if (Array.isArray(input)) return input.map(Number).filter((x) => pos(x));
   const s = String(input == null ? '' : input).trim();
@@ -945,7 +945,7 @@ function hydraulicsPowerLaw(i) {
     w.push('One or more intervals have a Reynolds number within 10% of 2,100 (transitional zone).');
   }
   if (annSegs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals are turbulent. Check hole-cleaning erosion and ECD sensitivity.');
-  if (ecd - ecdPrinted > 0.0005) w.push('Annular flow is close above the change from laminar to turbulent. The app uses the higher (laminar) friction there, on the safe side. The manual formula drops suddenly and would give ' + UF('density', ecdPrinted, 3) + '.');
+  if (ecd - ecdPrinted > 0.0005) w.push('Annular flow is close above the change from laminar to turbulent. The app uses the higher (laminar) friction there, on the safe side. The standard formula drops suddenly and would give ' + UF('density', ecdPrinted, 3) + '.');
   { const bit = i.segments[i.segments.length - 1].to; if (pos(i.MD) && i.MD - bit > 1) w.push('The bit is off bottom, at ' + UF('length', bit, 0) + ' of ' + UF('length', i.MD, 0) + '. The ECD shown is for the bottom of the hole. At the bit it is higher' + (bit < TVD ? ', at least ' + UF('density', MW + totalAnn_psi / (HYDRO_K * bit), 3) : '') + '.'); }
   w.push(HYD_NOTE);
   return result(e, w, { type: 'hydraulics.powerLaw', safety: SAFETY, r: {
@@ -1030,12 +1030,12 @@ function holeCleaning(i) {
   else if (segs.some((x) => x.conc_pct > HC_LIMIT_PCT)) w.push('Cuttings concentration is above 5 % by volume in at least one interval. Drilling problems increase above this level.');
   if (segs.some((x) => x.CTR_pct < HC_MIN_CTR)) w.push('Transport ratio is below 50 % in at least one interval.');
   if (Qmin > i.Q_gpm * 1.0001) w.push('The higher flow rate raises ECD and pump pressure. Check the fracture gradient, the pump limits and hole erosion first. Reduce ROP only if the flow or the mud cannot be improved.');
-  else w.push('The flow rate needed is a floor, not a target. The manual advises the highest annular velocity that ECD, pump pressure and the hole can take.');
+  else w.push('The flow rate needed is a floor, not a target. Use the highest annular velocity that ECD, pump pressure and the hole can take.');
   if (pos(i.fracGrad) && ecdC != null && ecdC >= i.fracGrad) w.push('ECD with cuttings (' + UF('density', ecdC, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): high risk of losses.');
   else if (pos(i.fracGrad) && ecdMin != null && Qmin > i.Q_gpm && ecdMin >= i.fracGrad) w.push('At the flow rate needed, ECD (' + UF('density', ecdMin, 3) + ') reaches or exceeds the fracture gradient (' + UF('density', i.fracGrad, 2) + '): do not raise the flow to this value. Improve the mud or reduce ROP.');
   if (!low) w.push('Enter R100 and R3 for a reliable slip velocity. Without them the low-shear part of the curve is only estimated.');
   if (s.suspended) w.push('The mud can almost hold these cuttings even when it is not moving. The slip velocity shown is an upper limit.');
-  if (LSYP != null && (LSYP < tgt[0] || LSYP > tgt[1])) w.push('Low-shear yield point ' + LSYP.toFixed(1) + ' is outside the manual guideline of ' + (tgt[0] + 1e-9).toFixed(1) + ' to ' + (tgt[1] + 1e-9).toFixed(1) + ' for this hole size and inclination' + (LSYP > tgt[1] ? ': it raises ECD without need.' : '.') + ' The guideline does not apply to visco-elastic drill-in fluids.');
+  if (LSYP != null && (LSYP < tgt[0] || LSYP > tgt[1])) w.push('Low-shear yield point ' + LSYP.toFixed(1) + ' is outside the guideline of ' + (tgt[0] + 1e-9).toFixed(1) + ' to ' + (tgt[1] + 1e-9).toFixed(1) + ' for this hole size and inclination' + (LSYP > tgt[1] ? ': it raises ECD without need.' : '.') + ' The guideline does not apply to visco-elastic drill-in fluids.');
   if (Math.abs(below - 1) > 0.001 && ecdC != null) w.push(useKop ? 'For the ECD with cuttings the inclination is spread evenly below the kick-off depth.' : 'For the ECD with cuttings the inclination is spread evenly over the well (TVD ÷ MD).');
   w.push('Quick estimate: assumes a gauge, centred annulus and uniform cuttings. Washouts, cavings, pipe eccentricity and downhole temperature are not included.' + (inclined ? ' The ECD does not include a settled bed.' : '') + ' Watch the shakers, drag and fill.');
   return result(e, w, { type: inclined ? 'holeCleaning.inclined' : 'holeCleaning.vertical', safety: SAFETY, r: { Q_gpm: i.Q_gpm, MW: i.MW, TVD: i.TVD, ROP: i.ROP, bitDia: i.bitDia, dc: i.dc, hc: i.hc, SG: i.SG, PV, YP, angle: ang, kop: i.kop == null ? null : i.kop, rpm: i.rpm == null ? null : i.rpm, range, inclined, rating, allOk: rating === 'good', slip_fpm: Vs, Fp: s.Fp, Rp: s.Rp, Rc: s.Rc, slipRegime: s.regime, maxBed_pct: maxBed,
@@ -1082,14 +1082,14 @@ function optimizeNozzles(i) {
   const options = cands.slice(0, topN);
   if (!options.length) return result(['No valid nozzle combination found in range ' + minSz + '–' + maxSz + '/32 in.'], w);
   const best = options[0];
-  if (best.nozzles[best.nozzles.length - 1] < 10) w.push('Closest nozzle size is under 10/32 in.: small nozzles may plug if LCM is pumped (M-I p. 5.28–5.29 — consider blanking one jet to use larger nozzles).');
-  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') exceeds ' + UF('velj', 450, 0) + ': risk of bit cutting-structure erosion (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
-  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') is below ' + UF('velj', 250, 0) + ' (M-I p. 5.27 recommends ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
+  if (best.nozzles[best.nozzles.length - 1] < 10) w.push('Closest nozzle size is under 10/32 in.: small nozzles may plug if LCM is pumped (consider blanking one jet to use larger nozzles).');
+  if (best.jetVelocity_fps > 450) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') exceeds ' + UF('velj', 450, 0) + ': risk of bit cutting-structure erosion (the usual range is ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
+  else if (best.jetVelocity_fps < 250) w.push('Best-fit jet velocity (' + UF('velj', best.jetVelocity_fps, 0) + ') is below ' + UF('velj', 250, 0) + ' (the usual range is ' + UF('velj', 250, 0) + ' to ' + UF('velj', 450, 0) + ').');
   return result(e, w, { type: 'hydraulics.nozzleOpt', safety: SAFETY, r: {
     Q_gpm: i.Q_gpm, MW: i.MW, targetDp_psi: i.targetDp_psi, numNozzles: nJets, Cd,
     TFA_req_in2: tfaReq, options } });
 }
-const SWAB_NOTE = 'Method: M-I Mud Manual Ch. 5 (pp. 5.30–5.31, peak trip velocity 1.5× average, Power Law annular loss). Excludes pipe-wall clinging factor and gel-breaking inertia; verify against well margins before tripping.';
+const SWAB_NOTE = 'Method: peak trip velocity 1.5× average, Power Law annular loss. Excludes pipe-wall clinging factor and gel-breaking inertia; verify against well margins before tripping.';
 function swabSurge(i) {
   const e = [], w = [];
   const hydro = hydrostaticPressure({ MW: i.MW, TVD: i.TVD, MD: i.MD });
@@ -1171,7 +1171,7 @@ function swabSurge(i) {
     }
   }
   if (ev.segs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals reach turbulent flow during tripping.');
-  { const pr = ev.segs.reduce((t, s) => t + s.dPprinted_psi, 0); if (ev.totalDp - pr > 0.05) w.push('Close above the change to turbulent flow the app uses the higher (laminar) friction, on the safe side. The manual formula would give ±' + UF('pressure', pr, 1) + '.'); }
+  { const pr = ev.segs.reduce((t, s) => t + s.dPprinted_psi, 0); if (ev.totalDp - pr > 0.05) w.push('Close above the change to turbulent flow the app uses the higher (laminar) friction, on the safe side. The standard formula would give ±' + UF('pressure', pr, 1) + '.'); }
   if (ev.segs.some((s) => s.nearCrit)) w.push('One or more annular intervals are within 10% of Re = 2,100 during tripping.');
   w.push('Pipe end: ' + (closed ? 'closed end (float valve / plugged bit — metal displacement plus internal capacity).' : 'open end (free flow through pipe — metal displacement only).'));
   w.push(SWAB_NOTE);
@@ -1274,7 +1274,7 @@ function adjustOWR(i) {
   if (i.targetOWR < 60) w.push('Target oil fraction below 60% may reduce emulsion stability (ES). Check emulsifier and ES after treatment.');
   if (raising) w.push('Adding base oil lowers mud weight and solids %. Recheck MW, emulsifier, organophilic clay and ES after treatment.');
   else w.push('Adding water phase requires emulsifier/wetting agent and lime as needed to maintain emulsion stability. Check ES and mud weight.');
-  if (wt > 0 && !raising) w.push('CaCl2 dissolves with heat (M-I Ch. 11 CaCl2 polynomial). Pre-mix brine safely before adding to active mud.');
+  if (wt > 0 && !raising) w.push('CaCl2 dissolves with heat. Pre-mix brine safely before adding to active mud.');
   return result(e, w, { type: 'owr.' + (raising ? 'raise' : 'lower'), safety: SAFETY, r: {
     action: raising ? 'Add base oil' : (wt > 0 ? 'Add CaCl2 brine' : 'Add water'),
     curOWR, targetOWR: i.targetOWR, oilAdd_bbl: oilAdd, waterAdd_bbl: waterAdd, brineAdd_bbl: brineAdd,
@@ -1345,7 +1345,7 @@ function contamination(i) {
     const ex = 0.26 * (i.Pm - i.Pf * Fw); x.excessLime_lbPerBbl = Math.max(0, ex);
     if (ex <= 0) w.push('No excess lime: Pm is not above Pf × water fraction. No treatment is calculated. Recheck Pm, Pf and the retort water.');
     add(rg, x.excessLime_lbPerBbl * LIME_RATIO[rg]);
-    if (rg === 'sapp') { x.manualFactor_lbPerBbl = x.excessLime_lbPerBbl * SAPP_LIME_MANUAL / doses[0].purity; w.push('The factor 1.498 comes from the chemistry (1 SAPP removes 2 calcium). The manual prints 1.150, about 23 % less. Run a pilot test before treating the system.'); w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.'); }
+    if (rg === 'sapp') { x.manualFactor_lbPerBbl = x.excessLime_lbPerBbl * SAPP_LIME_MANUAL / doses[0].purity; w.push('The factor 1.498 comes from the chemistry (1 SAPP removes 2 calcium). Some tables print 1.150, about 23 % less. Run a pilot test before treating the system.'); w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.'); }
     if (rg === 'bicarb') w.push('Do not overtreat: extra bicarbonate causes carbonate contamination. Add part of the dose first, circulate, then test Pm, Pf and calcium again.');
     if (rg !== 'bicarb') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
     w.push('Do not use soda ash for cement: it raises the pH.'); w.push('In a lime mud the excess lime is there on purpose: treat only the increase.');
@@ -1356,7 +1356,7 @@ function contamination(i) {
     if (e.length) return result(e, w);
     x.removed_mgL = Math.max(0, i.Ca - keep); add(rg, x.removed_mgL * Fw * CA_RATIO[rg] * MGL_LBBBL);
     if (!x.removed_mgL) w.push('Calcium is already at or below the level to leave. No treatment is calculated.');
-    if (keep < 150) w.push('Less than 150 mg/l calcium is left. The manual keeps 150 to 200 mg/l free calcium so that carbonates do not build up.');
+    if (keep < 150) w.push('Less than 150 mg/l calcium is left. Keep 150 to 200 mg/l free calcium so that carbonates do not build up.');
     if (rg === 'sapp') w.push('Above about ' + UF('temp', 200, 0) + ' SAPP still removes calcium but no longer works as a deflocculant.');
     if (rg === 'sapp') w.push('This product lowers pH. If sulfides are present, a lower pH releases H2S gas: test for sulfides first.');
     if (rg !== 'sapp') w.push('Do not overtreat: extra carbonate causes carbonate contamination.');
