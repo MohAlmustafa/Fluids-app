@@ -1,8 +1,50 @@
 # Drilling Fluids App — Handoff (v0.10.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.10.1** (0.10.0 is published; check `main` to see whether 0.10.1 is). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.10.1** (published 26 Dec 2026). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
+
+## REVIEW REQUEST FOR ANTIGRAVITY (26 Dec 2026, version 0.10.1): REVIEW ONLY
+**Do not edit, create, delete, build, commit or push any file.** Claude is the only one changing the code. Write the report in your chat; the owner gives it to Claude. The owner is a drilling fluids engineer, not a programmer: use simple words. First check that line 1 of `README.txt` says 0.10.1. If not, stop and say so.
+
+This is a second check. Your 11 points on 0.10.0 were all confirmed, and 0.10.1 is the fix. The next section and the 0.10.1 part of `README.txt` say what changed. The code changes are in `app1.js` to `app9.js`, `core.js` (one new warning only) and `style.css` in `source/src`.
+
+**A. Are your 11 points really fixed?** Repeat your own steps from the first report and answer FIXED, PARTLY or NOT FIXED for each:
+1. Mud weight typed on ECD replaced a newer Mud Test in Stuck pipe and Lost circulation.
+2. Old test time stayed in the form; wrong "latest" Mud Test.
+3. Shoe TVD deeper than TVD at TD was accepted.
+4. PV and YP typed by hand were overwritten; negative YP was filled in.
+5. A Mud Test with only one of the 100 and 3 rpm readings, or with PV and YP only, gave no ECD.
+6. No warning for an old Mud Test in Stuck pipe and Lost circulation.
+7. No way to type other shoe depths on ECD; no warning for a shoe fracture gradient without a shoe TVD.
+8. STALE marks missing (Contamination, OWR) or wrong.
+9. Warnings on the ECD page not counted on the amber card; STOP not red in Results and not bold in the PDF.
+10. Typed flow rate lost when the pump output changed.
+11. Small Open, Delete, Edit and Use in solids buttons.
+
+**B. Did the fixes break something new?** This matters most. Try:
+- `latestTest()`: two tests with the same time, a test saved with an earlier time, editing the time of an old test, no time.
+- Changing jobs, copying a job, starting a new job or importing a file while a Mud Test is being edited or half typed.
+- `fillPV()`: type 600 and 300, correct one, clear one, type PV yourself, clear PV, open an old test and edit it, in US and metric yield point units.
+- `flowTyped`: type a flow rate, change the pump output, clear it, type strokes, change units, close and open the app again.
+- `shoeTyped`: type other shoe depths, go back to Well, change the shoe on Well.
+- STALE: results saved in 0.9.0, 0.9.1 and 0.10.0 opened in 0.10.1; a result that used an old Mud Test when a newer one is added.
+- No Mud Test at all: do Stuck pipe and Lost circulation still work with a typed mud weight, and do they say where it came from?
+
+**C. Calculations.** Compare `core.js` with 0.10.0 (commit ecbd03f). Confirm that no formula or constant changed.
+
+**Numbers to check by hand**
+- ECD: casing ID 8.681 in. 0 to 9,000 ft, pipe 5 in. OD and 4.276 in. ID to 9,000 ft, TVD 9,000 ft, 12 ppg, 400 gpm, R600 53, R300 34, R100 21, R3 8: ECD 12.428 ppg, hydrostatic 5,616 psi, annular loss 200.28 psi, circulating bottomhole pressure 5,816.3 psi. With 12.5 ppg: 12.928 ppg.
+- Soak pill: same pipe and casing to 10,000 ft, TVD 10,000 ft, zone top 9,000 ft, pill 7.0 ppg, pore pressure 11.8 ppg, Mud Test 12.0 ppg, ECD screen typed 13.5 ppg: a red STOP and 11.45 ppg at the bit.
+- Squeeze limit: zone TVD 9,000 ft, fracture gradient 13.5 ppg, Mud Test 13.0 ppg: 234 psi.
+
+**Already known, do not report again:** typing in one card of Stuck pipe or Lost circulation marks saved results of the other cards of that tool STALE (safe side).
+
+**Already decided by the owner, do not propose to reverse:** solids control and dilution, daily mud report, cement and spacer are cancelled; inventory is on hold; ECD uses the higher friction near the change to turbulent flow; SAPP 1.498 with 1.150 beside it; no manual references in visible text; the design and the 7 bottom tabs; no company, well, field or rig names; no data leaves the device. The new Learning section comes next and is not in this version.
+
+Claude's last test run, all 0 failed: `run.js` 595, `ui.js` 217, `units.js` 981, `findings.js` 64, `design.js` 61, `review.js` 57, `upgrade.js` 505. Do not trust these alone.
+
+**Report format:** first line "safe to continue" or "fix first". Then part A. Then new points, most serious first, each with: number and level (HIGH: wrong result or lost data; MEDIUM: can mislead; LOW: small), screen, file and line, exact steps with the numbers typed, what happens and what should happen, and PROVEN (you ran or calculated it) or SUSPECTED (from reading only). Then what you could not check. No style preferences or new feature ideas.
 
 ## Review of 0.10.0 by Antigravity (26 Dec 2026) and what 0.10.1 changed
 All 11 points were confirmed in the code and fixed. `tests/review.js` repeats the reviewer's steps and numbers.
