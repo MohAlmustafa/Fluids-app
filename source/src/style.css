@@ -145,7 +145,7 @@ svg.pic{display:block;width:100%;height:auto;max-height:420px}
 .p-line{fill:none;stroke:var(--edge);stroke-width:1.5}.p-ar{fill:none;stroke:var(--tx);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.p-ar.a1{stroke:var(--c1)}.p-ar.a2{stroke:var(--c2)}
 .p-grid{fill:none;stroke:var(--grid);stroke-width:1}.p-ref{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 4}
 .l1,.l2,.l3{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.l1{stroke:var(--c1)}.l2{stroke:var(--c2)}.l3{stroke:var(--c3)}
-.dot{stroke:var(--card);stroke-width:2}.l1.dot{fill:var(--c1)}.l2.dot{fill:var(--c2)}
+.dot{stroke:var(--card);stroke-width:2}.l1.dot{fill:var(--c1)}.l2.dot{fill:var(--c2)}.l3.dot{fill:var(--c3)}
 .p-ok{fill:var(--c1);opacity:.1}.p-bad{fill:none;stroke:var(--stopl);stroke-width:9;opacity:.45;stroke-linecap:round}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;font-weight:600;color:var(--lab);padding-top:8px}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:18px;height:3px;border-radius:2px}.k1{background:var(--c1)}.k2{background:var(--c2)}.k3{background:var(--c3)}
 .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}

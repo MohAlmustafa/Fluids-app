@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.13.0
+DRILLING FLUIDS APP, version 0.14.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,10 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.14.0 (Learning, lessons 12 to 17)
+- Six new lessons: Mud contamination, Lost circulation, Corrosion, Solids control, Hole cleaning, Formation damage and drill-in fluids. All 17 lessons are now in the app.
+- No formula or constant of the calculations changed. Bumped service worker cache to dfapp-v0.14.0.
 
 CHANGES IN 0.13.0 (Learning, lessons 7 to 11)
 - Five new lessons: Testing water-based mud, What mud is made of, Water-based mud systems, Shale inhibition, Filtration and filter cake. 42 pages, 10 graphs, 15 calculations, 50 quiz questions.

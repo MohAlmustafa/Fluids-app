@@ -1,11 +1,16 @@
-# Drilling Fluids App — Handoff (v0.13.0)
+# Drilling Fluids App — Handoff (v0.14.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.13.0** (0.12.0 is published; check `main` to see whether 0.13.0 is). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.14.0** (0.13.0 is published; check `main` to see whether 0.14.0 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
+## v0.14.0 Learning, lessons 12 to 17
+- `source/src/app13.js`: 12 contamination, 13 lost circulation, 14 corrosion. `source/src/app14.js`: 15 solids control, 16 hole cleaning, 17 formation damage and drill-in fluids. All 17 lessons of the owner are in. The calculations in the solids control lesson are exercises only; the owner cancelled a solids control or dilution tool.
+- Different from the slides on purpose: corrosion rate is 534 x mg / (g/cm3 x in2 x h), not 543 with square metres; partial losses start at 25 bbl/hr (one slide says 30); the seepage pill has calcium carbonate in lb/bbl, not bbl; asbestos LCM and trichloroethane cleaning are left out (health); hole angle ranges are 0-30, 30-60, 60-90; the square root of the permeability is used as the size of the opening, with bridging solids from one third of it upwards; new screens are compared by API number.
+- Treatment factors agree with the Contamination tool (excess lime 0.26, zinc oxide 0.00091, pH limits 10.3 and 11.3).
+
 ## v0.13.0 Learning, lessons 7 to 11
-- Lessons 7 to 11 are in `source/src/app12.js` (testing, composition, systems, inhibition, filtration), same format as `app11.js`. Still to make: 12 contamination, 13 lost circulation, 14 corrosion, 15 solids control, 16 hole cleaning, 17 formation damage and drill-in fluids.
+- Lessons 7 to 11 are in `source/src/app12.js` (testing, composition, systems, inhibition, filtration), same format as `app11.js`.
 - Different from the slides on purpose: a retort reads oil and water, solids are calculated; API filter area is about 7.1 in2 (slide 7.5); seawater magnesium about 1,300 mg/l; potassium stops swelling because it fits between the clay layers and holds little water, not because the ion is much smaller; high salt fluid systems and supplier products use general names; the fluid loss guide had the 3,000 to 7,000 ft line twice (the 'below 6 mL' line was put after 12,000 ft).
 - `source/tests/learn.js` works out every lesson calculation a second time with its own formulas.
 
@@ -85,7 +90,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.13.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.14.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -104,7 +109,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.13.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.14.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
