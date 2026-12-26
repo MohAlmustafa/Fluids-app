@@ -108,4 +108,6 @@ document.addEventListener('click', (ev) => {
   A.render();
 });
 A.lossScreen = screen; A.lossSnap = snap;
+/* only Zone holds uses the ECD, so only it depends on the weight, flow rate and readings typed there (the first six); records since 0.9.0 carry their mud weight in linked */
+A.lossStale = (rec) => { const a = rec.lossSnapshot, b = snap(), cut = (x) => (rec.linked && rec.type !== 'loss.zone' ? Object.assign({}, x, { hyd: x.hyd.slice(6) }) : x); return JSON.stringify(cut(a)) !== JSON.stringify(cut(b)); };
 })();

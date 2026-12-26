@@ -1139,6 +1139,8 @@ function swabSurge(i) {
   const swabEMW = MW - ev.dEMW, surgeEMW = MW + ev.dEMW;
   const swabBHP = ph - ev.totalDp, surgeBHP = ph + ev.totalDp;
   let shoe = null;
+  if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD > i.shoeMD + 1e-6) w.push('Casing shoe check skipped: Shoe TVD cannot exceed Shoe MD.');
+  else if (pos(i.shoeMD) && pos(i.shoeTVD) && pos(i.MD) && i.shoeMD > i.MD + 1e-6) w.push('Casing shoe check skipped: Shoe MD cannot exceed hole MD.');
   if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD <= i.shoeMD + 1e-6 && (!pos(i.MD) || i.shoeMD <= i.MD + 1e-6)) {
     if (pos(TVD) && i.shoeTVD > TVD + 1) w.push('STOP: the casing shoe TVD (' + UF('length', i.shoeTVD, 0) + ') is deeper than the TVD at TD (' + UF('length', TVD, 0) + '). That is possible only if the hole turns upward. Check both depths: a shoe TVD that is too deep makes the shoe result look lower than it is.');
     const shDp = annLossToDepth(ev.segs, i.shoeMD);

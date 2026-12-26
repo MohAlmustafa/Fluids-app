@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.10.1
+DRILLING FLUIDS APP, version 0.10.2
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,15 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.10.2 (Fixes from the second independent review)
+- The Mud Test form is now empty after saving a new test, so no reading of the last test can be saved with the next one.
+- ECD works when the 10 s gel is as high as the 100 rpm reading. It then uses the 600 and 300 readings and says so.
+- OWR: filling from a Mud Test without a retort clears the old oil and water and says why. Contamination no longer names the wrong Mud Test after the contaminant is changed.
+- STALE: Contamination and OWR results are marked when a newer Mud Test has different values. A Solids result stays with the Mud Test you chose and says when a newer one exists.
+- STALE: a planned mud weight typed on Hydraulics and ECD no longer marks Stuck pipe and Lost circulation results that did not use it.
+- Swab and surge says when the casing shoe check was skipped because of wrong shoe depths.
+- No formula or constant changed. Bumped service worker cache to dfapp-v0.10.2.
 
 CHANGES IN 0.10.1 (Fixes from an independent review)
 - Stuck pipe and Lost circulation take the mud weight from the latest Mud Test. A planned weight typed on Hydraulics and ECD no longer replaces it. Each card says which mud weight and pore pressure it used, and warns when the Mud Test is old.

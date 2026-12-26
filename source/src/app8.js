@@ -106,5 +106,6 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.stuckStale = (rec) => JSON.stringify(Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) })) !== JSON.stringify(snap()); A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; /* the weight typed on ECD: records since 0.9.0 carry the mud weight they used in linked, so here it would only give false marks */
+A.stuckStale = (rec) => { const a = Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) }), b = snap(); if (rec.linked) { delete a.mw; delete b.mw; } return JSON.stringify(a) !== JSON.stringify(b); }; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();

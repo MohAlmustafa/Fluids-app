@@ -61,6 +61,8 @@ function fromTest() {
     const pv = g('PV'), t300 = pv + g('YP'), t100 = t300 - (2 / 3) * pv;
     o.r300 = t(t300); o.r600 = t(t300 + pv); o.r100 = t100 > 0 ? t(t100) : ''; o.r3 = t(g('g10s')); if (o.r3 === '' || o.r100 === '') { o.r100 = ''; o.r3 = ''; } o.est = true;
   }
+  /* a 10 s gel used as R3, or an estimated R100, can cross. That is no reading error, so use R600 and R300 */
+  if (o.r100 !== '' && !(Number(o.r100) > Number(o.r3)) && (o.est || g('r3') === undefined)) { o.cross = true; o.r100 = ''; o.r3 = ''; }
   return o;
 }
 function wellShoe() {
@@ -203,7 +205,7 @@ function inputsCard() {
   const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   const i = hydIn(), t = i.test, sh = i.shoe, line = (a, b, id) => '<div class="res"><span>' + a + '</span><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(b) + '</b></div>';
-  const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : 'not measured');
+  const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : t && (t.cross || t.lone) ? 'not used' : 'not measured');
   const anyAuto = i.mwAuto || i.rheoAuto, canUse = t && ((!i.mwAuto && t.mw !== '') || (!i.rheoAuto && t.r600 !== ''));
   const testBar = t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test ' + esc(age.msg) + '</span></div>' : '') +
       '<div class="btns">' + (canUse ? '<button class="btn btn-2 sm" data-hact="usetest">Use ' + testName(t) + '</button>' : '') + (anyAuto ? '<button class="btn btn-2 sm" data-hact="typetest">Type other values</button>' : '') + '</div>'
@@ -220,7 +222,7 @@ function inputsCard() {
     hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law)</h2>' +
-      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + (i.r100 === '' ? '<div class="note" style="margin-top:8px">' + (t.lone ? (t.lone === 'R100' ? 'R100 was measured but R3 or the 10 s gel was not, so R100 is not used. ' : 'R3 or the 10 s gel was measured but R100 was not, so it is not used. ') : '') + 'The annulus uses R600 and R300. For a better annular result, enter Θ100 and Θ3 in the Mud Test.</div>' : '') + '</div></div>' :
+      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + (i.r100 === '' ? '<div class="note" style="margin-top:8px">' + (t.cross ? 'The 10 s gel is as high as ' + (t.est ? 'the R100 estimated from PV and YP' : 'R100') + ', so the two cannot be used together. ' : '') + (t.lone ? (t.lone === 'R100' ? 'R100 was measured but R3 or the 10 s gel was not, so R100 is not used. ' : 'R3 or the 10 s gel was measured but R100 was not, so it is not used. ') : '') + 'The annulus uses R600 and R300. For a better annular result, enter Θ100 and Θ3 in the Mud Test.</div>' : '') + '</div></div>' :
       '<div class="note">Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
       '<div class="two">' +
         hydInp('r600', h.r600, 'R600 dial', { badge: badge('L'), ph: 'e.g. 53' }) +

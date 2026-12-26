@@ -274,7 +274,8 @@ function ageText(s) {
   return { txt, cls, h, msg: cls ? 'is ' + fmt(h, 0) + ' hours old. Consider a fresh test.' : '' };
 }
 /* the newest test by its test time, not by the order of saving; the later one saved wins a tie */
-function latestTest() { return (S.job.samples || []).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
+/* with a field: the newest test that measured it */
+function latestTest(k) { return (S.job.samples || []).filter((s) => !k || (s.fields[k] && Number.isFinite(s.fields[k].v))).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
 function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
 function useSample(id) {
   const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
@@ -292,16 +293,21 @@ function isStale(rec) {
     if ((rec.stuckSnapshot || rec.lossSnapshot) && 'mw' in L && !('toolMw' in L)) L = /force|soakPill|squeeze/.test(rec.type) ? { toolMw: L.mw } : rec.type === 'loss.zone' ? Object.assign({ toolMw: L.mw }, L) : {}; /* saved by 0.9.0 to 0.10.0: keep only what the tool uses */
     if (JSON.stringify(L) !== JSON.stringify(window.DFA.linked(L))) return true;
   } /* values taken from the Mud Test and Well (0.9.0) */
-  if (rec.lossSnapshot) return JSON.stringify(rec.lossSnapshot) !== JSON.stringify(window.DFA.lossSnap());
+  if (rec.lossSnapshot) return window.DFA.lossStale(rec);
   if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
   if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
-  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); return s && (s.fields[f.k] ? s.fields[f.k].v : null) !== f.v; })) return true;
+  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; if ((s.fields[f.k] ? s.fields[f.k].v : null) !== f.v) return true; const n = latestTest(f.k); return n && n.fields[f.k].v !== f.v; })) return true;
   if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
   return false;
+}
+/* Solids analysis belongs to the test the user chose, so a newer test does not make it STALE; the result says so instead */
+function newerTest(rec) {
+  const s = rec.sampleId && S.job.samples.find((x) => x.id === rec.sampleId), n = latestTest(); if (!s) return '';
+  return 'Worked out from Mud Test ' + s.n + '.' + (n.id !== s.id ? ' Mud Test ' + n.n + ' is newer.' : '');
 }
 /* boxes filled from a Mud Test and not typed over since: { box: { id: test, k: field, v: value } } */
 function testLinks(tab, ids) {
@@ -403,5 +409,5 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();

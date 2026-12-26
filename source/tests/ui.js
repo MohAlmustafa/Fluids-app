@@ -140,6 +140,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
   await page.fill('[data-w="spm"]', '60'); await page.click('.rail [data-screen="results"]'); let rs = await text('#root'); ok('well stale', rs.includes('STALE') && rs.includes('Well volumes and circulation'));
   ok('well no recompute button', !rs.includes('Recompute Well volumes'));
   await page.click('.rail [data-screen="well"]'); await page.fill('[data-w="spm"]', '50');
+  await page.waitForTimeout(500); /* typed values are written 250 ms after the last key */
   await page.reload(); await page.waitForSelector('.app'); await page.click('.rail [data-screen="well"]'); wr = await text('#wellResults'); ok('well persists', wr.includes('1,396.3 bbl'));
   // validation: pipe longer than hole
   await page.fill('[data-w="string.0.len"]', '20000'); wr = await text('#wellResults'); ok('well string too long', wr.includes('longer than the hole')); await page.fill('[data-w="string.0.len"]', '8000');

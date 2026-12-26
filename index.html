@@ -1378,6 +1378,8 @@ function swabSurge(i) {
   const swabEMW = MW - ev.dEMW, surgeEMW = MW + ev.dEMW;
   const swabBHP = ph - ev.totalDp, surgeBHP = ph + ev.totalDp;
   let shoe = null;
+  if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD > i.shoeMD + 1e-6) w.push('Casing shoe check skipped: Shoe TVD cannot exceed Shoe MD.');
+  else if (pos(i.shoeMD) && pos(i.shoeTVD) && pos(i.MD) && i.shoeMD > i.MD + 1e-6) w.push('Casing shoe check skipped: Shoe MD cannot exceed hole MD.');
   if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD <= i.shoeMD + 1e-6 && (!pos(i.MD) || i.shoeMD <= i.MD + 1e-6)) {
     if (pos(TVD) && i.shoeTVD > TVD + 1) w.push('STOP: the casing shoe TVD (' + UF('length', i.shoeTVD, 0) + ') is deeper than the TVD at TD (' + UF('length', TVD, 0) + '). That is possible only if the hole turns upward. Check both depths: a shoe TVD that is too deep makes the shoe result look lower than it is.');
     const shDp = annLossToDepth(ev.segs, i.shoeMD);
@@ -1697,7 +1699,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.10.1';
+const APP_VERSION = '0.10.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2234,7 +2236,8 @@ function ageText(s) {
   return { txt, cls, h, msg: cls ? 'is ' + fmt(h, 0) + ' hours old. Consider a fresh test.' : '' };
 }
 /* the newest test by its test time, not by the order of saving; the later one saved wins a tie */
-function latestTest() { return (S.job.samples || []).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
+/* with a field: the newest test that measured it */
+function latestTest(k) { return (S.job.samples || []).filter((s) => !k || (s.fields[k] && Number.isFinite(s.fields[k].v))).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
 function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
 function useSample(id) {
   const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
@@ -2252,16 +2255,21 @@ function isStale(rec) {
     if ((rec.stuckSnapshot || rec.lossSnapshot) && 'mw' in L && !('toolMw' in L)) L = /force|soakPill|squeeze/.test(rec.type) ? { toolMw: L.mw } : rec.type === 'loss.zone' ? Object.assign({ toolMw: L.mw }, L) : {}; /* saved by 0.9.0 to 0.10.0: keep only what the tool uses */
     if (JSON.stringify(L) !== JSON.stringify(window.DFA.linked(L))) return true;
   } /* values taken from the Mud Test and Well (0.9.0) */
-  if (rec.lossSnapshot) return JSON.stringify(rec.lossSnapshot) !== JSON.stringify(window.DFA.lossSnap());
+  if (rec.lossSnapshot) return window.DFA.lossStale(rec);
   if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
   if (rec.swabSnapshot) return JSON.stringify(rec.swabSnapshot) !== JSON.stringify(window.DFA.swabSnap ? window.DFA.swabSnap() : {});
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
-  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); return s && (s.fields[f.k] ? s.fields[f.k].v : null) !== f.v; })) return true;
+  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); if (!s) return false; if ((s.fields[f.k] ? s.fields[f.k].v : null) !== f.v) return true; const n = latestTest(f.k); return n && n.fields[f.k].v !== f.v; })) return true;
   if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
   return false;
+}
+/* Solids analysis belongs to the test the user chose, so a newer test does not make it STALE; the result says so instead */
+function newerTest(rec) {
+  const s = rec.sampleId && S.job.samples.find((x) => x.id === rec.sampleId), n = latestTest(); if (!s) return '';
+  return 'Worked out from Mud Test ' + s.n + '.' + (n.id !== s.id ? ' Mud Test ' + n.n + ' is newer.' : '');
 }
 /* boxes filled from a Mud Test and not typed over since: { box: { id: test, k: field, v: value } } */
 function testLinks(tab, ids) {
@@ -2363,7 +2371,7 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();
 
 /* Drilling Fluids App: UI part 4 (Version 2: well, volumes, circulation, displacement). */
@@ -2821,6 +2829,8 @@ function fromTest() {
     const pv = g('PV'), t300 = pv + g('YP'), t100 = t300 - (2 / 3) * pv;
     o.r300 = t(t300); o.r600 = t(t300 + pv); o.r100 = t100 > 0 ? t(t100) : ''; o.r3 = t(g('g10s')); if (o.r3 === '' || o.r100 === '') { o.r100 = ''; o.r3 = ''; } o.est = true;
   }
+  /* a 10 s gel used as R3, or an estimated R100, can cross. That is no reading error, so use R600 and R300 */
+  if (o.r100 !== '' && !(Number(o.r100) > Number(o.r3)) && (o.est || g('r3') === undefined)) { o.cross = true; o.r100 = ''; o.r3 = ''; }
   return o;
 }
 function wellShoe() {
@@ -2963,7 +2973,7 @@ function inputsCard() {
   const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
   const i = hydIn(), t = i.test, sh = i.shoe, line = (a, b, id) => '<div class="res"><span>' + a + '</span><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(b) + '</b></div>';
-  const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : 'not measured');
+  const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : t && (t.cross || t.lone) ? 'not used' : 'not measured');
   const anyAuto = i.mwAuto || i.rheoAuto, canUse = t && ((!i.mwAuto && t.mw !== '') || (!i.rheoAuto && t.r600 !== ''));
   const testBar = t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test ' + esc(age.msg) + '</span></div>' : '') +
       '<div class="btns">' + (canUse ? '<button class="btn btn-2 sm" data-hact="usetest">Use ' + testName(t) + '</button>' : '') + (anyAuto ? '<button class="btn btn-2 sm" data-hact="typetest">Type other values</button>' : '') + '</div>'
@@ -2980,7 +2990,7 @@ function inputsCard() {
     hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law)</h2>' +
-      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + (i.r100 === '' ? '<div class="note" style="margin-top:8px">' + (t.lone ? (t.lone === 'R100' ? 'R100 was measured but R3 or the 10 s gel was not, so R100 is not used. ' : 'R3 or the 10 s gel was measured but R100 was not, so it is not used. ') : '') + 'The annulus uses R600 and R300. For a better annular result, enter Θ100 and Θ3 in the Mud Test.</div>' : '') + '</div></div>' :
+      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + (i.r100 === '' ? '<div class="note" style="margin-top:8px">' + (t.cross ? 'The 10 s gel is as high as ' + (t.est ? 'the R100 estimated from PV and YP' : 'R100') + ', so the two cannot be used together. ' : '') + (t.lone ? (t.lone === 'R100' ? 'R100 was measured but R3 or the 10 s gel was not, so R100 is not used. ' : 'R3 or the 10 s gel was measured but R100 was not, so it is not used. ') : '') + 'The annulus uses R600 and R300. For a better annular result, enter Θ100 and Θ3 in the Mud Test.</div>' : '') + '</div></div>' :
       '<div class="note">Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
       '<div class="two">' +
         hydInp('r600', h.r600, 'R600 dial', { badge: badge('L'), ph: 'e.g. 53' }) +
@@ -3526,7 +3536,8 @@ document.addEventListener('click', (ev) => {
   else { const q = PARTS[1].run(); if (q.ok) { S.job.stuck = Object.assign(D(), { top: String(Math.floor(q.r.depth_ft)) }); touch(); } }
   A.render();
 });
-A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; A.stuckStale = (rec) => JSON.stringify(Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) })) !== JSON.stringify(snap()); A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.wellForTools = well; A.holeScreen = screen; A.stuckSnap = snap; /* the weight typed on ECD: records since 0.9.0 carry the mud weight they used in linked, so here it would only give false marks */
+A.stuckStale = (rec) => { const a = Object.assign({}, rec.stuckSnapshot, { st: clean(rec.stuckSnapshot.st) }), b = snap(); if (rec.linked) { delete a.mw; delete b.mw; } return JSON.stringify(a) !== JSON.stringify(b); }; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
 })();
 
 /* Drilling Fluids App: UI part 9 (Lost circulation, M-I Chapter 14). Data in job.loss. */
@@ -3639,6 +3650,8 @@ document.addEventListener('click', (ev) => {
   A.render();
 });
 A.lossScreen = screen; A.lossSnap = snap;
+/* only Zone holds uses the ECD, so only it depends on the weight, flow rate and readings typed there (the first six); records since 0.9.0 carry their mud weight in linked */
+A.lossStale = (rec) => { const a = rec.lossSnapshot, b = snap(), cut = (x) => (rec.linked && rec.type !== 'loss.zone' ? Object.assign({}, x, { hyd: x.hyd.slice(6) }) : x); return JSON.stringify(cut(a)) !== JSON.stringify(cut(b)); };
 })();
 
 /* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
@@ -4123,7 +4136,7 @@ function mudScreen() {
       packSelect();
   } else if (S.tab === 'owr') {
     const hasSamples = S.job.samples && S.job.samples.length > 0;
-    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest Mud Test</button></div>' : '') +
+    inputs += (hasSamples ? '<div class="btns"><button class="btn btn-2 sm" data-act="owrsample">Fill oil, water & MW from latest Mud Test</button></div>' : '') + owrNote() +
       field('V1', 'Initial mud volume') +
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
@@ -4167,11 +4180,16 @@ function solidsScreen() {
   return '<div class="col">' + card('Inputs', inputs) + bent + practiceCard('solids') + '</div><div class="col" id="results">' + A.resultsHTML('solids') + '</div>';
 }
 
+/* the latest Mud Test filled the mud weight but has no retort */
+function owrNote() {
+  const f = S.job.fill && S.job.fill.W1, s = f && S.job.samples.find((x) => x.id === f.id), miss = s ? ['oil', 'water'].filter((k) => !s.fields[k] && val('owr.' + k) == null) : [];
+  return miss.length ? warnBox('Mud Test ' + s.n + ' has no retort ' + miss.join(' and ') + ', so nothing older was kept here. Enter the retort values, or add them to the Mud Test.') : '';
+}
 function diffCard() {
   const p = S.recompute; if (!p) return '';
   const old = (S.job.calculations.find((c) => c.id === p.id) || {}).fromTest;
   const rows = p.rows.map((r) => '<span>' + esc(r.label) + '</span><span>' + fmt(r.before, r.dp) + '</span><b>' + fmt(r.after, r.dp) + '</b><span>' + (Number.isFinite(r.before) && Number.isFinite(r.after) ? (r.after - r.before >= 0 ? '+' : '−') + fmt(Math.abs(r.after - r.before), r.dp) : '—') + '</span>').join('');
-  return card('Recompute preview', '<div class="note">' + (p.changed.length ? p.changed.map((c) => esc(c.name) + ': ' + esc(c.before) + ' → ' + esc(c.after)).join('; ') + '. ' : '') + 'Nothing is saved until you confirm; the old result stays in the history.</div>' + (old ? '<div class="note">Some values came from a Mud Test. If that test was edited, open Mud math and fill from the latest Mud Test first, then recompute.</div>' : '') +
+  return card('Recompute preview', '<div class="note">' + (p.changed.length ? p.changed.map((c) => esc(c.name) + ': ' + esc(c.before) + ' → ' + esc(c.after)).join('; ') + '. ' : '') + 'Nothing is saved until you confirm; the old result stays in the history.</div>' + (old ? '<div class="note">Some values came from a Mud Test. If that test was edited, or a newer one was saved, open Mud math and fill from the latest Mud Test first, then recompute.</div>' : '') +
     (p.res.ok ? '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px 8px;font-size:13px;font-variant-numeric:tabular-nums"><b class="cap">Value</b><b class="cap">Before</b><b class="cap">After</b><b class="cap">Change</b>' + rows + '</div><div class="btns"><button class="btn" data-act="confirmrecompute" data-id="' + p.id + '">Confirm recompute</button><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>' : p.res.errors.map((e) => '<div class="stop"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '<div class="btns"><button class="btn btn-2" data-act="cancelrecompute">Cancel</button></div>'));
 }
 function resultsScreen() {
@@ -4183,6 +4201,7 @@ function resultsScreen() {
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
+      (A.newerTest(sel) ? '<div class="note">' + esc(A.newerTest(sel)) + '</div>' : '') +
       Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b>' + (i.label === 'C' ? '' : ' <span class="b b-' + i.label + '">' + i.label + '</span>') + '</span></div>').join('') +
       (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b></span></div>').join('') : '') + '</div>' +
       (A.oldEcd(sel) ? warnBox('Saved before 0.7.0, with the lower ECD of the printed formula. Open Hydraulics and ECD and save it again to get the safer value.') : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '</div>';
@@ -4271,7 +4290,7 @@ function saveSample() {
   const time = S.sampleTime ? new Date(S.sampleTime).toISOString() : new Date().toISOString();
   if (new Date(time) - Date.now() > 6e5) { setNotice('sample', 'The test time is in the future. Correct it, or clear it to use the time now.', true); return render(); }
   if (S.sampleEdit) { const s = S.job.samples.find((x) => x.id === S.sampleEdit); s.fields = fields; s.time = time; s.basis = S.basis; s.rev += 1; setNotice('sample', 'Mud Test ' + s.n + ' updated. Calculations that used it are now marked STALE.'); clearSampleForm(); }
-  else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); const L = A.latestTest(); setNotice('sample', 'Mud Test ' + n + ' saved.' + (L.n !== n ? ' Its test time is earlier than Mud Test ' + L.n + ', so the other screens keep using Mud Test ' + L.n + '.' : '')); S.sampleTime = ''; }
+  else { const n = ++S.job.seq.sample; S.job.samples.push({ id: 'sample_' + pad(n, 3), n, time, rev: 1, basis: S.basis, fields }); const L = A.latestTest(); setNotice('sample', 'Mud Test ' + n + ' saved.' + (L.n !== n ? ' Its test time is earlier than Mud Test ' + L.n + ', so the other screens keep using Mud Test ' + L.n + '.' : '')); clearSampleForm(); } /* the next test starts empty: nothing old can be saved with it */
   touch(); persist(); render();
 }
 function loadSampleForm(id) {
@@ -4336,7 +4355,7 @@ function onClick(ev) {
     if (dp) setValue('slug.pipeId', A.parseNum(dp.id), 'in.');
   } else if (a === 'owrsample') {
     const s = A.latestTest();
-    if (s && s.fields) [['oil', 'owr.oil', '% v/v'], ['water', 'owr.water', '% v/v'], ['MW', 'W1', 'ppg']].forEach((m) => { if (s.fields[m[0]] && Number.isFinite(s.fields[m[0]].v)) { setValue(m[1], s.fields[m[0]].v, m[2]); noteFill(m[1], s, m[0]); } });
+    if (s && s.fields) [['oil', 'owr.oil', '% v/v'], ['water', 'owr.water', '% v/v'], ['MW', 'W1', 'ppg']].forEach((m) => { if (s.fields[m[0]] && Number.isFinite(s.fields[m[0]].v)) { setValue(m[1], s.fields[m[0]].v, m[2]); noteFill(m[1], s, m[0]); } else { if (S.job.fill) delete S.job.fill[m[1]]; onInput(m[1], ''); commit(m[1]); } });
   } else if (a === 'consample') {
     const s = A.latestTest(), map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
     if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) { setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); noteFill(id, s, k); } else { if (S.job.fill) delete S.job.fill[id]; onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
@@ -4383,7 +4402,7 @@ function onChangeEv(ev) {
   else if (t.dataset.uq) { UN.setUnit(t.dataset.uq, t.value); persistBoth(); render(); }
   else if (t.dataset.pack) { S.packChoice = t.value; render(); }
   else if (t.dataset.agent) { S.agent = t.value; render(); }
-  else if (t.dataset.contype) { S.conType = t.value; S.notice = null; render(); }
+  else if (t.dataset.contype) { S.conType = t.value; S.conSampleId = null; S.notice = null; render(); }
   else if (t.dataset.conreagent) { S.conReagent = Object.assign({}, S.conReagent, { [S.conType]: t.value }); render(); }
   else if (t.dataset.brinesalt) { S.brineSalt = t.value; render(); }
   else if (t.dataset.solsample) { if (t.value) A.useSample(t.value); else S.solSample = null; render(); }
