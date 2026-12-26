@@ -88,17 +88,27 @@ function sampleWarnHTML() {
   if (o === undefined || w === undefined || s === undefined) return '';
   const sum = o + w + s; return Math.abs(sum - 100) > 2 ? warnBox('Retort sum is ' + fmt(sum, 0) + '% (oil ' + fmt(o, 0) + ', water ' + fmt(w, 0) + ', solids ' + fmt(s, 0) + '). The tolerance is 2%. Recheck the readings before running solids analysis.') : '<div class="okb"><span class="ic">✓</span><span>Retort sum is ' + fmt(sum, 0) + '%.</span></div>';
 }
+/* PV = R600 - R300 and YP = R300 - PV, written into their own boxes while the readings are typed.
+   all = false (when a form is opened) fills empty boxes only, so a value saved earlier is not replaced. */
+function fillPV(all) {
+  const a = val('s.r600'), b = val('s.r300'), good = a != null && b != null && a >= b, out = { 's.PV': a - b, 's.YP': 2 * b - a };
+  Object.keys(out).forEach((id) => {
+    if (good && (all || val(id) == null)) setValue(id, parseFloat(out[id].toPrecision(8)), DF.UNITS[FIELDS[id].q].canon);
+    else if (!good && all && S.pvAuto) { onInput(id, ''); commit(id); }
+    const el = document.querySelector('[data-reg="' + id + '"]'); if (el && all) el.value = entry(id).text;
+  });
+  if (good) S.pvAuto = true; else if (all) S.pvAuto = false;
+}
 function sampleFannHTML() {
   const r600 = val('s.r600'), r300 = val('s.r300'), r6 = val('s.r6'), r3 = val('s.r3');
-  const bits = [];
+  const bits = []; let bad = r600 != null && r300 != null && r600 < r300 ? 'The 600 reading is lower than the 300 reading. Check both.' : '';
   if (r600 != null && r300 != null && r600 > r300) {
     const pv = r600 - r300, yp = r300 - pv, av = r600 / 2;
-    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + U('yp', yp, 1) + ', AV ' + fmt(av, 1) + ' cP');
+    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + U('yp', yp, 1) + ', AV ' + fmt(av, 1) + ' cP'); if (yp < 0) bad = 'YP is below zero. Check the 600 and 300 readings.';
   }
   if (r6 != null && r3 != null) bits.push('LSYP (2·Θ3−Θ6) ' + U('yp', 2 * r3 - r6, 1));
-  if (!bits.length) return '';
-  return '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b>' +
-    (r600 != null && r300 != null && r600 > r300 ? ' <button class="link" data-act="fann2pvyp">Fill PV & YP</button>' : '') + '</span></div>';
+  const w = bad ? warnBox(bad) : ''; if (!bits.length) return w;
+  return w + '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b></span></div>';
 }
 function sampleLimeHTML() {
   const pm = val('s.Pm'), pf = val('s.Pf'), w = val('s.water');
@@ -114,6 +124,7 @@ function sampleLimeHTML() {
   return '';
 }
 function sampleScreen() {
+  fillPV(false);
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
@@ -121,7 +132,7 @@ function sampleScreen() {
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
       '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
     card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
-      '<div class="cap">Hydraulics and ECD takes the mud weight and Fann readings from the latest saved Mud Test.</div>' +
+      '<div class="cap">Hydraulics and ECD takes the mud weight and Fann readings from the latest saved Mud Test. PV and YP are filled for you from the 600 and 300 readings.</div>' +
       '<div class="two">' + field('s.r600', 'Θ600 (600 rpm)') + field('s.r300', 'Θ300 (300 rpm)') + field('s.r200', 'Θ200 (200 rpm)') + field('s.r100', 'Θ100 (100 rpm)') + field('s.r6', 'Θ6 (6 rpm)') + field('s.r3', 'Θ3 (3 rpm)') + '</div>' +
       '<div id="sampleFann">' + sampleFannHTML() + '</div>' +
       '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + field('s.g30m') + field('s.MBT') + '</div>' +
@@ -417,9 +428,6 @@ function onClick(ev) {
   } else if (a === 'consample') {
     const s = S.job.samples[S.job.samples.length - 1], map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
     if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); else { onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
-  } else if (a === 'fann2pvyp') {
-    const r6 = val('s.r600'), r3 = val('s.r300');
-    if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
   }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
@@ -451,7 +459,7 @@ function syncOtherBag(id) {
 }
 function onInputEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { if (t.dataset.reg === 's.r600' || t.dataset.reg === 's.r300') fillPV(true); $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
   else if (t.dataset.stime) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }

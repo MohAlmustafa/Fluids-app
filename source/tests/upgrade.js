@@ -62,7 +62,9 @@ const go = (page, s) => page.click('.rail [data-screen="' + s + '"]');
       if (hasSample) { await go(page, 'sample'); await page.fill('#f_s\\.MW', '16'); await page.click('[data-act="savesample"]'); }
       if (hasHyd) {
         await go(page, 'hyd');
-        for (const [k, v] of [['mw', '12'], ['tvd', '9000'], ['q', '400'], ['r600', '53'], ['r300', '34'], ['r100', '21'], ['r3', '8']]) await page.fill('[data-h="' + k + '"]', v);
+        if (!(await page.$('[data-h="tvd"]'))) { await go(page, 'well'); await page.fill('[data-w="tvd"]', '9000'); await go(page, 'hyd'); } /* since 0.9.0 */
+        for (const b of ['typetest', 'typeq']) if (await page.$('[data-hact="' + b + '"]')) await page.click('[data-hact="' + b + '"]');
+        for (const [k, v] of [['mw', '12'], ['tvd', '9000'], ['q', '400'], ['r600', '53'], ['r300', '34'], ['r100', '21'], ['r3', '8']]) if (k !== 'tvd' || await page.$('[data-h="tvd"]')) await page.fill('[data-h="' + k + '"]', v);
         await page.click('[data-hact="save"]');
       }
       await page.waitForTimeout(500);

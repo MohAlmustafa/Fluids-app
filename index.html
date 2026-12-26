@@ -1716,7 +1716,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2364,7 +2364,7 @@ Object.assign(window.DFA, { packKind, AGENTS, isSalt, saltKey, dryAgent, agentSh
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
-const { U, N, uL, unitOf, raw, show, store } = A.U;
+const { U, N, uL, unitOf, raw, eg, show, store } = A.U;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
 const KINDS = {
@@ -2516,12 +2516,19 @@ function pumpCheckHTML() {
   }
   return h;
 }
+/* flow rate box: another way to type the pump rate. Only strokes per minute are stored. */
+function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput({ mode: 'calc', liner: num(p.liner), stroke: num(p.stroke), eff: num(p.eff) }), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
+function wellFlow() { const v = stroke(), n = num(W().spm); return v && n > 0 ? String(v * 42 * n) : ''; }
+function flowText() { const t = Number(show('flow', wellFlow())); return t > 0 ? String(parseFloat(t.toPrecision(5))) : ''; }
+const spmText = () => { const n = num(W().spm); return Number.isFinite(n) && String(W().spm).length > 6 ? String(parseFloat(n.toPrecision(5))) : (W().spm || ''); }; /* a rate worked out from the flow is long; show it short */
+function flowNote() { return stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
   const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
     : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
-  return '<div class="card"><h2>Pump and rate</h2>' + mode + body + inp('spm', w.spm, 'Pump rate, strokes per minute', { badge: badge('F') }) + '</div>';
+  return '<div class="card"><h2>Pump and rate</h2>' + mode + body + '<div class="two">' + inp('spm', spmText(), 'Pump rate, strokes per minute', { badge: badge('F') }) +
+    '<div class="fld"><label class="lab" for="wFlow">Flow rate, ' + uL('flow') + ' ' + badge('F') + '</label><div class="row"><input class="inp" id="wFlow" data-wflow="1" data-q="flow" inputmode="decimal" autocomplete="off" value="' + esc(flowText()) + '" placeholder="' + eg('flow', 400) + '"></div></div></div><div class="cap" id="wFlowNote">' + flowNote() + '</div></div>';
 }
 function surfaceCard() {
   const w = W(), s = w.surface;
@@ -2654,6 +2661,8 @@ function opResults() {
 }
 function refresh() {
   const a = document.getElementById('wellResults'); if (a) a.innerHTML = resultsHTML();
+  const fl = document.getElementById('wFlow'); if (fl && fl !== document.activeElement) fl.value = flowText();
+  const fn = document.getElementById('wFlowNote'); if (fn) fn.textContent = flowNote();
   const pc = document.getElementById('pumpCheck'); if (pc) pc.innerHTML = pumpCheckHTML();
   const o = opResults(), t = document.getElementById('wellTrip'), s = document.getElementById('wellSpot'); if (t) t.innerHTML = o.trip; if (s) s.innerHTML = o.spot;
 }
@@ -2665,7 +2674,7 @@ function saveWell() {
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
   input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + raw('dia', c.od) + ', ID ' + raw('dia', c.id) + ' ' + uL('dia') + ', ' + raw('length', c.len) + ' ' + uL('length') + ', source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + raw('dia', c.tj.od) + ' ID ' + raw('dia', c.tj.id) + ' ' + uL('dia') + ', TJ ' + raw('length', c.tj.len) + ' per ' + raw('length', c.tj.joint) + ' ' + uL('length') + ' joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
-  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
+  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + spmText() + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
   add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
   if (w.tvd) add('w.tvd', 'TVD at TD', show('length', w.tvd) + ' ' + uL('length'), 'F');
@@ -2683,7 +2692,13 @@ function setPath(path, v) {
   o[p[p.length - 1]] = v;
 }
 function onInput(ev) {
-  const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
+  const t = ev.target; if (!t.dataset) return;
+  if (t.dataset.wflow !== undefined) {
+    const v = stroke(), g = num(store('flow', t.value)); W().spm = v && g > 0 ? String(parseFloat((g / 42 / v).toPrecision(9))) : '';
+    const s = document.querySelector('[data-w="spm"]'); if (s) s.value = spmText();
+    touch(); refresh(); return;
+  }
+  if (t.dataset.w === undefined) return;
   setPath(t.dataset.w, store(t.dataset.q, t.value)); touch(); refresh();
 }
 function fillFromTable(group, row) {
@@ -2828,6 +2843,8 @@ function getWellInfo() {
   const { res } = A.wellCompute({ ignorePump: hasQOverride });
   return res.ok ? res.r : { error: res.errors[0] || 'Check incomplete fields on Well and volumes.' };
 }
+/* flow rate of the pump on Well and volumes, whatever is typed here */
+function wellGpm() { const w = W(); if (!A.wellCompute || !w || !w.holes || !w.holes.length || !w.string || !w.string.length) return undefined; const { res } = A.wellCompute(); return res.ok && Number.isFinite(res.r.gpm) && res.r.gpm > 0 ? res.r.gpm : undefined; }
 function getWellGeom() {
   const w = W();
   if (!A.wellCompute || !w || !w.holes || !w.holes.length || !w.string || !w.string.length) return null;
@@ -2915,6 +2932,7 @@ function inputsCard() {
   const tvdStr = w && w.tvd != null ? w.tvd : '';
   const mdWell = geom || (well && !well.error ? well : null);
   const mdText = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
+  const wf = wellGpm(), qAuto = !filled(h.q) && wf !== undefined;
   const wellQ = well && !well.error && Number.isFinite(well.gpm) ? U('flow', well.gpm, 1) + ' from pump rate' : 'enter ' + uL('flow') + ' or set pump rate on Well screen';
   const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
@@ -2931,7 +2949,9 @@ function inputsCard() {
     (i.mwAuto ? line('Mud weight', U('density', num(i.mw), 2), 'hydMw') : hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) })) +
     line('Measured depth (from Well)', mdText, 'hydMdText') +
     line('TVD at TD (from Well)', tvdN !== undefined ? U('length', tvdN, 0) + ' TVD' : 'not set (enter on Well and volumes)', 'hydTvdText') +
-    hydInp('q', h.q, 'Flow rate override, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ }) +
+    (qAuto ? line('Flow rate (from Well)', U('flow', wf, 1), 'hydQ') + '<div class="btns"><button class="btn btn-2 sm" data-hact="typeq">Type another flow rate</button></div>' :
+    (wf !== undefined ? '<div class="btns"><button class="btn btn-2 sm" data-hact="useq">Use ' + U('flow', wf, 1) + ' from Well</button></div>' : '<div class="note">Enter the flow rate or the pump strokes on Well and volumes and it appears here by itself.</div>') +
+    hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law)</h2>' +
       (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + '</div></div>' :
@@ -3276,6 +3296,8 @@ function onClick(ev) {
   if (a === 'save') { saveHyd(); A.persist(); A.render(); }
   else if (a === 'saveswab') { saveSwab(); A.persist(); A.render(); }
   else if (a === 'usenozzles') { H().nozzles = t.dataset.noz || ''; touch(); A.render(); }
+  else if (a === 'typeq') { H().q = String(parseFloat(wellGpm().toPrecision(6))); touch(); A.render(); const e = document.querySelector('[data-h="q"]'); if (e) { e.focus(); e.select(); } }
+  else if (a === 'useq') { H().q = ''; touch(); A.render(); }
   else if (a === 'usetest') { useTest(); touch(); A.render(); }
   else if (a === 'typetest') { typeTest(); touch(); A.render(); }
   else if (a === 'useshoe') { H().shoeMD = ''; H().shoeTVD = ''; touch(); A.render(); }
@@ -3916,17 +3938,27 @@ function sampleWarnHTML() {
   if (o === undefined || w === undefined || s === undefined) return '';
   const sum = o + w + s; return Math.abs(sum - 100) > 2 ? warnBox('Retort sum is ' + fmt(sum, 0) + '% (oil ' + fmt(o, 0) + ', water ' + fmt(w, 0) + ', solids ' + fmt(s, 0) + '). The tolerance is 2%. Recheck the readings before running solids analysis.') : '<div class="okb"><span class="ic">✓</span><span>Retort sum is ' + fmt(sum, 0) + '%.</span></div>';
 }
+/* PV = R600 - R300 and YP = R300 - PV, written into their own boxes while the readings are typed.
+   all = false (when a form is opened) fills empty boxes only, so a value saved earlier is not replaced. */
+function fillPV(all) {
+  const a = val('s.r600'), b = val('s.r300'), good = a != null && b != null && a >= b, out = { 's.PV': a - b, 's.YP': 2 * b - a };
+  Object.keys(out).forEach((id) => {
+    if (good && (all || val(id) == null)) setValue(id, parseFloat(out[id].toPrecision(8)), DF.UNITS[FIELDS[id].q].canon);
+    else if (!good && all && S.pvAuto) { onInput(id, ''); commit(id); }
+    const el = document.querySelector('[data-reg="' + id + '"]'); if (el && all) el.value = entry(id).text;
+  });
+  if (good) S.pvAuto = true; else if (all) S.pvAuto = false;
+}
 function sampleFannHTML() {
   const r600 = val('s.r600'), r300 = val('s.r300'), r6 = val('s.r6'), r3 = val('s.r3');
-  const bits = [];
+  const bits = []; let bad = r600 != null && r300 != null && r600 < r300 ? 'The 600 reading is lower than the 300 reading. Check both.' : '';
   if (r600 != null && r300 != null && r600 > r300) {
     const pv = r600 - r300, yp = r300 - pv, av = r600 / 2;
-    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + U('yp', yp, 1) + ', AV ' + fmt(av, 1) + ' cP');
+    bits.push('PV ' + fmt(pv, 1) + ' cP, YP ' + U('yp', yp, 1) + ', AV ' + fmt(av, 1) + ' cP'); if (yp < 0) bad = 'YP is below zero. Check the 600 and 300 readings.';
   }
   if (r6 != null && r3 != null) bits.push('LSYP (2·Θ3−Θ6) ' + U('yp', 2 * r3 - r6, 1));
-  if (!bits.length) return '';
-  return '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b>' +
-    (r600 != null && r300 != null && r600 > r300 ? ' <button class="link" data-act="fann2pvyp">Fill PV & YP</button>' : '') + '</span></div>';
+  const w = bad ? warnBox(bad) : ''; if (!bits.length) return w;
+  return w + '<div class="info"><span class="ic">i</span><span>Derived from 6-speed Fann: <b>' + esc(bits.join(' · ')) + '</b></span></div>';
 }
 function sampleLimeHTML() {
   const pm = val('s.Pm'), pf = val('s.Pf'), w = val('s.water');
@@ -3942,6 +3974,7 @@ function sampleLimeHTML() {
   return '';
 }
 function sampleScreen() {
+  fillPV(false);
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
   const obm = S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic';
@@ -3949,7 +3982,7 @@ function sampleScreen() {
       '<div class="note">Age counts from this time. A warning shows after ' + fmt(val('age.warn') || 12, 0) + ' hr and a strong warning after ' + fmt(val('age.strong') || 24, 0) + ' hr.</div></div>' +
       '<div class="two">' + field('s.depth', 'Depth (MD)') + field('s.temp', 'Test temperature') + '</div>' + why('Mud weight and rheology change with temperature. Without a test temperature the app warns, because surface weight is not downhole density.')) +
     card('Mud weight, viscosity & 6-speed Fann', '<div class="two">' + field('s.MW') + field('s.fv', 'Funnel viscosity') + '</div>' +
-      '<div class="cap">Hydraulics and ECD takes the mud weight and Fann readings from the latest saved Mud Test.</div>' +
+      '<div class="cap">Hydraulics and ECD takes the mud weight and Fann readings from the latest saved Mud Test. PV and YP are filled for you from the 600 and 300 readings.</div>' +
       '<div class="two">' + field('s.r600', 'Θ600 (600 rpm)') + field('s.r300', 'Θ300 (300 rpm)') + field('s.r200', 'Θ200 (200 rpm)') + field('s.r100', 'Θ100 (100 rpm)') + field('s.r6', 'Θ6 (6 rpm)') + field('s.r3', 'Θ3 (3 rpm)') + '</div>' +
       '<div id="sampleFann">' + sampleFannHTML() + '</div>' +
       '<div class="two">' + field('s.PV') + field('s.YP') + field('s.g10s') + field('s.g10m') + field('s.g30m') + field('s.MBT') + '</div>' +
@@ -4245,9 +4278,6 @@ function onClick(ev) {
   } else if (a === 'consample') {
     const s = S.job.samples[S.job.samples.length - 1], map = { cement: { Pm: 'con.Pm', Pf: 'con.Pf' }, gypsum: { Ca: 'con.Ca' }, carbonate: { pH: 'con.pH' } }[S.conType] || {};
     if (s) { Object.entries(Object.assign({ water: 'con.water' }, map)).forEach(([k, id]) => { const f = s.fields[k]; if (f && Number.isFinite(f.v)) setValue(id, f.v, DF.UNITS[FIELDS[id].q].canon || undefined); else { onInput(id, ''); commit(id); } }); S.conSampleId = s.id; }
-  } else if (a === 'fann2pvyp') {
-    const r6 = val('s.r600'), r3 = val('s.r300');
-    if (r6 != null && r3 != null && r6 > r3) { setValue('s.PV', r6 - r3, 'cP'); setValue('s.YP', r3 - (r6 - r3), 'lb/100 ft²'); }
   }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
@@ -4279,7 +4309,7 @@ function syncOtherBag(id) {
 }
 function onInputEv(ev) {
   const t = ev.target;
-  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
+  if (t.dataset.reg) { onInput(t.dataset.reg, t.value); syncOtherBag(t.dataset.reg); if (S.screen === 'sample') { if (t.dataset.reg === 's.r600' || t.dataset.reg === 's.r300') fillPV(true); $('#sampleWarn').innerHTML = sampleWarnHTML(); const s = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0); $('#retortSum').textContent = s ? fmt(s, 0) + ' %' : '—'; const sf = $('#sampleFann'); if (sf) sf.innerHTML = sampleFannHTML(); const sl = $('#sampleLime'); if (sl) sl.innerHTML = sampleLimeHTML(); } else renderResultsPanel(); if (S.answerFor) { const fb = $('#ansFb'); } }
   else if (t.dataset.jl) { S.job.label = t.value; touch(); }
   else if (t.dataset.stime) { S.sampleTime = t.value; }
   else if (t.dataset.ans) { S.answer = t.value; render(); const n = $('#ans'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }

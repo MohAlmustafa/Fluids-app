@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.9.0
+DRILLING FLUIDS APP, version 0.9.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.9.1 (Less typing)
+- Mud Test: PV and YP fill themselves from the 600 and 300 readings. A warning shows if the readings are the wrong way round or YP is below zero. PV and YP saved in older tests are not replaced.
+- Well and volumes: the pump rate can be typed as strokes per minute or as a flow rate. Hydraulics and ECD takes the flow rate from there; "Type another flow rate" is there when needed.
+- No calculation changed. Bumped service worker cache to dfapp-v0.9.1.
 
 CHANGES IN 0.9.0 (Fixes from the user's test run)
 - Hydraulics and ECD takes the mud weight and Fann readings from the latest Mud Test, and the depth, TVD and casing shoe from Well and volumes. Nothing is typed twice. "Type other values" is there when needed; typed values always win.

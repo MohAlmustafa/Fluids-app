@@ -93,6 +93,8 @@ function getWellInfo() {
   const { res } = A.wellCompute({ ignorePump: hasQOverride });
   return res.ok ? res.r : { error: res.errors[0] || 'Check incomplete fields on Well and volumes.' };
 }
+/* flow rate of the pump on Well and volumes, whatever is typed here */
+function wellGpm() { const w = W(); if (!A.wellCompute || !w || !w.holes || !w.holes.length || !w.string || !w.string.length) return undefined; const { res } = A.wellCompute(); return res.ok && Number.isFinite(res.r.gpm) && res.r.gpm > 0 ? res.r.gpm : undefined; }
 function getWellGeom() {
   const w = W();
   if (!A.wellCompute || !w || !w.holes || !w.holes.length || !w.string || !w.string.length) return null;
@@ -180,6 +182,7 @@ function inputsCard() {
   const tvdStr = w && w.tvd != null ? w.tvd : '';
   const mdWell = geom || (well && !well.error ? well : null);
   const mdText = mdWell ? U('length', mdWell.TD, 0) + ' MD' : 'not set (enter on Well and volumes)';
+  const wf = wellGpm(), qAuto = !filled(h.q) && wf !== undefined;
   const wellQ = well && !well.error && Number.isFinite(well.gpm) ? U('flow', well.gpm, 1) + ' from pump rate' : 'enter ' + uL('flow') + ' or set pump rate on Well screen';
   const bitPh = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
   const cdStd = !Number.isFinite(num(h.cd)) || Math.abs(num(h.cd) - 0.95) < 1e-9;
@@ -196,7 +199,9 @@ function inputsCard() {
     (i.mwAuto ? line('Mud weight', U('density', num(i.mw), 2), 'hydMw') : hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) })) +
     line('Measured depth (from Well)', mdText, 'hydMdText') +
     line('TVD at TD (from Well)', tvdN !== undefined ? U('length', tvdN, 0) + ' TVD' : 'not set (enter on Well and volumes)', 'hydTvdText') +
-    hydInp('q', h.q, 'Flow rate override, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ }) +
+    (qAuto ? line('Flow rate (from Well)', U('flow', wf, 1), 'hydQ') + '<div class="btns"><button class="btn btn-2 sm" data-hact="typeq">Type another flow rate</button></div>' :
+    (wf !== undefined ? '<div class="btns"><button class="btn btn-2 sm" data-hact="useq">Use ' + U('flow', wf, 1) + ' from Well</button></div>' : '<div class="note">Enter the flow rate or the pump strokes on Well and volumes and it appears here by itself.</div>') +
+    hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law)</h2>' +
       (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + '</div></div>' :
@@ -541,6 +546,8 @@ function onClick(ev) {
   if (a === 'save') { saveHyd(); A.persist(); A.render(); }
   else if (a === 'saveswab') { saveSwab(); A.persist(); A.render(); }
   else if (a === 'usenozzles') { H().nozzles = t.dataset.noz || ''; touch(); A.render(); }
+  else if (a === 'typeq') { H().q = String(parseFloat(wellGpm().toPrecision(6))); touch(); A.render(); const e = document.querySelector('[data-h="q"]'); if (e) { e.focus(); e.select(); } }
+  else if (a === 'useq') { H().q = ''; touch(); A.render(); }
   else if (a === 'usetest') { useTest(); touch(); A.render(); }
   else if (a === 'typetest') { typeTest(); touch(); A.render(); }
   else if (a === 'useshoe') { H().shoeMD = ''; H().shoeTVD = ''; touch(); A.render(); }

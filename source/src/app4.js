@@ -3,7 +3,7 @@
 'use strict';
 const A = window.DFA;
 const { S, esc, fmt, parseNum, touch } = A;
-const { U, N, uL, unitOf, raw, show, store } = A.U;
+const { U, N, uL, unitOf, raw, eg, show, store } = A.U;
 const P = DF.PIPE;
 const SAFE = 'Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures, equipment limits and responsible drilling personnel.';
 const KINDS = {
@@ -155,12 +155,19 @@ function pumpCheckHTML() {
   }
   return h;
 }
+/* flow rate box: another way to type the pump rate. Only strokes per minute are stored. */
+function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput({ mode: 'calc', liner: num(p.liner), stroke: num(p.stroke), eff: num(p.eff) }), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
+function wellFlow() { const v = stroke(), n = num(W().spm); return v && n > 0 ? String(v * 42 * n) : ''; }
+function flowText() { const t = Number(show('flow', wellFlow())); return t > 0 ? String(parseFloat(t.toPrecision(5))) : ''; }
+const spmText = () => { const n = num(W().spm); return Number.isFinite(n) && String(W().spm).length > 6 ? String(parseFloat(n.toPrecision(5))) : (W().spm || ''); }; /* a rate worked out from the flow is long; show it short */
+function flowNote() { return stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
   const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
     : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
-  return '<div class="card"><h2>Pump and rate</h2>' + mode + body + inp('spm', w.spm, 'Pump rate, strokes per minute', { badge: badge('F') }) + '</div>';
+  return '<div class="card"><h2>Pump and rate</h2>' + mode + body + '<div class="two">' + inp('spm', spmText(), 'Pump rate, strokes per minute', { badge: badge('F') }) +
+    '<div class="fld"><label class="lab" for="wFlow">Flow rate, ' + uL('flow') + ' ' + badge('F') + '</label><div class="row"><input class="inp" id="wFlow" data-wflow="1" data-q="flow" inputmode="decimal" autocomplete="off" value="' + esc(flowText()) + '" placeholder="' + eg('flow', 400) + '"></div></div></div><div class="cap" id="wFlowNote">' + flowNote() + '</div></div>';
 }
 function surfaceCard() {
   const w = W(), s = w.surface;
@@ -293,6 +300,8 @@ function opResults() {
 }
 function refresh() {
   const a = document.getElementById('wellResults'); if (a) a.innerHTML = resultsHTML();
+  const fl = document.getElementById('wFlow'); if (fl && fl !== document.activeElement) fl.value = flowText();
+  const fn = document.getElementById('wFlowNote'); if (fn) fn.textContent = flowNote();
   const pc = document.getElementById('pumpCheck'); if (pc) pc.innerHTML = pumpCheckHTML();
   const o = opResults(), t = document.getElementById('wellTrip'), s = document.getElementById('wellSpot'); if (t) t.innerHTML = o.trip; if (s) s.innerHTML = o.spot;
 }
@@ -304,7 +313,7 @@ function saveWell() {
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
   input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + raw('dia', c.od) + ', ID ' + raw('dia', c.id) + ' ' + uL('dia') + ', ' + raw('length', c.len) + ' ' + uL('length') + ', source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + raw('dia', c.tj.od) + ' ID ' + raw('dia', c.tj.id) + ' ' + uL('dia') + ', TJ ' + raw('length', c.tj.len) + ' per ' + raw('length', c.tj.joint) + ' ' + uL('length') + ' joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
-  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + w.spm + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
+  add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + spmText() + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
   add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
   if (w.tvd) add('w.tvd', 'TVD at TD', show('length', w.tvd) + ' ' + uL('length'), 'F');
@@ -322,7 +331,13 @@ function setPath(path, v) {
   o[p[p.length - 1]] = v;
 }
 function onInput(ev) {
-  const t = ev.target; if (!t.dataset || t.dataset.w === undefined) return;
+  const t = ev.target; if (!t.dataset) return;
+  if (t.dataset.wflow !== undefined) {
+    const v = stroke(), g = num(store('flow', t.value)); W().spm = v && g > 0 ? String(parseFloat((g / 42 / v).toPrecision(9))) : '';
+    const s = document.querySelector('[data-w="spm"]'); if (s) s.value = spmText();
+    touch(); refresh(); return;
+  }
+  if (t.dataset.w === undefined) return;
   setPath(t.dataset.w, store(t.dataset.q, t.value)); touch(); refresh();
 }
 function fillFromTable(group, row) {

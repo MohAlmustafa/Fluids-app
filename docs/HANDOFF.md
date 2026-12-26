@@ -1,7 +1,7 @@
-# Drilling Fluids App — Handoff (v0.9.0)
+# Drilling Fluids App — Handoff (v0.9.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.9.0** (from the user's test findings; check `main` to see whether it is published). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.9.1** (0.9.0 is published; check `main` to see whether 0.9.1 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
@@ -28,6 +28,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - **v0.9.0 (26 Dec 2026), user's test findings.** User rules for the screens: no mention of the M-I manual in any visible text, message or export (code comments and `tableVersions` in records keep the source); no C badge; no status chips row (only "Not saved" when saving fails); "Mud Test", never "Mud sample"; bottom tabs are Job, Mud Test, Well, ECD, Solids, Results, Other tools (`TOOLS` in `app3.js`).
 - v0.9.0 values typed once: `A.hydIn()` in `app5.js` gives the mud weight, Fann readings and casing shoe to use. A typed value in `job.hyd` wins; otherwise the latest Mud Test and Well are used. Rheology is taken as one group. Always read these through `A.hydIn()`, never from `job.hyd`, and never write the automatic values into `job.hyd`. New records carry `linked` (values used), which `isStale` compares; older records have none and behave as before. `job.well.shoeTVD` is optional and stored only when typed; never estimate it in a deviated well.
 - v0.9.0 Learning: the switch and practice screens have no entry point. The code, the `practice` stores and the import guard stay so that no stored job is lost. The user wants a new Learning section (short videos, notes, lectures, maths, graphs): agree the content first. After that, the design change comes last.
+- v0.9.1 (user request): `fillPV()` in `app3.js` writes PV and YP from the 600 and 300 readings while they are typed, and only fills empty boxes when a form is opened. The flow rate box on Well (`data-wflow`) is only another way to type `well.spm`; the flow rate itself is never stored. ECD shows the Well flow rate unless `job.hyd.q` is typed.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -41,7 +42,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.9.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.9.1 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -60,7 +61,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.9.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.9.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
