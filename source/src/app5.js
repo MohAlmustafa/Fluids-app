@@ -51,13 +51,15 @@ function hydInp(path, v, label, extra) {
 const filled = (v) => String(v == null ? '' : v).trim() !== '';
 const RHEO = ['r600', 'r300', 'r100', 'r3'];
 function fromTest() {
-  const L = S.job.samples || [], s = L[L.length - 1]; if (!s) return null;
+  const s = A.latestTest(); if (!s) return null;
   const f = s.fields || {}, g = (k) => (f[k] && Number.isFinite(f[k].v) ? f[k].v : undefined), t = (v) => (v === undefined ? '' : String(parseFloat(v.toPrecision(6))));
   const o = { s, mw: t(g('MW')), r600: '', r300: '', r100: '', r3: '', r6: t(g('r6')), est: false };
-  if (g('r600') !== undefined && g('r300') !== undefined) { o.r600 = t(g('r600')); o.r300 = t(g('r300')); o.r100 = t(g('r100')); o.r3 = t(g('r3') !== undefined ? g('r3') : g('g10s')); }
+  if (g('r600') !== undefined && g('r300') !== undefined) { o.r600 = t(g('r600')); o.r300 = t(g('r300')); o.r100 = t(g('r100')); o.r3 = t(g('r3') !== undefined ? g('r3') : g('g10s'));
+    /* the annular fit needs both low readings: with one missing, use R600 and R300 */
+    if ((o.r100 === '') !== (o.r3 === '')) { o.lone = o.r100 !== '' ? 'R100' : 'R3'; o.r100 = ''; o.r3 = ''; } }
   else if (g('PV') !== undefined && g('YP') !== undefined) {
     const pv = g('PV'), t300 = pv + g('YP'), t100 = t300 - (2 / 3) * pv;
-    o.r300 = t(t300); o.r600 = t(t300 + pv); o.r100 = t100 > 0 ? t(t100) : ''; o.r3 = t(g('g10s')); o.est = true;
+    o.r300 = t(t300); o.r600 = t(t300 + pv); o.r100 = t100 > 0 ? t(t100) : ''; o.r3 = t(g('g10s')); if (o.r3 === '' || o.r100 === '') { o.r100 = ''; o.r3 = ''; } o.est = true;
   }
   return o;
 }
@@ -74,14 +76,25 @@ function hydIn() {
   o.rheoAuto = !RHEO.some((k) => filled(h[k])) && !!t && t.r600 !== '';
   RHEO.forEach((k) => { o[k] = o.rheoAuto ? t[k] : h[k]; });
   o.r6 = o.rheoAuto ? t.r6 : '';
-  o.shoeAuto = !filled(h.shoeTVD) && !!sh && (!filled(h.shoeMD) || num(h.shoeMD) === num(sh.md));
+  o.shoeAuto = !h.shoeTyped && !filled(h.shoeTVD) && !!sh && (!filled(h.shoeMD) || num(h.shoeMD) === num(sh.md));
   /* the shoe check needs both depths: with no TVD it stays off and the screen says what is missing */
   o.shoeMD = o.shoeAuto ? (sh.tvd === '' ? '' : sh.md) : h.shoeMD; o.shoeTVD = o.shoeAuto ? sh.tvd : h.shoeTVD;
   return o;
 }
 /* Kept with a saved result, so that a new Mud Test marks it STALE. Only the keys the result uses. */
 const LINK_ALL = ['mw', 'r600', 'r300', 'r100', 'r3', 'r6', 'shoeMD', 'shoeTVD'];
-function linked(like) { const i = hydIn(), o = {}; (Array.isArray(like) ? like : like ? Object.keys(like) : LINK_ALL).forEach((k) => { o[k] = i[k] || ''; }); return o; }
+function linked(like) { const i = hydIn(), o = {}; (Array.isArray(like) ? like : like ? Object.keys(like) : LINK_ALL).forEach((k) => { o[k] = k === 'toolMw' ? toolMw().v : i[k] || ''; }); return o; }
+/* Mud weight in the hole for Stuck pipe and Lost circulation: the latest Mud Test. A planned weight typed on Hydraulics and ECD is used only when there is no Mud Test. */
+function toolMw() { const t = fromTest(); return t && t.mw !== '' ? { v: t.mw, test: t } : { v: H().mw || '', test: null }; }
+/* what a card used, in words, and the warnings that go with it. typed = the value typed on that tool, or undefined */
+function mwSource(typed, where) {
+  const m = toolMw(), h = num(H().mw), v = num(m.v), d = (x) => U('density', x, 2), warns = [], differs = (a, b) => a !== undefined && b !== undefined && Math.abs(a - b) > 0.004;
+  if (typed !== undefined) return { text: 'Mud weight used: ' + d(typed) + ', typed on ' + where + '.' + (differs(typed, v) && m.test ? ' ' + testName(m.test) + ' has ' + d(v) + '.' : ''), warns };
+  if (v === undefined) return { text: '', warns };
+  if (!m.test) return { text: 'Mud weight used: ' + d(v) + ', typed on Hydraulics and ECD.', warns };
+  const age = A.ageText(m.test.s); if (age.msg) warns.push(testName(m.test) + ' ' + age.msg);
+  return { text: 'Mud weight used: ' + d(v) + ', from ' + age.txt + '.' + (differs(h, v) ? ' The ' + d(h) + ' typed on Hydraulics and ECD is not used here.' : ''), warns };
+}
 const testName = (t) => 'Mud Test ' + t.s.n;
 
 function getWellInfo() {
@@ -113,6 +126,7 @@ function effectiveBitDia(h, well) {
   if (well && well.segments && well.segments.length) return { d: well.segments[well.segments.length - 1].holeId, auto: true };
   return { d: undefined, auto: false };
 }
+const NO_SHOE = 'The shoe fracture gradient is entered, but the casing shoe check was not run: the shoe TVD is missing. Enter it on Well and volumes, or type the shoe depths here.';
 function computeHyd() {
   const h = H(), w = W(), well = getWellInfo();
   const tvd = w ? num(w.tvd) : undefined;
@@ -130,6 +144,7 @@ function computeHyd() {
     spp: num(h.spp), targetDp: num(h.targetDp),
     shoeMD: num(inn.shoeMD), shoeTVD: num(inn.shoeTVD), shoeFG: num(h.shoeFG)
   }, res = DF.hydraulicsPowerLaw(input);
+  if (res.ok && filled(h.shoeFG) && !filled(inn.shoeMD) && !filled(inn.shoeTVD)) res.warnings.unshift(NO_SHOE);
   return { res, input, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
 }
 
@@ -146,6 +161,7 @@ function computeSwabSurge() {
     porePressure_ppg: num(h.ssPP), fracGrad_ppg: num(h.ssFG),
     shoeMD: num(inn.shoeMD), shoeTVD: num(inn.shoeTVD), shoeFG: num(h.shoeFG)
   });
+  if (res.ok && filled(h.shoeFG) && !(num(inn.shoeMD) > 0 && num(inn.shoeTVD) > 0)) res.warnings.unshift(NO_SHOE);
   return { active: true, res };
 }
 function computeNozzleOpt(hyd) {
@@ -189,7 +205,7 @@ function inputsCard() {
   const i = hydIn(), t = i.test, sh = i.shoe, line = (a, b, id) => '<div class="res"><span>' + a + '</span><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(b) + '</b></div>';
   const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : 'not measured');
   const anyAuto = i.mwAuto || i.rheoAuto, canUse = t && ((!i.mwAuto && t.mw !== '') || (!i.rheoAuto && t.r600 !== ''));
-  const testBar = t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test is ' + fmt(age.h, 0) + ' hours old. Consider a fresh test.</span></div>' : '') +
+  const testBar = t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test ' + esc(age.msg) + '</span></div>' : '') +
       '<div class="btns">' + (canUse ? '<button class="btn btn-2 sm" data-hact="usetest">Use ' + testName(t) + '</button>' : '') + (anyAuto ? '<button class="btn btn-2 sm" data-hact="typetest">Type other values</button>' : '') + '</div>'
     : '<div class="note">Save a Mud Test and its mud weight and Fann readings appear here by themselves. You can also type them.</div><div class="btns"><button class="btn btn-2 sm" data-act="nav" data-screen="sample">Go to Mud Test</button></div>';
   const tvdN = num(tvdStr);
@@ -204,7 +220,7 @@ function inputsCard() {
     hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
     '<div class="card"><h2>Rheology (Power Law)</h2>' +
-      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + '</div></div>' :
+      (i.rheoAuto ? '<div id="hydRheo">' + line('R600 dial', i.r600) + line('R300 dial', i.r300) + line('R100 dial', dial(i.r100)) + line('R3 dial or initial gel', dial(i.r3)) + (i.r100 === '' ? '<div class="note" style="margin-top:8px">' + (t.lone ? (t.lone === 'R100' ? 'R100 was measured but R3 or the 10 s gel was not, so R100 is not used. ' : 'R3 or the 10 s gel was measured but R100 was not, so it is not used. ') : '') + 'The annulus uses R600 and R300. For a better annular result, enter Θ100 and Θ3 in the Mud Test.</div>' : '') + '</div></div>' :
       '<div class="note">Enter Fann dial readings R600 and R300; add R100 and R3 (or initial gel for R3) for the low-shear annular fit.</div>' +
       '<div class="two">' +
         hydInp('r600', h.r600, 'R600 dial', { badge: badge('L'), ph: 'e.g. 53' }) +
@@ -219,7 +235,7 @@ function inputsCard() {
       '</select></div><div class="cap">For kelly rigs. Top drives have no standard case (typically ' + U('length', 86, 0) + ' standpipe + ' + U('length', 86, 0) + ' hose).</div></div>' +
     '<div class="card"><h2>Casing shoe check (optional)</h2>' +
       (i.shoeAuto ? line('Shoe MD (from Well)', U('length', num(sh.md), 0), 'hydShoeMd') + line('Shoe TVD (from Well)', sh.tvd !== '' ? U('length', num(sh.tvd), 0) + (sh.auto ? ' (vertical well)' : '') : 'not set', 'hydShoeTvd') +
-        (sh.tvd === '' ? '<div class="note">This well is not vertical, or its TVD is not set. Enter the casing shoe TVD on Well and volumes to run this check.</div><div class="btns"><button class="btn btn-2 sm" data-act="nav" data-screen="well">Go to Well and volumes</button></div>' : '') :
+        (sh.tvd === '' ? '<div class="note">This well is not vertical, or its TVD is not set. Enter the casing shoe TVD on Well and volumes to run this check.</div><div class="btns"><button class="btn btn-2 sm" data-act="nav" data-screen="well">Go to Well and volumes</button></div>' : '') + '<div class="btns"><button class="btn btn-2 sm" data-hact="typeshoe">Type other shoe depths</button></div>' :
       (sh ? '<div class="btns"><button class="btn btn-2 sm" data-hact="useshoe">Use the casing shoe from Well</button></div>' : '') +
       '<div class="two">' +
         hydInp('shoeMD', h.shoeMD, 'Shoe MD, ' + uL('length'), { q: 'length', badge: badge('F'), ph: eg('length', 10786) }) +
@@ -394,7 +410,7 @@ function swabSurgeHTML() {
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
     x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
-  ss.res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button></div>';
   if (S.notice && S.notice.screen === 'swab') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
@@ -417,12 +433,12 @@ function resultsHTML() {
   }
   const x = res.r;
   const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
-  const more = res.warnings.filter((t) => !/^Quick estimate/.test(t)).length + (hasMwdOrMotor ? 1 : 0); /* the tag already says it is an estimate */
-  let h = A.hero({ label: 'ECD at ' + U('length', x.TVD, 0) + ' TVD', tag: 'Quick estimate', big: U('density', x.ECD_ppg, 3), warnings: more,
-    keys: [['Hydrostatic', U('pressure', x.hydrostatic_psi, 0)], ['Annular loss', U('pressure', x.totalAnn_psi, 2)], ['Circulating BHP', U('pressure', x.BHP_circ_psi, 1)]] }) + '<div class="card"><h2>Hydrostatic and ECD</h2>' +
+  const hero = (n) => A.hero({ label: 'ECD at ' + U('length', x.TVD, 0) + ' TVD', tag: 'Quick estimate', big: U('density', x.ECD_ppg, 3), warnings: n,
+    keys: [['Hydrostatic', U('pressure', x.hydrostatic_psi, 0)], ['Annular loss', U('pressure', x.totalAnn_psi, 2)], ['Circulating BHP', U('pressure', x.BHP_circ_psi, 1)]] });
+  let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
-  res.warnings.forEach((t) => { h += '<div class="warn' + (/^Quick estimate/.test(t) ? ' est' : '') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
@@ -445,7 +461,7 @@ function resultsHTML() {
     h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
       (learning ? '<div class="why">Power Law constants use API RP 13D. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
   }
-  return h;
+  return hero((h.match(/class="(warn|stop)"/g) || []).length) + h; /* every warning on this page, hole cleaning and swab and surge too; the fixed method notes (est) are not counted */
 }
 
 function hydScreen() {
@@ -485,7 +501,7 @@ function saveHyd() {
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'API RP 13D / M-I Ch. 5 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: U('density', x.ECD_ppg, 3), note: 'ECD at ' + U('length', x.TVD, 0) + ' TVD (quick estimate)' }, rows: summaryRows(x) },
     warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
-    linked: linked(), hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
+    linked: linked(LINK_ALL.filter((k) => k !== 'r6')), hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
   };
   S.job.calculations.push(rec); S.selCalc = rec.id; touch();
   S.notice = { screen: 'hyd', text: 'Saved to results as ' + rec.id + '. If you change the well, TVD or hydraulics inputs later, the saved result shows STALE: save it again to update.' };
@@ -551,7 +567,8 @@ function onClick(ev) {
   else if (a === 'useq') { H().q = ''; touch(); A.render(); }
   else if (a === 'usetest') { useTest(); touch(); A.render(); }
   else if (a === 'typetest') { typeTest(); touch(); A.render(); }
-  else if (a === 'useshoe') { H().shoeMD = ''; H().shoeTVD = ''; touch(); A.render(); }
+  else if (a === 'useshoe') { H().shoeMD = ''; H().shoeTVD = ''; delete H().shoeTyped; touch(); A.render(); }
+  else if (a === 'typeshoe') { const sh = hydIn().shoe; Object.assign(H(), { shoeTyped: true, shoeMD: sh.md, shoeTVD: sh.tvd }); touch(); A.render(); const e = document.querySelector('[data-h="shoeMD"]'); if (e) { e.focus(); e.select(); } }
   else if (a === 'working') { S.showWorking = !S.showWorking; A.render(); }
 }
 function onChange(ev) {
@@ -561,5 +578,5 @@ function onChange(ev) {
 document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
-A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap; A.hydIn = hydIn; A.linked = linked; A.testName = testName;
+A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap; A.hydIn = hydIn; A.toolMw = toolMw; A.mwSource = mwSource; A.linked = linked; A.testName = testName;
 })();

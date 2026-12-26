@@ -12,7 +12,7 @@ const snap = () => { const h = J(); return JSON.parse(JSON.stringify({ ls: D(), 
 const sev = () => { const d = D(); return DF.lossSeverity({ returns: d.returns, mud: d.mud, cause: d.cause, vol: num(d.vol), min: num(d.min), level: num(d.level), reserve: num(d.reserve) }); };
 function auto() {
   const w = A.wellForTools(), h = J(), s = sev(); let ecd; try { const q = A.hydCompute(); if (q.res.ok) ecd = q.res.r.ECD_ppg; } catch (e) { ecd = undefined; }
-  return { w, mw: num(A.hydIn().mw), pp: num(h.ssPP), fg: num(h.ssFG), ecd, wellTVD: S.job.well ? num(S.job.well.tvd) : undefined, conc: s.ok ? (s.r.lcm[0] + s.r.lcm[1]) / 2 : undefined, place: num(D().top) };
+  return { w, mw: num(A.toolMw().v), pp: num(h.ssPP), fg: num(h.ssFG), ecd, wellTVD: S.job.well ? num(S.job.well.tvd) : undefined, conc: s.ok ? (s.r.lcm[0] + s.r.lcm[1]) / 2 : undefined, place: num(D().top) };
 }
 const pick = (k, a) => { const n = num(D()[k]); return n === undefined && String(D()[k]).trim() === '' ? a : n; };
 function inp(k, label, o) {
@@ -63,10 +63,21 @@ function inputs(id) {
   if (id === 'gunk') return '<div class="note">For induced fractures. The slurry sets when it meets the mud at the loss zone. The mud type comes from the first card and the zone top from the LCM pill card.</div>' + two(inp('gunk', 'Slurry, ' + V, { q: 'volume', ph: eg('volume', 70), b: 'USER' }));
   return '<div class="note">Uses the zone TVD and mud weight from the Mud weight card.</div>' + two(inp('fg', 'Fracture grad., ' + W, { q: 'density', auto: a.fg, ph: 'optional', b: 'USER' }));
 }
+/* the mud weight (and ECD) a card used, shown on the card and saved with the result */
+const usesMw = (id) => id === 'zone' || id === 'sq';
+function source(id, x) {
+  if (!usesMw(id)) return { text: '', warns: [] };
+  const o = A.mwSource(num(D().mw), 'the Mud weight card'), i = A.hydIn();
+  if (id === 'zone' && x && x.ECD != null) {
+    if (Math.abs(num(i.mw) - x.MW) > 0.004) o.warns.push('The present ECD was worked out with ' + U('density', num(i.mw), 2) + ' on Hydraulics and ECD, not with the mud weight used here.');
+    if (i.rheoAuto && i.test.est) o.warns.push('The present ECD uses Fann readings estimated from PV and YP.');
+  }
+  return o;
+}
 function result(p) {
   if (!p.active()) return '';
   const q = p.run(); if (!q.ok) return q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('');
-  const x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + q.warnings.map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.mode === 'learning' || S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-lsact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'loss' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
+  const src = source(p.id, q.r), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.mode === 'learning' || S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-lsact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'loss' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
 }
 function screen() {
   const c = (id) => { const p = PARTS.find((x) => x.id === id); return '<div class="card" id="lcard_' + id + '"><h2>' + p.title + '</h2>' + inputs(id) + '<div class="col" style="flex:none;gap:12px;margin-top:4px" id="ls_' + id + '">' + result(p) + '</div></div>'; };
@@ -85,7 +96,7 @@ function save(id) {
   if (id === 'sev') { add('returns', 'Returns', name(RET, d.returns), 'F'); add('cause', 'Likely cause', d.cause ? name(CAUSE, d.cause) : 'Not known', 'USER'); } if (id === 'sev' || id === 'gunk') add('mud', 'Mud type', name(MUD, d.mud), 'F'); if (id === 'zone') add('method', 'Measured by', name(METHOD, d.method), 'F');
   USES[id].forEach((k) => { if (id === 'zone' && (d.method === 'light' ? k === 'level' : k === 'lvol' || k === 'light')) return; const f = FIELD[k], v = k in a ? pick(k, a[k]) : num(d[k]); if (Number.isFinite(v)) add(k, f[0], f[1] ? U(f[1], v, f[2]) : fmt(v, f[2]), f[3]); });
   const head = { big: p.head(x), note: p.title };
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'loss', title: 'Losses: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 14' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(['mw', 'r600', 'r300', 'r100', 'r3']), lossSnapshot: snap() });
+  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'loss', title: 'Losses: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 14' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id, x).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked((usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []).concat(id === 'zone' ? ['mw', 'r600', 'r300', 'r100', 'r3'] : [])), lossSnapshot: snap() });
   const c = S.job.calculations[S.job.calculations.length - 1]; if (id === 'pill') c.title = 'Losses: LCM pill'; S.selCalc = c.id; touch(); S.notice = { screen: 'loss', tab: id, text: 'Saved to results as ' + c.id + '.' };
 }
 const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ls === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.ls] === t.value))) return; S.job.loss = Object.assign(D(), { [t.dataset.ls]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); if (t.dataset.ls === 'method') A.render(); else refresh(t); };

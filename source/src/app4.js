@@ -157,10 +157,12 @@ function pumpCheckHTML() {
 }
 /* flow rate box: another way to type the pump rate. Only strokes per minute are stored. */
 function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput({ mode: 'calc', liner: num(p.liner), stroke: num(p.stroke), eff: num(p.eff) }), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
+/* a flow rate that was typed is kept (well.flowTyped): when the pump output changes, the strokes are worked out again */
+function keepFlow() { const w = W(), v = stroke(), g = num(w.flowTyped); if (v && g > 0) w.spm = String(parseFloat((g / 42 / v).toPrecision(9))); }
 function wellFlow() { const v = stroke(), n = num(W().spm); return v && n > 0 ? String(v * 42 * n) : ''; }
-function flowText() { const t = Number(show('flow', wellFlow())); return t > 0 ? String(parseFloat(t.toPrecision(5))) : ''; }
+function flowText() { const t = Number(show('flow', stroke() ? wellFlow() : W().flowTyped || '')); return t > 0 ? String(parseFloat(t.toPrecision(5))) : ''; }
 const spmText = () => { const n = num(W().spm); return Number.isFinite(n) && String(W().spm).length > 6 ? String(parseFloat(n.toPrecision(5))) : (W().spm || ''); }; /* a rate worked out from the flow is long; show it short */
-function flowNote() { return stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
+function flowNote() { return stroke() && W().flowTyped ? 'The flow rate you typed is kept. If the pump output changes, the strokes are calculated again. Hydraulics and ECD uses this flow rate.' : stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
 function pumpCard() {
   const w = W(), p = w.pump;
   const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
@@ -267,6 +269,7 @@ function resultsHTML() {
     summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + U('volume', x.residual, 2) + '</b></span></div>';
   x.notes.forEach((n) => { h += '<div class="note">' + esc(n) + '</div>'; });
+  { const sh = A.hydIn().shoe, td = num(w.tvd); if (sh && td > 0 && num(sh.tvd) > td + 1) h += '<div class="stop"><span class="ic">!</span><span>STOP: the casing shoe TVD (' + U('length', num(sh.tvd), 0) + ') is deeper than the TVD at TD (' + U('length', td, 0) + '). Check both depths.</span></div>'; }
   res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
@@ -333,12 +336,12 @@ function setPath(path, v) {
 function onInput(ev) {
   const t = ev.target; if (!t.dataset) return;
   if (t.dataset.wflow !== undefined) {
-    const v = stroke(), g = num(store('flow', t.value)); W().spm = v && g > 0 ? String(parseFloat((g / 42 / v).toPrecision(9))) : '';
+    const v = stroke(), g = num(store('flow', t.value)); if (g > 0) W().flowTyped = String(g); else delete W().flowTyped; W().spm = v && g > 0 ? String(parseFloat((g / 42 / v).toPrecision(9))) : '';
     const s = document.querySelector('[data-w="spm"]'); if (s) s.value = spmText();
     touch(); refresh(); return;
   }
   if (t.dataset.w === undefined) return;
-  setPath(t.dataset.w, store(t.dataset.q, t.value)); touch(); refresh();
+  setPath(t.dataset.w, store(t.dataset.q, t.value)); if (t.dataset.w === 'spm') delete W().flowTyped; else if (/^pump\./.test(t.dataset.w)) { keepFlow(); const s = document.querySelector('[data-w="spm"]'); if (s) s.value = spmText(); } touch(); refresh();
 }
 function fillFromTable(group, row) {
   if (group === 'bhaOds') {
@@ -375,7 +378,7 @@ function onClick(ev) {
   else if (a === 'delcomp') w.string.splice(i, 1);
   else if (a === 'addpit') w.surface.pits.push({ L: '', W: '', H: '', level: '' });
   else if (a === 'delpit') w.surface.pits.splice(i, 1);
-  else if (a === 'pumpmode') w.pump.mode = t.dataset.m;
+  else if (a === 'pumpmode') { w.pump.mode = t.dataset.m; keepFlow(); }
   else if (a === 'surfmode') w.surface.mode = t.dataset.m;
   else if (a === 'tj') w.tjOn = t.dataset.m === '1';
   else if (a === 'save') { saveWell(); A.persist(); }

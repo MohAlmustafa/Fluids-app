@@ -1,37 +1,19 @@
-# Drilling Fluids App — Handoff (v0.10.0)
+# Drilling Fluids App — Handoff (v0.10.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.10.0** (published 26 Dec 2026). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.10.1** (0.10.0 is published; check `main` to see whether 0.10.1 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
-## REVIEW REQUEST FOR ANTIGRAVITY (26 Dec 2026, version 0.10.0): REVIEW ONLY
-**Do not edit, create, delete, build, commit or push any file.** Claude is the only one changing the code now. Write the report in your chat; the owner gives it to Claude. The owner is a drilling fluids engineer, not a programmer: use simple words. First check that line 1 of `README.txt` says 0.10.0. If not, stop and say so.
-
-**Done since your last review (which led to 0.8.2)**
-- 0.9.0, the owner's test findings: Hydraulics and ECD takes mud weight and Fann readings from the latest Mud Test, and depth, TVD and casing shoe from Well and volumes; typed values win (`hydIn()` in `app5.js`). Stuck pipe, Losses and hole cleaning use the same values. Saved results carry `linked`, so a new Mud Test marks them STALE (`isStale` in `app2.js`). New optional Casing shoe TVD on Well: filled only in a vertical well, never guessed in a deviated one. Mud samples renamed Mud Test. Removed: lab timers, status chips, C mark, built-in tables card, manual references in visible text, old Learning mode (stored practice jobs are kept). Stuck pipe, Lost circulation, Mud math and Reference are under one tab, Other tools. Blank gaps fixed.
-- 0.9.1: Mud Test fills PV and YP from the 600 and 300 readings (`fillPV` in `app3.js`). On Well the pump rate can be typed as strokes or as flow rate; ECD uses it; only the strokes are stored.
-- 0.10.0, new design: dark and light, icons, amber card with the main result and the number of warnings below it (`hero` in `app2.js`), all colours named at the top of `style.css`.
-- No calculation was meant to change. In `core.js` only message wording changed.
-- Claude's last test run, all 0 failed: `run.js` 595, `ui.js` 217, `units.js` 975, `findings.js` 64, `design.js` 61, `upgrade.js` 486. Do not trust these alone: check the code, and check whether the tests miss something important.
-
-**Already decided by the owner, do not propose to reverse:** solids control and dilution, daily mud report, cement and spacer are cancelled; inventory is on hold; ECD uses the higher friction near the change to turbulent flow; SAPP 1.498 with 1.150 beside it; no manual references in visible text; the design and the 7 bottom tabs; no company, well, field or rig names; no data leaves the device.
-
-**Check**
-1. Safety: can ECD, swab and surge, hole cleaning, stuck pipe or losses use a wrong, old or mixed value without telling the user? Try: no Mud Test, an old one, one with only mud weight, some values typed and some automatic, editing an old Mud Test, two jobs, a deviated well, a liner, the bit off bottom, no pump output.
-2. STALE: is a saved result marked when something it used changes? Is it ever marked wrongly?
-3. Calculations: compare `core.js` with 0.8.2 (commit 7fa517e). Confirm that no formula or constant changed.
-4. Units, US and metric: is any number shown or stored in the wrong unit, above all the flow rate box, PV and YP?
-5. Saved jobs: can an old job lose data or change?
-6. Warnings: is a warning or STOP missing, hidden or hard to see in the new design?
-7. Phone use: small screens, dark and light, anything confusing or too small to tap.
-8. Privacy: any outside call, or any company, well, field or rig name.
-
-**Numbers to check by hand**
-- Weight-up: 500 bbl, 12 to 14 ppg, barite SG 4.2: 139.9 lb/bbl, 31.72 MT, 22 bags of 1.5 MT, final volume 547.5 bbl.
-- ECD: casing ID 8.681 in. 0 to 9,000 ft, pipe 5 in. OD and 4.276 in. ID to 9,000 ft, TVD 9,000 ft, 12 ppg, 400 gpm, R600 53, R300 34, R100 21, R3 8: ECD 12.428 ppg, hydrostatic 5,616 psi, annular loss 200.28 psi, circulating bottomhole pressure 5,816.3 psi. With 12.5 ppg: ECD 12.928 ppg.
-- R600 53 and R300 34: PV 19, YP 15.
-
-**Report format:** first line "safe to continue" or "fix first". Then a list, most serious first, each with: number and level (HIGH: wrong result or lost data; MEDIUM: can mislead; LOW: small), screen, file and line, exact steps with the numbers typed, what happens and what should happen, and PROVEN (you ran or calculated it) or SUSPECTED (from reading only). Then what you found correct, and what you could not check. No style preferences or new feature ideas.
+## Review of 0.10.0 by Antigravity (26 Dec 2026) and what 0.10.1 changed
+All 11 points were confirmed in the code and fixed. `tests/review.js` repeats the reviewer's steps and numbers.
+- `A.latestTest()` (app2) picks the newest Mud Test by test time. Use it everywhere, never the last item of `job.samples`.
+- `A.toolMw()` and `A.mwSource()` (app5): Stuck pipe and Lost circulation use the latest Mud Test, not a weight typed on the ECD screen. Any card that uses a mud weight must show it.
+- `linked` holds only what a result uses (`toolMw` for the tools). `isStale` reads the wider `linked` of 0.9.0 to 0.10.0 records by type.
+- `job.fill` remembers which Mud Test filled a Contamination or OWR box; records carry `fromTest`.
+- `job.well.flowTyped` keeps a typed flow rate; strokes follow it. Typing strokes removes it.
+- `job.hyd.shoeTyped` means the shoe depths are typed on the ECD screen.
+- In `core.js` only one warning was added (shoe TVD deeper than TVD at TD). No formula or constant changed.
+- Known and left: typing in another card of Stuck pipe or Lost circulation still marks saved results of that tool STALE (the snapshot covers the whole tool). This is on the safe side.
 
 ## v0.6.0 unit layer (built by Claude, 22 Dec 2026): read before editing any screen
 - `source/src/units.js` (built between app1 and app2) is the only place that decides display units. `S.prefs.units = { sys: 'us'|'hybrid', h: { quantity: unit } }`, stored per device, never in the job file.
@@ -41,7 +23,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -73,7 +55,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.10.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.10.1 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -92,7 +74,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.10.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.10.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

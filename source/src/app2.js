@@ -269,9 +269,12 @@ const TABS = {
 function sampleAge(s) { return (Date.now() - new Date(s.time).getTime()) / 3.6e6; }
 function ageText(s) {
   const h = sampleAge(s), w = val('age.warn') || 12, st = val('age.strong') || 24;
-  const txt = 'Mud Test ' + s.n + ', ' + (h < 1 ? 'under 1' : fmt(h, 0)) + ' hr old';
-  return { txt, cls: h >= st ? 'stop' : h >= w ? 'warn' : '', h };
+  if (h < -0.2) return { txt: 'Mud Test ' + s.n + ', test time in the future', cls: 'warn', h, msg: 'is dated in the future. Check its test time.' };
+  const txt = 'Mud Test ' + s.n + ', ' + (h < 1 ? 'under 1' : fmt(h, 0)) + ' hr old', cls = h >= st ? 'stop' : h >= w ? 'warn' : '';
+  return { txt, cls, h, msg: cls ? 'is ' + fmt(h, 0) + ' hours old. Consider a fresh test.' : '' };
 }
+/* the newest test by its test time, not by the order of saving; the later one saved wins a tie */
+function latestTest() { return (S.job.samples || []).reduce((b, s) => (!b || !(new Date(s.time) < new Date(b.time)) ? s : b), null); }
 function currentSample() { return S.solSample ? S.job.samples.find((x) => x.id === S.solSample.id) : null; }
 function useSample(id) {
   const s = S.job.samples.find((x) => x.id === id); if (!s) { S.solSample = null; return; }
@@ -284,7 +287,11 @@ function useSample(id) {
 function snapshot(ids) { const o = {}; ids.forEach((id) => { const e = entry(id); o[id] = { id, name: FIELDS[id].name, q: e.q, v: e.v, u: e.u, text: e.text, label: e.label, rev: e.rev }; }); return o; }
 function isStale(rec) {
   if (window.DFA.oldEcd(rec)) return true;
-  if (rec.linked && JSON.stringify(rec.linked) !== JSON.stringify(window.DFA.linked(rec.linked))) return true; /* values taken from the Mud Test and Well (0.9.0) */
+  if (rec.linked) {
+    let L = Object.assign({}, rec.linked); if (rec.hydSnapshot) delete L.r6; /* the ECD does not use R6 */
+    if ((rec.stuckSnapshot || rec.lossSnapshot) && 'mw' in L && !('toolMw' in L)) L = /force|soakPill|squeeze/.test(rec.type) ? { toolMw: L.mw } : rec.type === 'loss.zone' ? Object.assign({ toolMw: L.mw }, L) : {}; /* saved by 0.9.0 to 0.10.0: keep only what the tool uses */
+    if (JSON.stringify(L) !== JSON.stringify(window.DFA.linked(L))) return true;
+  } /* values taken from the Mud Test and Well (0.9.0) */
   if (rec.lossSnapshot) return JSON.stringify(rec.lossSnapshot) !== JSON.stringify(window.DFA.lossSnap());
   if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
@@ -292,15 +299,21 @@ function isStale(rec) {
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
+  if (rec.fromTest && Object.values(rec.fromTest).some((f) => { const s = S.job.samples.find((x) => x.id === f.id); return s && (s.fields[f.k] ? s.fields[f.k].v : null) !== f.v; })) return true;
   if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; }
   return false;
+}
+/* boxes filled from a Mud Test and not typed over since: { box: { id: test, k: field, v: value } } */
+function testLinks(tab, ids) {
+  const F = S.job.fill || {}, o = {}; if (tab === 'owr' || tab === 'contam') ids.forEach((id) => { const v = entry(id).v; if (F[id] && Number.isFinite(v) && Math.abs(v - F[id].v) <= 1e-9 * Math.max(1, Math.abs(v))) o[id] = Object.assign({}, F[id]); });
+  return Object.keys(o).length ? o : null;
 }
 function build(tab, res) {
   const T = TABS[tab];
   const ids = T.ids().concat(T.pack ? ['pack.' + (T.pack === true ? packKind() : T.pack)].filter((x) => x !== 'pack.none') : []);
   return { tab, title: T.title, type: res.type, agent: S.agent, brineSalt: S.brineSalt, formulaVersion: '1.0', mode: tab === 'mix' ? S.mixMode : (tab === 'slug' ? S.slugMode : (tab === 'pilot' ? S.pilotMode : (tab === 'contam' ? S.conType + ':' + TABS.contam.reagent() : undefined))), packKind: T.pack ? (T.pack === true ? packKind() : T.pack) : undefined, hgsMode: tab === 'solids' ? S.hgsMode : undefined,
     solSys: tab === 'solids' ? S.solSys : undefined, sampleId: tab === 'solids' && S.solSample ? S.solSample.id : null, sampleRev: tab === 'solids' && S.solSample ? S.solSample.rev : null,
-    inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.saltSource(tab === 'brine' ? S.brineSalt : saltKey()) } : {}, flaggedRows: [],
+    fromTest: testLinks(tab, ids), inputs: snapshot(ids), constants: Object.assign({}, S.job.constants), tableVersions: T.table ? { salt: DF.saltSource(tab === 'brine' ? S.brineSalt : saltKey()) } : {}, flaggedRows: [],
     results: res.r, display: (() => { const hd = T.head ? T.head(res) : null; const rows = T.rows(res); if (hd) rows.unshift([hd.note.replace(/^./, (c) => c.toUpperCase()), hd.big]); return { head: hd, rows }; })(), warnings: res.warnings, safety: res.safety || null, rounding: { note: 'Full precision stored; values are rounded only when shown.' } };
 }
 function saveCalc(tab) {
@@ -335,7 +348,7 @@ function confirmRecompute(id) {
 
 /* ---------- results panel ---------- */
 const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
-const warnBox = (t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
 function unweightedCard() {
   if (S.solSys !== 'water') return '';
   const mw = val('sol.MW'), rhoL = val('sol.rhoLGS');
@@ -390,5 +403,5 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();

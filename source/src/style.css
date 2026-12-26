@@ -72,6 +72,7 @@ select.unit{font-family:inherit;-webkit-appearance:menulist;appearance:auto;padd
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 .link{color:var(--act);text-decoration:underline;font-size:13px;font-weight:600;background:none;border:0;padding:0;font-family:inherit}
+.li .link{min-height:44px;padding:0 10px}
 /* ---- badges ---- */
 .b{display:inline-block;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.02em;border:1px solid transparent}
 .b-F{background:#DCEBFA;color:#0A4A8C}

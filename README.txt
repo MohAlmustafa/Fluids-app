@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.10.0
+DRILLING FLUIDS APP, version 0.10.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.10.1 (Fixes from an independent review)
+- Stuck pipe and Lost circulation take the mud weight from the latest Mud Test. A planned weight typed on Hydraulics and ECD no longer replaces it. Each card says which mud weight and pore pressure it used, and warns when the Mud Test is old.
+- The latest Mud Test is the one with the newest test time. The test time and the form are cleared after saving and when another job is opened. A test time in the future is refused.
+- A casing shoe TVD deeper than the TVD at TD gives a red STOP. Other shoe depths can be typed on Hydraulics and ECD. A shoe fracture gradient with no shoe TVD gives a warning.
+- PV and YP that you typed stay when you correct the 600 or 300 reading. A YP below zero is not filled in.
+- A Mud Test with PV and YP only, or with only one of the two low readings, now gives an ECD.
+- STALE: Contamination and OWR results are marked when the Mud Test values they used are edited. Results that do not use an edited value are no longer marked.
+- The amber ECD card counts the hole cleaning and swab and surge warnings too. STOP stays red on Results and bold in the PDF.
+- A flow rate typed on Well is kept when the pump output changes; the strokes are calculated again.
+- Larger Open, Delete, Edit and Use in solids buttons. No formula or constant changed. Bumped service worker cache to dfapp-v0.10.1.
 
 CHANGES IN 0.10.0 (New design)
 - New look, dark and light. One button at the top switches between them; Job setup has Light, Dark and Auto.
