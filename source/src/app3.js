@@ -11,8 +11,8 @@ const PRACTICE = [
   { id: 'p3', name: 'Solids: weighted water-based mud with salt and oil', tab: 'solids', set: { 'sol.MW': 16, 'sol.Cl': 50000, 'sol.oil': 5, 'sol.water': 63, 'sol.solids': 32, 'sol.MBT': 25, 'sol.cecDS': 19.5 }, hgs: 35.0, ans: { label: 'High-gravity solids', unit: '% v/v', get: (r) => r.r.HGS_pct, tol: 0.1 } }
 ];
 const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud Test', 'Mud Test'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
-const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes']];
-const TITLES = { tools: 'Other tools', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes'], ['learn', 'Learning', 'Lessons with pictures, graphs, calculations and a quiz']];
+const TITLES = { tools: 'Other tools', learn: 'Learning', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -33,7 +33,7 @@ function backupChip() {
   return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
 }
 /* one line drawing per screen, 24 x 24 */
-const ICONS = { job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
+const ICONS = { learn: 'M12 6C10 4 7 4 3 4.500V19c4-.5 7 0 9 2 2-2 5-2.500 9-2V4.500C17 4 14 4 12 6zM12 6v15', job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
   moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19' };
 const icon = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
 function shell(body) {
@@ -304,8 +304,8 @@ function resultsScreen() {
 /* ---------- render ---------- */
 function render() {
   const keepScroll = window.scrollY;
-  const body = { tools: toolsScreen, job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
-  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh();
+  const body = { tools: toolsScreen, job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, learn: A.learnScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
+  $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh(); if (S.screen === 'learn') A.learnAfter();
 }
 function $(s) { return document.querySelector(s); }
 function renderResultsPanel() {

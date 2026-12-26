@@ -334,7 +334,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
   await page.click('.rail [data-screen="results"]'); r = await text('.main'); ok('persisted calcs', r.includes('Weight-up with barite') && r.includes('Solids analysis'), r.slice(0,300));
   await page.click('.rail [data-screen="job"]'); ok('persisted label', (await page.inputValue('#jobLabel')) === 'JOB-0417', await page.inputValue('#jobLabel'));
   // Learning screens are gone until the new section is built; a practice file must still never enter a real job
-  ok('no learning switch', (await page.$('[data-act="mode"]')) === null && !/Learning|Practice|PRACTICE/.test(await text('.app')));
+  ok('no learning switch', (await page.$('[data-act="mode"]')) === null && !/Practice|PRACTICE/.test(await text('.app')));
   const pobj = await D.sealJob(Object.assign(JSON.parse(JSON.stringify(obj)), { workspace: 'practice', label: 'PRACTICE-1' }));
   // Import guards
   const realPath = path.join(TMP, 'real.dfjob.json'), tamPath = path.join(TMP, 'tam.dfjob.json'), pracPath = path.join(TMP, 'practice.dfjob.json');

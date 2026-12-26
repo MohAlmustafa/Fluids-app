@@ -1,8 +1,16 @@
-# Drilling Fluids App — Handoff (v0.10.2)
+# Drilling Fluids App — Handoff (v0.11.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.10.2** (published 26 Dec 2026). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.11.0** (0.10.2 is published; check `main` to see whether 0.11.0 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
+
+## v0.11.0 Learning (first lesson)
+- `source/src/app10.js`, screen key `learn`, tile under Other tools. `LESSONS` is plain data: pages (`t` title, `pic` drawing, `b` points, `x` warning, `go` link to a screen), `quiz`, `videos`. `CALCS` holds the calculations. Add a lesson by adding data; the graphs and calculations are still those of lesson 1 and must move into the lesson when lesson 2 needs its own.
+- The text follows the owner's own slides, reworded. The drawings are made in code: do not copy pictures from the slides (their source is unknown and the repository is public).
+- Two slides were corrected: slip velocity = annular velocity minus cutting velocity; the pressure pushes fluid into the formation, not the wellbore.
+- `videos: []` is empty: a video card appears when there is a `{ name, url }`. Links open outside the app because the security policy blocks outside content.
+- It must never read or change a job. Progress is in `S.prefs.learn`. It uses the engine's 0.052 and 24.48. Units are oilfield units only.
+- Inputs use `data-lrn`, `data-la` and `data-rng`. Chart colours are `--c1` to `--c3` (checked for colour blindness).
 
 ## Second review by Antigravity (0.10.1, 26 Dec 2026) and what 0.10.2 changed
 All 6 points were confirmed in the code and fixed, then the same kinds of fault were searched for everywhere. `tests/review.js` repeats the points (b1 to b6) and the extra ones (c1 to c3).
@@ -33,7 +41,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/learn.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -51,7 +59,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - v0.9.0 Learning: the switch and practice screens have no entry point. The code, the `practice` stores and the import guard stay so that no stored job is lost. The user wants a new Learning section (short videos, notes, lectures, maths, graphs): agree the content first. After that, the design change comes last.
 - v0.9.1 (user request): `fillPV()` in `app3.js` writes PV and YP from the 600 and 300 readings while they are typed, and only fills empty boxes when a form is opened. The flow rate box on Well (`data-wflow`) is only another way to type `well.spm`; the flow rate itself is never stored. ECD shows the Well flow rate unless `job.hyd.q` is typed.
 - **v0.10.0 design (approved by the user from pictures).** All colours are variables at the top of `style.css` (light and dark); never write a colour in a rule. `A.hero()` in `app2.js` draws the amber result card; its values come from the same rows as the list below. On a phone `.body>.col` uses `display:contents` so the card can come first. `ICONS` and `icon()` are in `app3.js`. `tests/design.js` checks the numbers, contrast (at least 4.5) and fit on every screen. `style.base.css` is not used by the build.
-- Next: the new Learning section. The user wants it after the design. Agree the topics and who supplies videos and notes first.
+- Next: more lessons, one at a time. The user chooses the topic and sends slides or notes.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -65,7 +73,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.10.2 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.11.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -84,7 +92,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.10.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.11.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

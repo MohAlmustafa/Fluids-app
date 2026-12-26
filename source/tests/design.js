@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), path = require('path');
 const URL_ = 'file://' + path.resolve(__dirname, '../../index.html');
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, x === undefined ? '' : String(x).slice(0, 500)); } };
-const SCREENS = ['job', 'sample', 'well', 'hyd', 'solids', 'results', 'tools', 'mud', 'hole', 'loss', 'ref'];
+const SCREENS = ['job', 'sample', 'well', 'hyd', 'solids', 'results', 'tools', 'mud', 'hole', 'loss', 'ref', 'learn'];
 /* smallest contrast of any text against the nearest filled background */
 const CONTRAST = () => { const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number), lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }, out = [];
   document.querySelectorAll('.app *').forEach((e) => { if (e.closest('svg,select') || !e.offsetParent || e.disabled || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) return; let o = 1; for (let q = e; q; q = q.parentElement) o *= Number(getComputedStyle(q).opacity); if (o < 0.95) return;

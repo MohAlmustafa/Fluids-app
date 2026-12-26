@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.10.2
+DRILLING FLUIDS APP, version 0.11.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.11.0 (Learning)
+- New Learning section under Other tools. First lesson: Functions of drilling fluids.
+- 13 short pages with drawings (one moves), 2 graphs with sliders, 4 calculations with a worked example and new numbers to try, and a quiz of 10 questions.
+- Works without internet. It never reads or changes a job. Pages read and the best quiz result are kept on the device.
+- No formula or constant of the calculations changed. Bumped service worker cache to dfapp-v0.11.0.
 
 CHANGES IN 0.10.2 (Fixes from the second independent review)
 - The Mud Test form is now empty after saving a new test, so no reading of the last test can be saved with the next one.

@@ -59,7 +59,7 @@ const WELL = { tvd: '9000', holes: [{ type: 'casing', sel: 'custom', id: '8.681'
 
   /* wording, on every screen, tab and export */
   const bad = await p.evaluate(() => { const A = window.DFA, S = A.S, out = [], look = (n) => { const e = document.querySelector('.app'), x = e.textContent + ' ' + [...e.querySelectorAll('[title],[placeholder]')].map((q) => (q.title || '') + ' ' + (q.placeholder || '')).join(' ');
-      const m = x.match(/.{0,40}(M-I\b|[Mm]anual\b|Table \d|Built-in tables|Offline ready|Saved on this device|Mud sample|Lab timer|Use a code, not|Learning|undefined|NaN).{0,40}/); if (m) out.push(n + ': ' + m[0]); if (e.querySelector('.b-C')) out.push(n + ': C badge'); };
+      const m = x.match(/.{0,40}(M-I\b|[Mm]anual\b|Table \d|Built-in tables|Offline ready|Saved on this device|Mud sample|Lab timer|Use a code, not|Learning mode|undefined|NaN).{0,40}/); if (m) out.push(n + ': ' + m[0]); if (e.querySelector('.b-C')) out.push(n + ': C badge'); };
     ['job', 'sample', 'well', 'hyd', 'solids', 'results', 'tools', 'hole', 'loss', 'ref'].forEach((s) => { S.screen = s; A.render(); look(s); });
     S.screen = 'ref'; A.render(); const sel = document.querySelector('#refSalt'); [...sel.options].map((o) => o.value).forEach((v) => { const q = document.querySelector('#refSalt'); q.value = v; q.dispatchEvent(new Event('change', { bubbles: true })); look('ref ' + v); });
     S.screen = 'mud'; ['weightUp', 'dump', 'dilution', 'mix', 'brine', 'slug', 'owr', 'contam', 'pilot'].forEach((tab) => { S.tab = tab; [false, true].forEach((w) => { S.showWorking = w; ['cement', 'gypsum', 'carbonate', 'magnesium', 'h2s'].forEach((ct) => { S.conType = ct; if (ct !== 'cement' && tab !== 'contam') return; A.render(); look(tab + ' ' + ct); }); }); });
@@ -72,7 +72,7 @@ const WELL = { tvd: '9000', holes: [{ type: 'casing', sel: 'custom', id: '8.681'
 
   /* bottom tabs */
   const tabs = await p.$$eval('.tabs .tab', (e) => e.map((x) => x.textContent)); ok('bottom tabs', tabs.join() === 'Job,Mud Test,Well,ECD,Solids,Results,Other tools', tabs.join());
-  await p.click('.tabs [data-screen="tools"]'); ok('other tools list', (await p.$$eval('.tool b', (e) => e.map((x) => x.textContent).join())) === 'Mud math,Stuck pipe,Lost circulation,Reference & units');
+  await p.click('.tabs [data-screen="tools"]'); ok('other tools list', (await p.$$eval('.tool b', (e) => e.map((x) => x.textContent).join())) === 'Mud math,Stuck pipe,Lost circulation,Reference & units,Learning');
   for (const s of ['mud', 'hole', 'loss', 'ref']) { await p.click('.tabs [data-screen="tools"]'); await p.click('.tool[data-screen="' + s + '"]'); ok('opens ' + s + ', tab lit', (await p.evaluate(() => window.DFA.S.screen)) === s && (await p.getAttribute('.tabs [data-screen="tools"]', 'class')).includes('on')); }
   for (const w of [390, 360, 320]) { await p.setViewportSize({ width: w, height: 800 }); for (const s of ['tools', 'hyd', 'sample']) { await go(s); ok('fits ' + w + ' ' + s, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.tabs .tab')].every((e) => e.scrollWidth <= e.clientWidth + 1))); } } await p.setViewportSize({ width: 390, height: 844 });
 
