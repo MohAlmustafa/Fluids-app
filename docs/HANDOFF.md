@@ -12,7 +12,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js` (0 failed).
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
