@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.14.0
+DRILLING FLUIDS APP, version 0.14.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.14.1 (Learning, small corrections)
+- Graphs and calculations of the same lesson now give the same number: corrosion ring, production with skin, annular velocity.
+- Solids control: settling times of the finest particles corrected. Contamination: soda ash is not used for cement.
+- No formula or constant of the calculations changed. Bumped service worker cache to dfapp-v0.14.1.
 
 CHANGES IN 0.14.0 (Learning, lessons 12 to 17)
 - Six new lessons: Mud contamination, Lost circulation, Corrosion, Solids control, Hole cleaning, Formation damage and drill-in fluids. All 17 lessons are now in the app.
