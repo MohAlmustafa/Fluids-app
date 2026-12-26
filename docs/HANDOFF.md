@@ -1,26 +1,15 @@
-# Drilling Fluids App — Handoff (v0.14.1)
+# Drilling Fluids App — Handoff (v0.14.2)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.14.1** (0.14.0 is published; check `main` to see whether 0.14.1 is). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.14.2** (0.14.1 is published; check `main` to see whether 0.14.2 is). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
-## FOR ANTIGRAVITY: please check version 0.14.1 (read only)
-**Rules.** Read and report only. Do not change, build, commit or push any file: Claude is the only one who edits now. No company, well, field or rig names in the report.
-
-**What is new since your last review (0.10.1):** 0.10.2 fixed your 6 points. 0.11.0 to 0.14.1 added the Learning section with 17 lessons (152 pages, 34 graphs, 57 calculations, 170 questions). `core.js` has not changed since 0.10.2.
-
-**Please check:**
-1. Your 11 points on 0.10.0 and your 6 points on 0.10.1 (sections below): are they still fixed?
-2. Run the tests: `cd source/tests`, then `node learn.js`, `review.js`, `run.js`, `ui.js`, `units.js`, `findings.js`, `design.js`, `upgrade.js`. All must end with `0 failed`.
-3. Read the lessons as a drilling fluids engineer: `source/src/app10.js` (lesson 1), `app11.js` (2 to 6), `app12.js` (7 to 11), `app13.js` (12 to 14), `app14.js` (15 to 17). Look for wrong facts, wrong formulas or units, wrong quiz answers, text that disagrees with a tool of the app.
-4. Do a graph and a calculation of the same lesson give the same number for the same input?
-5. Open the app on a phone size screen, light and dark: text cut off, buttons that do nothing, pages that do not open.
-6. Learning must never change a job. Save a job, use Learning, open the job again.
-7. Does the app open without internet after the first visit?
-
-**Do not report these, they are on purpose:** the differences from the slides listed under each version below; oilfield units only in Learning; empty `videos`; no solids control, dilution, daily report or cement tool (the owner cancelled them); inventory on hold; the known limits in section 4.
-
-**Report each finding like this:** number; how serious (high, medium, low); screen or lesson and page; exact steps with the numbers typed; what the app shows; what it should show and why (source); file and line. Say clearly which points you ran and which you only read in the code. If you find nothing for a point, write "checked, no fault found".
+## Third review by Antigravity (0.14.1, 26 Dec 2026) and what 0.14.2 changed
+The review ran the app in Chrome and read the Node wrappers. The 17 older points are still fixed. Four new points, all confirmed and fixed; text only, no formula or constant changed. `tests/review.js` repeats them (d1 to d4).
+- d1: lesson 13 uses field limits (25/100 and 10/30 bbl/hr), the Lost circulation tool 10 and 500 bbl/hr for both muds. Both are kept on purpose and both now say so. The LCM pill warning above 30 lb/bbl means ordinary LCM and names special mixed pills of 50 to 100 lb/bbl (text in `lcmPill`, core.js).
+- d2: overbalance x area is the force to the wall; times friction it is the pull. Lesson 11 now asks for the pull.
+- d3: lessons 7, 8 and 13 use the rig values 8.33 and 35 ppg; the tools use 8.345. The cards say so.
+- d4: HOSTING.md no longer waits for "Offline ready" and does not name the manual.
 
 ## v0.14.1 Small corrections in lessons 12 to 17
 - Graph and calculation of a lesson use the same constants: corrosion 534, production 7 / (7 + skin), annular velocity 24.48. `tests/learn.js` compares them.
@@ -113,7 +102,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.14.1 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.14.2 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -132,7 +121,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.14.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.14.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

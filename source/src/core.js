@@ -639,7 +639,7 @@ function lcmPill(i) {
   const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
   const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
   if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). Cover that length.');
-  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' sealing does not improve. For a worse loss use larger particles, not more material.');
+  if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' sealing does not improve with ordinary LCM. For a worse loss use larger particles, not more material. Special mixed pills (sized calcium carbonate, graphite, nut shells and fibre) are often ' + UF('conc', 50, 0) + ' to ' + UF('conc', 100, 0) + ': follow the program or the supplier.');
   if (i.gran < 3 || i.gran > 6) w.push('The usual mixture is 3 to 6 parts granular, 2 parts fibre and 1 part flake.');
   if (place > i.top + 1e-6) w.push('The pipe end is below the top of the zone. Set it at the top of the zone or opposite it, and keep the pipe moving so that it does not stick.');
   w.push('Coarse LCM can plug bit nozzles, MWD and motors. Use open-ended pipe, or fine to medium sizes. Remove pump suction screens if needed. For a reservoir use acid-soluble material.');

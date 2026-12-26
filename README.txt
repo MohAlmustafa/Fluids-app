@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.14.1
+DRILLING FLUIDS APP, version 0.14.2
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.14.2 (four points of the third independent review)
+- Lost circulation: the lesson and the tool now say that they use different limits for the loss rate. The LCM pill warning above 30 lb/bbl speaks of ordinary LCM and mentions special mixed pills.
+- Lesson 11: the calculation is now called Pull to free a stuck pipe, as on the Stuck pipe screen. Lessons 7, 8 and 13 explain the rounded rig value 8.33 against 8.345 in the tools.
+- HOSTING.md no longer mentions the removed "Offline ready" text.
+- No formula or constant of the calculations changed. Bumped service worker cache to dfapp-v0.14.2.
 
 CHANGES IN 0.14.1 (Learning, small corrections)
 - Graphs and calculations of the same lesson now give the same number: corrosion ring, production with skin, annular velocity.
