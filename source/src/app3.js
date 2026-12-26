@@ -17,6 +17,7 @@ function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#151F2B' : '#FFFFFF';
 }
 const learning = () => S.mode === 'learning';
 const why = (t) => (learning() ? '<div class="why">' + t + '</div>' : '');
@@ -31,19 +32,23 @@ function backupChip() {
   const d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5);
   return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
 }
+/* one line drawing per screen, 24 x 24 */
+const ICONS = { job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
+  moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19' };
+const icon = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
 function shell(body) {
-  const item = (n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[1] + '</div>';
+  const item = (n) => '<div class="nav-i' + (S.screen === n[0] ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + icon(n[0]) + n[1] + '</div>';
   const inTools = S.screen === 'tools' || TOOLS.some((n) => n[0] === S.screen);
   const rail = NAV.map(item).join('') + '<div class="nav-h">Other tools</div>' + TOOLS.map(item).join('');
-  const tabs = NAV.concat([['tools', '', 'Other tools']]).map((n) => '<div class="tab' + (S.screen === n[0] || (n[0] === 'tools' && inTools) ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + n[2] + '</div>').join('');
-  const th = (S.prefs && S.prefs.theme) || 'light';
+  const tabs = NAV.concat([['tools', '', 'Other tools']]).map((n) => '<div class="tab' + (S.screen === n[0] || (n[0] === 'tools' && inTools) ? ' on' : '') + '" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + icon(n[0]) + n[2] + '</div>').join('');
+  const dark = document.documentElement.dataset.theme === 'dark', name = dark ? 'Switch to light' : 'Switch to dark';
   return '<div class="app"><nav class="rail" aria-label="Screens"><div class="brand">Drilling Fluids App</div>' + rail + '</nav><div class="main"><div class="top"><h1 class="title">' + TITLES[S.screen] + '</h1>' +
-    '<div class="seg" role="group" aria-label="Theme">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (th === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div></div>' +
+    '<button class="hb" data-act="theme" data-th="' + (dark ? 'light' : 'dark') + '" aria-label="' + name + '" title="' + name + '">' + icon(dark ? 'sun' : 'moon') + '</button></div>' +
     '<div class="status" id="chipSaved">' + savedChip() + '</div>' +
     '<div class="body">' + body + '</div></div><div class="tabs">' + tabs + '</div></div>';
 }
 function toolsScreen() {
-  return '<div class="tools">' + TOOLS.map((n) => '<div class="tool" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0"><b>' + n[1] + '</b><span class="note">' + n[2] + '</span></div>').join('') + '</div>';
+  return '<div class="tools">' + TOOLS.map((n) => '<div class="tool" data-act="nav" data-screen="' + n[0] + '" role="button" tabindex="0">' + icon(n[0]) + '<b>' + n[1] + '</b><span class="note">' + n[2] + '</span></div>').join('') + '</div>';
 }
 
 /* ---------- screens ---------- */
@@ -73,6 +78,7 @@ function jobScreen() {
     card('Mud system', '<div class="pills" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));overflow:visible">' + types.map((t) => '<span class="pill' + (j.mud.type === t[0] ? ' on' : '') + '" style="text-align:center" data-act="mudtype" data-t="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div>' +
       field('V1', 'Active volume') + field('pit', 'Pit capacity (optional, used for the volume check)'));
   const right = UN.unitsCard() +
+    card('Light or dark', '<div class="seg" role="group" aria-label="Light or dark" style="align-self:flex-start">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map((t) => '<span class="' + (((S.prefs && S.prefs.theme) || 'light') === t[0] ? 'on' : '') + '" data-act="theme" data-th="' + t[0] + '" role="button" tabindex="0">' + t[1] + '</span>').join('') + '</div><div class="cap">Auto follows your phone or laptop.</div>') +
     card('Language', '<div class="seg" role="group" aria-label="Language" style="align-self:flex-start"><span class="on">EN</span><span title="Translations are planned" style="opacity:.55">FR</span><span title="Translations are planned" style="opacity:.55">ES</span></div><div class="cap">French and Spanish are planned.</div>') +
     card('Constants and limits', '<div class="res"><span>Water factor (fixed)</span><b>8.345 lb/gal per kg/l</b></div><div class="two">' + field('age.warn', 'Mud Test age warning') + field('age.strong', 'Strong warning') + '</div>') +
     card('Pack sizes', '<div class="two">' + field('pack.barite', 'Barite bag') + field('pack.hematite', 'Hematite bag') + field('pack.caco3', 'Calcium carbonate bag') + field('pack.other', 'Other agent bag') + field('pack.sack', 'Sack') + field('pack.drum', 'Liquid drum') + field('pack.salt', 'Salt bag') + '</div><div class="note">Tap a size or its unit to change it. A changed pack is marked USER.</div>') +
@@ -383,6 +389,7 @@ function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (a === 'nav') { S.screen = t.dataset.screen; S.notice = null; S.recompute = null; }
   else if (a === 'mode') return switchMode(t.dataset.mode);
+  else if (a === 'towarn') { const w = t.closest('.hero').nextElementSibling.querySelector('.warn:not(.est),.stop'); if (w) w.scrollIntoView({ block: 'center' }); return; }
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
   else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persistBoth(); }
   else if (a === 'unitall') { UN.setAll(t.dataset.v === 'metric'); persistBoth(); }
@@ -488,7 +495,7 @@ async function init() {
   if (!S.prefs.activeJob) S.prefs.activeJob = {};
   if (!S.prefs.theme) S.prefs.theme = 'light';
   applyTheme();
-  try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); render(); }); } catch (e) {}
   const loadWs = async (w, kind) => {
     let list = await store.get('jobs:' + w);
     if (!Array.isArray(list) || !list.length) {
@@ -505,6 +512,9 @@ async function init() {
   if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
   A.render = render; document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);
   document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); } });
+  /* the result card sits above the boxes on a phone: when it appears or grows while typing, keep the box where it was */
+  let boxTop = 0; window.addEventListener('input', (ev) => { boxTop = ev.target.getBoundingClientRect ? ev.target.getBoundingClientRect().top : 0; }, true);
+  window.addEventListener('input', (ev) => { if (ev.target.isConnected && ev.target.getBoundingClientRect) { const d = ev.target.getBoundingClientRect().top - boxTop; if (Math.abs(d) > 1) window.scrollBy(0, d); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); }); window.addEventListener('pagehide', persist);
   S.ready = true; render();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.9.1
+DRILLING FLUIDS APP, version 0.10.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.10.0 (New design)
+- New look, dark and light. One button at the top switches between them; Job setup has Light, Dark and Auto.
+- The main result of Mud math and Hydraulics and ECD is on a large amber card. On a phone it comes first on the page. If there are warnings, the card says how many, and one tap goes to them.
+- An icon on every tab and menu line. Other tools shows four tiles.
+- No calculation and no saved job changed. Bumped service worker cache to dfapp-v0.10.0.
 
 CHANGES IN 0.9.1 (Less typing)
 - Mud Test: PV and YP fill themselves from the 600 and 300 readings. A warning shows if the readings are the wrong way round or YP is below zero. PV and YP saved in older tests are not replaced.

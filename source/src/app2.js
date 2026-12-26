@@ -357,8 +357,9 @@ function resultsHTML(tab) {
   const res = T.run();
   if (!res.ok) return '<div class="card"><h2>Result</h2>' + res.errors.map(stopBox).join('') + '</div>';
   const learning = S.mode === 'learning';
-  let h = '<div class="card"><h2>Result</h2>';
-  if (T.head) { const hd = T.head(res); h += '<div><div class="big">' + esc(hd.big) + '</div><div class="note">' + esc(hd.note) + '</div></div>'; }
+  let h = '';
+  if (T.head) { const hd = T.head(res); h += hero({ label: hd.note.replace(/^./, (c) => c.toUpperCase()), big: hd.big, keys: heroKeys(T.rows(res)), warnings: res.warnings.length }); }
+  h += '<div class="card"><h2>Result</h2>';
   h += '<div>' + T.rows(res).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
   res.warnings.forEach((w) => { h += warnBox(w); });
   if (res.safety) h += '<div class="safe"><span class="ic">i</span><span>' + esc(res.safety) + '</span></div>';
@@ -369,6 +370,18 @@ function resultsHTML(tab) {
   if (learning || S.showWorking) h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + T.work(res)) + '</div>' + (learning ? '<div class="why">Each line uses only values from the register. Change one and the working updates.</div>' : '') + '</div>';
   return h;
 }
+/* the amber card with the main result. keys: up to three [label, value]; warnings: how many are written in the card below. */
+function hero(o) {
+  const n = o.warnings || 0, k = (o.keys || []).slice(0, 3);
+  return '<div class="hero"><div class="hero-l"><span>' + esc(o.label) + '</span>' + (o.tag ? '<span class="hero-t">' + esc(o.tag) + '</span>' : '') + '</div><div class="hero-v' + (o.big.length > 15 ? ' long' : '') + '">' + esc(o.big) + '</div>' +
+    (k.length ? '<div class="hero-k">' + k.map((r) => '<span>' + esc(r[0]) + '<b>' + esc(r[1]) + '</b></span>').join('') + '</div>' : '') +
+    (n ? '<button class="hero-w" data-act="towarn"><span class="ic">!</span><span>' + n + (n > 1 ? ' warnings' : ' warning') + ' to read below</span></button>' : '') + '</div>';
+}
+/* chosen by name only, so the same rows show in every unit system */
+function heroKeys(rows) {
+  const c = rows.map((r) => [String(r[0]).replace(/ \(.*?\)/g, '').replace(', rounded up', ''), String(r[1]).split(' (')[0]]).filter((r) => r[0].length <= 24 && !/balance|check|table row/i.test(r[0]));
+  const first = c.filter((r) => /^(Total|Bags|Final volume)/.test(r[0])); return first.concat(c.filter((r) => !first.includes(r))).slice(0, 3);
+}
 function solidsExtra(res) {
   const x = res.r; if (x.retortSolids_pct == null) return '';
   return '<div class="card"><h2>Why HGS + LGS is not the retort solids</h2><div><div class="res"><span>Retort solids, as read</span><b>' + fmt(x.retortSolids_pct, 2) + ' % v/v</b></div>' +
@@ -377,5 +390,5 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();

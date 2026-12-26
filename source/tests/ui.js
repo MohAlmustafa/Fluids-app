@@ -210,7 +210,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
   await page.fill('[data-h="q"]', '335'); await page.fill('[data-h="mw"]', '12.8');
   await page.fill('[data-h="r600"]', '53'); await page.fill('[data-h="r300"]', '34');
   hr = await text('#hydResults');
-  ok('hyd override runs + md live', (await text('#hydMdText')).includes('17,800 ft MD') && (await text('[data-hbadge="q"]')) === 'USER' && hr.includes('Equivalent circulating density'), hr.slice(0, 300));
+  ok('hyd override runs + md live', (await text('#hydMdText')).includes('17,800 ft MD') && (await text('[data-hbadge="q"]')) === 'USER' && /ECD at [\d,]+ ft TVD/.test(hr), hr.slice(0, 300));
   ok('hyd mwd vendor dp warn', hr.includes('String includes MWD/LWD or mud motor/RSS'), hr.slice(0, 500));
   await setTvd('19000'); hr = await text('#hydResults');
   ok('hyd tvd>md blocked', hr.includes('cannot be greater than measured depth MD'), hr.slice(0, 300));
@@ -249,7 +249,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
   await page.selectOption('#nozGoal', 'imp50');
   ok('hyd v4 imp50 goal', (await text('#hydResults')).includes('50% of SPP (Max Impact)') && (await text('#hydResults')).includes('1,500 psi'));
   await page.selectOption('#nozGoal', 'target'); await page.fill('[data-h="nozzles"]', '3x11'); hr = await text('#hydResults');
-  ok('hyd v3 advisories', hr.includes('above 5.0') && hr.includes('below 65%') && hr.includes('turbulent') && hr.includes('QUICK ESTIMATE') && hr.includes('not an approved procedure'), hr);
+  ok('hyd v3 advisories', hr.includes('above 5.0') && hr.includes('below 65%') && hr.includes('turbulent') && hr.includes('Quick estimate') && hr.includes('not an approved procedure'), hr);
   await page.click('[data-hact="working"]'); hr = await text('#hydResults');
   ok('hyd working shown', hr.includes('The working') && hr.includes('Hydrostatic = 0.052'));
   await page.click('[data-hact="working"]');
@@ -302,7 +302,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
     await q.click('[data-hcact="save"]'); await q.fill('[data-hc="angle"]', '45'); t = await q.innerText('#hcResult'); ok('hc rated at 45', t.includes('Poor hole cleaning') && t.includes('cuttings bed') && !t.includes('Not judged'), t.slice(0, 400)); ok('hc no sideways scroll', (await q.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     /* stuck pipe on the same well */
     await tool(q, 'hole'); ok('seven tabs fit', (await q.locator('.tabs .tab').count()) === 7 && (await q.evaluate(() => [...document.querySelectorAll('.tabs .tab')].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= 390.5) && document.documentElement.scrollWidth <= 390)));
-    for (const w of [390, 360]) { await q.setViewportSize({ width: w, height: 844 }); ok('tab names fit at ' + w, await q.evaluate((w) => [...document.querySelectorAll('.tabs .tab')].every((e, i, a) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), n = a[i + 1]; if (n) { r.selectNodeContents(n); if (r.getBoundingClientRect().left < b.right + 2) return false; } return b.left >= 0 && b.right <= w && b.height < 36; }) && document.documentElement.scrollWidth <= w, w)); } await q.setViewportSize({ width: 390, height: 844 });
+    for (const w of [390, 360]) { await q.setViewportSize({ width: w, height: 844 }); ok('tab names fit at ' + w, await q.evaluate((w) => [...document.querySelectorAll('.tabs .tab')].every((e, i, a) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), n = a[i + 1]; if (n) { r.selectNodeContents(n); if (r.getBoundingClientRect().left < b.right + 2) return false; } return b.left >= 0 && b.right <= w && b.height < 60; }) && document.documentElement.scrollWidth <= w, w)); } await q.setViewportSize({ width: 390, height: 844 });
     await q.click('[data-stact="go"][data-id="force"]'); ok('button jumps to pull needed', await q.evaluate(() => { const t = document.querySelector('#card_force').getBoundingClientRect().top; return t > -5 && t < 300; })); ok('every screen has a title', await q.evaluate(() => { const S = window.DFA.S, k = S.screen; const r = [...document.querySelectorAll('.tabs .tab, .rail .nav-i')].map((e) => e.dataset.screen).every((x) => { S.screen = x; window.DFA.render(); return !/undefined/.test(document.querySelector('h1.title').textContent + document.querySelector('.body').textContent); }); S.screen = k; window.DFA.render(); return r; })); ok('pull card name', (await q.innerText('#card_force h2')).startsWith('Pull needed'));
     for (const [k, v] of [['before', 'still'], ['move', 'no'], ['rotate', 'no'], ['circ', 'free']]) await q.selectOption('[data-st="' + k + '"]', v); ok('stuck cause', (await q.innerText('#st_mech')).includes('Most likely: differential sticking'));
     for (const [k, v] of [['load1', '200000'], ['load2', '250000'], ['s1', '30'], ['s2', '30.4']]) await q.fill('[data-st="' + k + '"]', v); ok('free point shown', (await q.innerText('#st_free')).includes('Free down to about 7,9'), await q.innerText('#st_free')); await q.click('[data-stact="usefree"]'); ok('free point used for pill', /^79\d\d$/.test(await q.inputValue('[data-st="top"]')));

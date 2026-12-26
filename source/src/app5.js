@@ -417,11 +417,12 @@ function resultsHTML() {
   }
   const x = res.r;
   const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
-  let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
-    '<div><div class="big">' + U('density', x.ECD_ppg, 3) + '</div><div class="note">Equivalent circulating density at ' + U('length', x.TVD, 0) + ' TVD <span class="b b-TYPICAL">QUICK ESTIMATE</span></div></div>' +
+  const more = res.warnings.filter((t) => !/^Quick estimate/.test(t)).length + (hasMwdOrMotor ? 1 : 0); /* the tag already says it is an estimate */
+  let h = A.hero({ label: 'ECD at ' + U('length', x.TVD, 0) + ' TVD', tag: 'Quick estimate', big: U('density', x.ECD_ppg, 3), warnings: more,
+    keys: [['Hydrostatic', U('pressure', x.hydrostatic_psi, 0)], ['Annular loss', U('pressure', x.totalAnn_psi, 2)], ['Circulating BHP', U('pressure', x.BHP_circ_psi, 1)]] }) + '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
-  res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  res.warnings.forEach((t) => { h += '<div class="warn' + (/^Quick estimate/.test(t) ? ' est' : '') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';

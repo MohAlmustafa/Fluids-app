@@ -75,7 +75,7 @@ const TOK = /([+−-]?\d[\d,]*\.?\d*)(?:\s*(ft\/min|ft\/hr|ft\/s|ft|in²|in\.|bb
   ok('typed m stored as ft', Math.abs((await p.evaluate(() => Number(window.DFA.S.job.well.holes[1].bottom))) - 12139.1076) < 0.001); await p.evaluate(() => window.DFA.render()); ok('typed value comes back', (await p.inputValue('[data-w="holes.1.bottom"]')) === '3700');
   await p.fill('[data-w="holes.1.bottom"]', ''); ok('blank stays blank', (await p.evaluate(() => window.DFA.S.job.well.holes[1].bottom)) === ''); await p.fill('[data-w="holes.1.bottom"]', '3667.0488');
   await p.evaluate(() => { window.DFA.S.screen = 'hyd'; window.DFA.render(); }); await p.fill('[data-h="mw"]', '1500'); ok('typed kg/m3 stored as ppg', Math.abs((await p.evaluate(() => Number(window.DFA.S.job.hyd.mw))) - 12.5175) < 1e-6);
-  ok('ecd shown in kg/m3', /kg\/m³/.test(await p.textContent('#hydResults .big')));
+  ok('ecd shown in kg/m3', /kg\/m³/.test(await p.textContent('#hydResults .hero-v')));
   /* saved result keeps the units it was saved in and is not made stale by a unit switch */
   await p.click('[data-hact="save"]'); const rec = await p.evaluate(() => { const c = window.DFA.S.job.calculations.slice(-1)[0]; return JSON.stringify(c.display.rows); });
   await p.evaluate(() => window.DFA.U.setSystem('us')); ok('saved rows keep units', /kPa/.test(rec) && rec === (await p.evaluate(() => JSON.stringify(window.DFA.S.job.calculations.slice(-1)[0].display.rows)))); ok('not stale after switch', (await p.evaluate(() => window.DFA.isStale(window.DFA.S.job.calculations.slice(-1)[0]))) === false);
