@@ -1,0 +1,15 @@
+Corrosion means that the steel goes back to a form that needs less energy, for example rust. It works like a small battery. There is an anode, a cathode, steel between them, and mud that carries the current. Take away one of the four, and it stops. All water-based muds are corrosive. Oil-based mud is the least, because oil does not carry the current. Let us look at six things.
+
+[long pause] Part one. What it looks like. Even loss over the whole surface is easy to see. Pits and cracks are the dangerous ones. Pits are small, deep holes, often under rust or dried mud. Fatigue is a crack from bending again and again. Sulphide cracking is a sudden break of hard steel. Erosion leaves smooth grooves. On the rig, the result is a washout, a twist-off, and a fishing job.
+
+[long pause] Part two. Oxygen. Oxygen is usually the main reason, and it comes from the air at surface. Under rust or dried mud there is less oxygen than around it. This difference makes deep pits. So mix only as much as you need, and keep the return lines and the guns below the mud level. An oxygen scavenger takes the rest out. Add it at the pump suction. Oxygen together with C O two or H two S is much worse than each one alone.
+
+[long pause] Part three. C O two and H two S. C O two makes an acid with water. The pH falls, and pits form. H two S gives sulphide and hydrogen. The hydrogen goes into hard steel, and the steel breaks without a warning. The harder the steel, the less it needs. At a pH below six, a hard string can fail in less than one hour. Zinc and iron scavengers remove the sulphide. But H two S is deadly: people first, then the pipe.
+
+[long pause] Part four. What makes it faster? Low pH makes it fast. Above nine and a half, it is slow. More salt carries more current, but a saturated salt mud holds little oxygen. Heat usually makes it faster. Fast mud makes it faster, and with sand, much faster. Some bacteria make H two S. And stress makes the cracks grow. Aluminium pipe is different: it corrodes when the pH is above about nine.
+
+[long pause] Part five. Corrosion rings. A corrosion ring is a small steel ring in the tool joint. Put one at the top of the string, and one above the drill collars. Leave it in for one hundred hours or more. Touch it only with clean, dry gloves. After that, wash it, dry it, protect it, and send it with the mud data and the hours. The lab weighs it, and looks at the pits. The usual upper limit is about fifty mils per year. But a low rate with deep pits is still bad.
+
+[long pause] Part six. How to slow it down. Start with the pH, because it is the cheapest treatment. Keep it between nine and a half and ten and a half. Use an oxygen scavenger against pits. A film forming amine coats the steel with an oily film. Zinc or iron works against H two S. Lime works against C O two. A biocide works against bacteria. Wash and coat the pipe before you store it. If the pH falls suddenly, find the reason before you only add caustic soda.
+
+[long pause] Remember three things. Keep the pH high. Keep the oxygen out. And look at the pits, not only at the rate.

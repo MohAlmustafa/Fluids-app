@@ -1,0 +1,15 @@
+Lost circulation means that whole mud goes into the rock, not only the liquid. Two things are needed. The mud pressure is higher than the zone can hold. And the opening is larger than the solids in the mud. The first danger is not the cost of the mud. The level falls, the pressure falls, and another zone can kick. Let us look at six things.
+
+[long pause] Part one. How bad is it? Measure the loss rate from the pits, with the pumps on, and with the pumps off. In water-based mud, below twenty-five barrels per hour is seepage. Up to one hundred is partial. Above one hundred is severe. In oil-based mud, the limits are lower: ten and thirty. Total means no returns. Each company has its own limits, so use those of your program. If the losses come only with the pumps on, the E C D is the reason. So lower the pump rate and the rheology first.
+
+[long pause] Part two. Which zone is it? The way it starts tells you much. Loose sand and gravel: it starts slowly, at shallow depth. Natural fractures: small at first, in limestone, chalk or hard shale. An induced fracture: suddenly, after a surge or a higher mud weight. Caves: suddenly and total, and the bit may drop some feet. Caves are the most difficult, because normal L C M is too small.
+
+[long pause] Part three. Prevent it. Use the lowest safe mud weight, a low E C D, and low, flat gels. Run the pipe and the casing slowly. Turn the pipe first, to break the gel, and then start the pumps slowly. Control the drilling rate, so the cuttings in the annulus stay below five percent. Before a known zone, treat the mud with fine L C M. And have the L C M, a mixed pill and a plan ready.
+
+[long pause] Part four. L C M. Grains make the bridge. Flakes and fibres close the small gaps. So a mix is better than one type. The largest grains must be nearly as large as the opening, and the smallest ones fill the rest. Fibres take water, and make the mud thick. In oil-based mud, use only L C M that is made for it. Check the largest size that can pass the downhole tools and the nozzles.
+
+[long pause] Part five. When losses start. First, keep the hole full. If you have no mud, use water or base oil, and count every barrel. Second, keep the pipe moving, so it does not stick. Third, tell the driller, the supervisor and your office at once. Fourth, order mud and L C M now, not later. Fifth, pull to a safe place before you spot a pill. If the zone can produce, use only products that dissolve in acid or water.
+
+[long pause] Part six. Place a pill or a plug. A balanced pill stands at the same height in the pipe and in the annulus. Then it does not move when you pull out. Pull slowly out of the pill, wait, and watch the level. Squeeze gently, if the plan allows it. Too much pressure opens the fracture again. For severe losses, there are stronger plugs. A high fluid loss squeeze leaves a hard plug. A crosslinked polymer becomes a strong gel. And cement is cheap and strong.
+
+[long pause] Remember three things. Keep the hole full. Lower the E C D first. And match the size of the L C M to the opening.
