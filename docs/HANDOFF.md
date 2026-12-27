@@ -7,7 +7,7 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
-- Phase 3 is not agreed yet. The brine tables need the corrected workbook first.
+- Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
 
 ## v0.17.0 Kill sheet, duplex pump, round tanks
 - The user saw the inputs, formulas and a worked example and agreed (27 Dec 2026). Those numbers are the first check in `tests/kill.js`. Do not change the method without the user.
@@ -38,7 +38,7 @@ Tests: `helper.js` has the shared contrast check, `tallLetters` (letters as high
 Not changed, with the reason:
 - `kPa/m` in the unit converter is a pure conversion of psi/ft and goes through the same 0.052, so it was not wrong. Its label now says 0.052.
 - NaBr is not treated as a hydrated salt: the product sold for brines is nearly dry.
-- `Oilfield_Brine_Tables_with_TCT.xlsx` is not in GitHub, so its cells could not be corrected here.
+- `Oilfield_Brine_Tables_with_TCT.xlsx` stays out of GitHub (supplier names). The user uploaded it on 27 Dec 2026 and got a corrected copy; section 5 of its Check Report lists every change. The app tables never had these errors. Review point B26 ("What forms first") was not right: the formula takes the upper row of the step on purpose, and the proposed -1 gives Ice on the salt side just above the lowest TCT. Not changed.
 - 0.14.2 was already published when the review was written.
 
 ## Third review by Antigravity (0.14.1, 26 Dec 2026) and what 0.14.2 changed
