@@ -377,8 +377,8 @@ function confirmRecompute(id) {
 }
 
 /* ---------- results panel ---------- */
-const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
-const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + window.DFA.why(t) + '</span></div>';
+const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + window.DFA.why(t) + '</span></div>';
 function unweightedCard() {
   if (S.solSys !== 'water') return '';
   const mw = val('sol.MW'), rhoL = val('sol.rhoLGS');
@@ -405,7 +405,7 @@ function resultsHTML(tab) {
   h += '<div>' + T.rows(res).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
   res.warnings.forEach((w) => { h += warnBox(w); });
   if (res.safety) h += '<div class="safe"><span class="ic">i</span><span>' + esc(res.safety) + '</span></div>';
-  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
+  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button>' + window.DFA.shareBtn('mud', tab) + '<button class="btn btn-2" data-act="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   if (tab === 'solids') h += solidsExtra(res) + unweightedCard();

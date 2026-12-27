@@ -158,3 +158,9 @@ button.li.les{flex-direction:column;align-items:stretch;gap:6px;padding:14px 12p
 .ref-tbl.txt th,.ref-tbl.txt td{white-space:normal;text-align:left;vertical-align:top;line-height:1.45}
 :root{--oil:#E9C77B;--gas:#F6E7BF}[data-theme="dark"]{--oil:#6B5220;--gas:#4B4028}
 .p-oil{fill:var(--oil)}.p-gas{fill:var(--gas)}.p-top{fill:none;stroke:var(--tx);stroke-width:2.5}.p-chan{fill:none;stroke:var(--c1);stroke-width:7;opacity:.55;stroke-linecap:round}.p-ring{fill:none;stroke:var(--edge);stroke-width:1.5}.p-chain{fill:none;stroke:var(--edge);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.p-tet{fill:var(--c1);opacity:.75}.p-oct{fill:var(--cut)}
+/* ---- graphs of the Mud Tests, share, learn why ---- */
+.hit{fill:transparent}button.pill{font-family:inherit}.grv .fig{padding:0}.grv .tblw{overflow-x:auto}.trend{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:12px}.thead{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}.thead b{font-variant-numeric:tabular-nums}
+.grv summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--act);font-weight:600;font-size:13px}
+.lw.link{display:flex;align-items:center;min-height:44px;margin:0 0 -10px;color:inherit;font-weight:700}
+#toast{position:fixed;left:16px;right:16px;bottom:88px;z-index:9;margin:auto;max-width:420px;box-sizing:border-box;padding:14px 16px;border-radius:12px;background:var(--btn);color:var(--btnt);font:600 14px/1.4 Inter,system-ui,sans-serif;text-align:center;visibility:hidden}#toast.show{visibility:visible}
+.sharebox{width:min(480px,90vw);box-sizing:border-box;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--card);color:var(--tx);font-family:Inter,system-ui,sans-serif}.sharebox textarea{width:100%;margin:12px 0;padding:10px;font:14px/1.4 inherit;resize:vertical}

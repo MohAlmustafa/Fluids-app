@@ -51,8 +51,8 @@ function results() {
   if (!q.ok) return h + q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
   const x = q.r, row = (r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>';
   h += '<div class="' + (x.rating === 'good' ? 'okb' : 'warn') + '"><span class="ic">' + (x.rating === 'good' ? '✓' : '!') + '</span><span><b>' + esc(verdict(x)) + '</b></span></div><div>' + rows(x).map(row).join('') + '</div><div class="cap" style="margin-top:8px"><b>By interval</b></div>' + segRows(x).map((r, k) => '<div class="res"><span>' + esc(r[0]) + '<br><span class="cap">' + esc(r[1]) + '</span></span>' + '<b>' + x.segments[k].rating.toUpperCase() + '</b>' + '</div>').join('');
-  q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
-  h += '<div class="cap">Good: cuttings 5 % or less, transport ratio 50 % or more, and in inclined hole enough velocity to keep all cuttings moving. Fair: slow transport, or a small bed (up to 10 % of the annulus). Poor: cuttings above 5 %, not lifted, or a larger bed. The 10 % bed limit is a working limit of this app, not a standard.</div><div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button></div>';
+  q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
+  h += '<div class="cap">Good: cuttings 5 % or less, transport ratio 50 % or more, and in inclined hole enough velocity to keep all cuttings moving. Fair: slow transport, or a small bed (up to 10 % of the annulus). Poor: cuttings above 5 %, not lifted, or a larger bed. The 10 % bed limit is a working limit of this app, not a standard.</div><div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button>' + A.shareBtn('hc') + '</div>';
   if (S.notice && S.notice.screen === 'hc') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>'; if (S.showWorking) h += '<div class="card"><h2>Hole cleaning: the working</h2><div class="wk">' + esc(workNote() + work(x)) + '</div></div>';
   return h;
@@ -73,4 +73,5 @@ document.addEventListener('click', (ev) => {
   A.render();
 });
 A.hcCard = card; A.hcResults = results; A.hcSnap = snap; A.hcStale = (rec) => JSON.stringify(Object.assign({}, rec.hcSnapshot, { hc: Object.assign({}, DEF, rec.hcSnapshot.hc) })) !== JSON.stringify(snap()); A.hcCompute = compute;
+A.saversOf7 = { hc: save };
 })();

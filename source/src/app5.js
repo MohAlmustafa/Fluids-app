@@ -337,7 +337,7 @@ function nozzleOptHTML(hyd) {
     (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + U('velj', o.jetVelocity_fps, 0) +
     (o.HSI != null ? ', HSI ' + (unitOf('hsi') === 'hp/in²' ? fmt(o.HSI, 2) : U('hsi', o.HSI, 2)) : '') + '</span></span>' +
     '<button class="btn btn-2 sm" data-hact="usenozzles" data-noz="' + esc(o.text) + '">Use</button></div>').join('');
-  noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '</div>';
   return h;
 }
@@ -417,9 +417,9 @@ function swabSurgeHTML() {
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
     x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
-  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
-    '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button></div>';
+    '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button>' + A.shareBtn('swab') + '</div>';
   if (S.notice && S.notice.screen === 'swab') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   return h;
@@ -444,9 +444,9 @@ function resultsHTML() {
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
-  res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
-    '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
+    '<div class="btns"><button class="btn" data-hact="save">Save to results</button>' + A.shareBtn('hyd') + '<button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
 
@@ -601,4 +601,5 @@ document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
 A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap; A.hydIn = hydIn; A.toolMw = toolMw; A.mwSource = mwSource; A.linked = linked; A.testName = testName;
+A.saversOf5 = { hyd: saveHyd, swab: saveSwab };
 })();

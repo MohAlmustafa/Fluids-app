@@ -270,8 +270,8 @@ function resultsHTML() {
   h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + U('volume', x.residual, 2) + '</b></span></div>';
   x.notes.forEach((n) => { h += '<div class="note">' + esc(n) + '</div>'; });
   { const sh = A.hydIn().shoe, td = num(w.tvd); if (sh && td > 0 && num(sh.tvd) > td + 1) h += '<div class="stop"><span class="ic">!</span><span>STOP: the casing shoe TVD (' + U('length', num(sh.tvd), 0) + ') is deeper than the TVD at TD (' + U('length', td, 0) + '). Check both depths.</span></div>'; }
-  res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
-  h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
+  res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
+  h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button>' + A.shareBtn('well') + '</div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   h += wellSchematicSVG(x);
@@ -296,7 +296,7 @@ function opResults() {
     else {
       const sp = DF.spotPill({ from, to, excess: num(o.excess) || 0, stringCap: res.r.stringCapacity, vstk, segments: res.r.segments });
       if (!sp.ok) spot = '<div class="warn"><span class="ic">!</span><span>' + esc(sp.errors[0]) + '</span></div>';
-      else { const r = sp.r; spot = '<div>' + row('Pill volume', bb(r.pillVolume) + ' (' + fmt(r.pillStrokes, 0) + ' stk, rounded up)') + row('Mud behind the pill', bb(r.behindVolume) + ' (' + fmt(r.behindStrokes, 0) + ' stk, rounded up)') + row('Total pumped to place the pill', bb(r.totalVolume) + ' (' + fmt(r.totalStrokes, 0) + ' stk, rounded up)') + '</div>' + sp.warnings.map((t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join(''); }
+      else { const r = sp.r; spot = '<div>' + row('Pill volume', bb(r.pillVolume) + ' (' + fmt(r.pillStrokes, 0) + ' stk, rounded up)') + row('Mud behind the pill', bb(r.behindVolume) + ' (' + fmt(r.behindStrokes, 0) + ' stk, rounded up)') + row('Total pumped to place the pill', bb(r.totalVolume) + ' (' + fmt(r.totalStrokes, 0) + ' stk, rounded up)') + '</div>' + sp.warnings.map((t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>').join(''); }
     }
   }
   return { trip, spot };
@@ -391,4 +391,5 @@ function onClick(ev) {
 document.addEventListener('input', onInput); document.addEventListener('change', onChange); document.addEventListener('click', onClick);
 document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-wact]')) { ev.preventDefault(); ev.target.click(); } });
 A.wellScreen = wellScreen; A.wellRefresh = refresh; A.wellCompute = compute;
+A.saversOf4 = { well: saveWell };
 })();

@@ -1,8 +1,19 @@
-# Drilling Fluids App — Handoff (v0.15.0)
+# Drilling Fluids App — Handoff (v0.16.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.15.0** (0.14.2 is published; `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.16.0** (0.15.0 is published; `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
+
+## Phase 2 plan (agreed with the user, 27 Dec 2026)
+- 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
+- Not to build, the user said no: CSV export, ready-made well sections, lab timers.
+- Phase 3 is not agreed yet. The brine tables need the corrected workbook first.
+
+## v0.16.0 Mud Test graphs, share, Learn why
+- All in `source/src/app15.js`. It changes no job and no formula. `S.testView` and `S.curve` live only in memory.
+- `A.shareText(kind, id)` makes the text. For a result that is not saved, `draft()` runs the save function of that screen on an empty list and puts everything back. A new screen with a Save button adds its save function to `A.savers` (see `A.saversOf4` and so on) and `A.shareBtn()` beside the button.
+- A shared text always has every warning, before the inputs, and the safety line.
+- `A.why(text)` goes in every warning box. `WHY` is the list of [words, lesson, words in the page title]; the first match is used. `tests/graphs.js` fails if a page title no longer exists.
 
 ## Fourth review by Antigravity (0.14.2, 27 Dec 2026) and what 0.15.0 changed
 Every Phase 1 point was checked in the code. `tests/audit.js` repeats the screen points, the last block of `tests/run.js` the calculations.
@@ -88,7 +99,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/learn.js` (also `learn.js tall`), `tests/audit.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/learn.js` (also `learn.js tall`), `tests/audit.js`, `tests/graphs.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -120,7 +131,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.15.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.16.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -139,7 +150,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.15.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.16.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
@@ -148,12 +159,13 @@ DrillingFluidsApp/
       app8.js             # V7.0 Stuck pipe screen (job.stuck)
       app9.js             # V8.0 Lost circulation screen (job.loss)
       app10.js            # Learning screen and lesson 1; app11 lessons 2-6, app12 7-11, app13 12-14, app14 15-17
+      app15.js            # Mud Test graphs, share a summary, Learn why
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())
       ui.js               # Playwright browser tests (V1 + V2 + V3 + Table 7a + BHA + API; cross-platform URL/tmpdir)
       units.js            # US against metric, every number on every screen
-      findings.js, review.js, audit.js   # the points of the user and of the reviews
+      findings.js, review.js, audit.js, graphs.js   # the points of the user and of the reviews
       design.js, learn.js  # contrast, layout; every lesson page, graph and calculation
       upgrade.js          # saves a job in every older release and opens it in this one
       helper.js           # shared by the browser tests

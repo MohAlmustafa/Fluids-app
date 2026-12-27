@@ -168,6 +168,12 @@ button.li.les{flex-direction:column;align-items:stretch;gap:6px;padding:14px 12p
 .ref-tbl.txt th,.ref-tbl.txt td{white-space:normal;text-align:left;vertical-align:top;line-height:1.45}
 :root{--oil:#E9C77B;--gas:#F6E7BF}[data-theme="dark"]{--oil:#6B5220;--gas:#4B4028}
 .p-oil{fill:var(--oil)}.p-gas{fill:var(--gas)}.p-top{fill:none;stroke:var(--tx);stroke-width:2.5}.p-chan{fill:none;stroke:var(--c1);stroke-width:7;opacity:.55;stroke-linecap:round}.p-ring{fill:none;stroke:var(--edge);stroke-width:1.5}.p-chain{fill:none;stroke:var(--edge);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.p-tet{fill:var(--c1);opacity:.75}.p-oct{fill:var(--cut)}
+/* ---- graphs of the Mud Tests, share, learn why ---- */
+.hit{fill:transparent}button.pill{font-family:inherit}.grv .fig{padding:0}.grv .tblw{overflow-x:auto}.trend{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:12px}.thead{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}.thead b{font-variant-numeric:tabular-nums}
+.grv summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--act);font-weight:600;font-size:13px}
+.lw.link{display:flex;align-items:center;min-height:44px;margin:0 0 -10px;color:inherit;font-weight:700}
+#toast{position:fixed;left:16px;right:16px;bottom:88px;z-index:9;margin:auto;max-width:420px;box-sizing:border-box;padding:14px 16px;border-radius:12px;background:var(--btn);color:var(--btnt);font:600 14px/1.4 Inter,system-ui,sans-serif;text-align:center;visibility:hidden}#toast.show{visibility:visible}
+.sharebox{width:min(480px,90vw);box-sizing:border-box;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--card);color:var(--tx);font-family:Inter,system-ui,sans-serif}.sharebox textarea{width:100%;margin:12px 0;padding:10px;font:14px/1.4 inherit;resize:vertical}
 </style>
 </head>
 <body>
@@ -1742,7 +1748,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2382,8 +2388,8 @@ function confirmRecompute(id) {
 }
 
 /* ---------- results panel ---------- */
-const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
-const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const stopBox = (t) => '<div class="stop"><span class="ic">!</span><span>' + esc(t) + window.DFA.why(t) + '</span></div>';
+const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + window.DFA.why(t) + '</span></div>';
 function unweightedCard() {
   if (S.solSys !== 'water') return '';
   const mw = val('sol.MW'), rhoL = val('sol.rhoLGS');
@@ -2410,7 +2416,7 @@ function resultsHTML(tab) {
   h += '<div>' + T.rows(res).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
   res.warnings.forEach((w) => { h += warnBox(w); });
   if (res.safety) h += '<div class="safe"><span class="ic">i</span><span>' + esc(res.safety) + '</span></div>';
-  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button><button class="btn btn-2" data-act="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
+  h += '<div class="btns"><button class="btn" data-act="save" data-tab="' + tab + '">Save to results</button>' + window.DFA.shareBtn('mud', tab) + '<button class="btn btn-2" data-act="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.tab === tab) h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   if (tab === 'solids') h += solidsExtra(res) + unweightedCard();
@@ -2712,8 +2718,8 @@ function resultsHTML() {
   h += '<div class="res"><span>Cross-check: string-out volume − displacement − string-in volume</span><span><b>' + U('volume', x.residual, 2) + '</b></span></div>';
   x.notes.forEach((n) => { h += '<div class="note">' + esc(n) + '</div>'; });
   { const sh = A.hydIn().shoe, td = num(w.tvd); if (sh && td > 0 && num(sh.tvd) > td + 1) h += '<div class="stop"><span class="ic">!</span><span>STOP: the casing shoe TVD (' + U('length', num(sh.tvd), 0) + ') is deeper than the TVD at TD (' + U('length', td, 0) + '). Check both depths.</span></div>'; }
-  res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
-  h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button></div>';
+  res.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
+  h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div><div class="btns"><button class="btn" data-wact="save">Save to results</button>' + A.shareBtn('well') + '</div>';
   if (S.notice && S.notice.screen === 'well') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   h += wellSchematicSVG(x);
@@ -2738,7 +2744,7 @@ function opResults() {
     else {
       const sp = DF.spotPill({ from, to, excess: num(o.excess) || 0, stringCap: res.r.stringCapacity, vstk, segments: res.r.segments });
       if (!sp.ok) spot = '<div class="warn"><span class="ic">!</span><span>' + esc(sp.errors[0]) + '</span></div>';
-      else { const r = sp.r; spot = '<div>' + row('Pill volume', bb(r.pillVolume) + ' (' + fmt(r.pillStrokes, 0) + ' stk, rounded up)') + row('Mud behind the pill', bb(r.behindVolume) + ' (' + fmt(r.behindStrokes, 0) + ' stk, rounded up)') + row('Total pumped to place the pill', bb(r.totalVolume) + ' (' + fmt(r.totalStrokes, 0) + ' stk, rounded up)') + '</div>' + sp.warnings.map((t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join(''); }
+      else { const r = sp.r; spot = '<div>' + row('Pill volume', bb(r.pillVolume) + ' (' + fmt(r.pillStrokes, 0) + ' stk, rounded up)') + row('Mud behind the pill', bb(r.behindVolume) + ' (' + fmt(r.behindStrokes, 0) + ' stk, rounded up)') + row('Total pumped to place the pill', bb(r.totalVolume) + ' (' + fmt(r.totalStrokes, 0) + ' stk, rounded up)') + '</div>' + sp.warnings.map((t) => '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>').join(''); }
     }
   }
   return { trip, spot };
@@ -2833,6 +2839,7 @@ function onClick(ev) {
 document.addEventListener('input', onInput); document.addEventListener('change', onChange); document.addEventListener('click', onClick);
 document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-wact]')) { ev.preventDefault(); ev.target.click(); } });
 A.wellScreen = wellScreen; A.wellRefresh = refresh; A.wellCompute = compute;
+A.saversOf4 = { well: saveWell };
 })();
 
 /* Drilling Fluids App: UI part 5 (Version 3: hydrostatic pressure, ECD, bit hydraulics, Power Law pressure losses). */
@@ -3174,7 +3181,7 @@ function nozzleOptHTML(hyd) {
     (o.pctSPP != null ? ' (' + fmt(o.pctSPP, 1) + '% SPP)' : '') + ', Vj ' + U('velj', o.jetVelocity_fps, 0) +
     (o.HSI != null ? ', HSI ' + (unitOf('hsi') === 'hp/in²' ? fmt(o.HSI, 2) : U('hsi', o.HSI, 2)) : '') + '</span></span>' +
     '<button class="btn btn-2 sm" data-hact="usenozzles" data-noz="' + esc(o.text) + '">Use</button></div>').join('');
-  noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  noz.opt.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '</div>';
   return h;
 }
@@ -3254,9 +3261,9 @@ function swabSurgeHTML() {
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
     x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
-  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
-    '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button></div>';
+    '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button>' + A.shareBtn('swab') + '</div>';
   if (S.notice && S.notice.screen === 'swab') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
   return h;
@@ -3281,9 +3288,9 @@ function resultsHTML() {
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
-  res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
+  res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
-    '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
+    '<div class="btns"><button class="btn" data-hact="save">Save to results</button>' + A.shareBtn('hyd') + '<button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
 
@@ -3438,6 +3445,7 @@ document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
 A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap; A.hydIn = hydIn; A.toolMw = toolMw; A.mwSource = mwSource; A.linked = linked; A.testName = testName;
+A.saversOf5 = { hyd: saveHyd, swab: saveSwab };
 })();
 
 /* Drilling Fluids App: UI part 7 (hole cleaning, on the Hydraulics and ECD screen). Data in job.hc, kept apart from job.hyd so that saved ECD results do not turn STALE. */
@@ -3493,8 +3501,8 @@ function results() {
   if (!q.ok) return h + q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
   const x = q.r, row = (r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>';
   h += '<div class="' + (x.rating === 'good' ? 'okb' : 'warn') + '"><span class="ic">' + (x.rating === 'good' ? '✓' : '!') + '</span><span><b>' + esc(verdict(x)) + '</b></span></div><div>' + rows(x).map(row).join('') + '</div><div class="cap" style="margin-top:8px"><b>By interval</b></div>' + segRows(x).map((r, k) => '<div class="res"><span>' + esc(r[0]) + '<br><span class="cap">' + esc(r[1]) + '</span></span>' + '<b>' + x.segments[k].rating.toUpperCase() + '</b>' + '</div>').join('');
-  q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
-  h += '<div class="cap">Good: cuttings 5 % or less, transport ratio 50 % or more, and in inclined hole enough velocity to keep all cuttings moving. Fair: slow transport, or a small bed (up to 10 % of the annulus). Poor: cuttings above 5 %, not lifted, or a larger bed. The 10 % bed limit is a working limit of this app, not a standard.</div><div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button></div>';
+  q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
+  h += '<div class="cap">Good: cuttings 5 % or less, transport ratio 50 % or more, and in inclined hole enough velocity to keep all cuttings moving. Fair: slow transport, or a small bed (up to 10 % of the annulus). Poor: cuttings above 5 %, not lifted, or a larger bed. The 10 % bed limit is a working limit of this app, not a standard.</div><div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button>' + A.shareBtn('hc') + '</div>';
   if (S.notice && S.notice.screen === 'hc') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>'; if (S.showWorking) h += '<div class="card"><h2>Hole cleaning: the working</h2><div class="wk">' + esc(workNote() + work(x)) + '</div></div>';
   return h;
@@ -3515,6 +3523,7 @@ document.addEventListener('click', (ev) => {
   A.render();
 });
 A.hcCard = card; A.hcResults = results; A.hcSnap = snap; A.hcStale = (rec) => JSON.stringify(Object.assign({}, rec.hcSnapshot, { hc: Object.assign({}, DEF, rec.hcSnapshot.hc) })) !== JSON.stringify(snap()); A.hcCompute = compute;
+A.saversOf7 = { hc: save };
 })();
 
 /* Drilling Fluids App: UI part 8 (Hole problems: stuck pipe, M-I Chapter 15). Data in job.stuck. */
@@ -3604,7 +3613,7 @@ function source(id) {
 function result(p) {
   if (!p.active()) return '';
   const q = p.run(); if (!q.ok) return q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('');
-  const src = source(p.id), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-stact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'stuck' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
+  const src = source(p.id), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-stact="save" data-id="' + p.id + '">Save to results</button>' + A.shareBtn('stuck', p.id) + '</div>' + (S.notice && S.notice.screen === 'stuck' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
 }
 function screen() {
   const c = (id) => { const p = PARTS.find((x) => x.id === id); return '<div class="card" id="card_' + id + '"><h2>' + p.title + '</h2>' + inputs(id) + '<div class="col" style="flex:none;gap:12px;margin-top:4px" id="st_' + id + '">' + result(p) + '</div></div>'; };
@@ -3643,6 +3652,7 @@ A.stuckStale = (rec) => {
   const cut = (x) => ({ st: USES[id].concat(id === 'force' ? ['mud'] : []).map((k) => x.st[k]), mw: press && !rec.linked ? x.mw : 0, pp: press && String(x.st.pp).trim() === '' ? x.pp || '' : 0, well: id === 'mech' ? 0 : x.well });
   return JSON.stringify(id ? cut(a) : a) !== JSON.stringify(id ? cut(b) : b);
 }; A.oldEcd = oldEcd; A.stuckPart = (id) => PARTS.find((p) => p.id === id).run();
+A.saversOf8 = { stuck: save };
 })();
 
 /* Drilling Fluids App: UI part 9 (Lost circulation, M-I Chapter 14). Data in job.loss. */
@@ -3724,7 +3734,7 @@ function source(id, x) {
 function result(p) {
   if (!p.active()) return '';
   const q = p.run(); if (!q.ok) return q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('');
-  const src = source(p.id, q.r), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-lsact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'loss' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
+  const src = source(p.id, q.r), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-lsact="save" data-id="' + p.id + '">Save to results</button>' + A.shareBtn('loss', p.id) + '</div>' + (S.notice && S.notice.screen === 'loss' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
 }
 function screen() {
   const c = (id) => { const p = PARTS.find((x) => x.id === id); return '<div class="card" id="lcard_' + id + '"><h2>' + p.title + '</h2>' + inputs(id) + '<div class="col" style="flex:none;gap:12px;margin-top:4px" id="ls_' + id + '">' + result(p) + '</div></div>'; };
@@ -3763,6 +3773,7 @@ A.lossStale = (rec) => {
   const cut = (x) => { const d = Object.assign({}, DEF, x.ls), h = x.hyd; return { ls: USES[id].concat(ALSO[id]).map((k) => d[k]), hyd: id === 'zone' ? h.slice(0, 6).concat(d.pp === '' ? h[6] : '') : id === 'sq' ? (rec.linked ? [] : [h[0]]).concat(d.fg === '' ? h[7] : '') : 0, well: id === 'sev' || id === 'sq' ? 0 : x.well }; };
   return JSON.stringify(id ? cut(a) : a) !== JSON.stringify(id ? cut(b) : b);
 };
+A.saversOf9 = { loss: save };
 })();
 
 /* Drilling Fluids App: UI part 10 (Learning). This file holds the screen and lesson 1; the next lessons are in app11.js. Lessons are plain data plus drawings made here, so they work offline.
@@ -3931,7 +3942,7 @@ function screen() {
   const l = lesson(); if (!l) return list().replace('<div class="col lrn">', '<div class="col lrn">' + unitNote());
   if (V.part === 'read' && !prog(l.id).seen.includes(V.page)) { prog(l.id).seen.push(V.page); saveProg(); }
   const tabs = [['read', 'Lesson'], ['graph', 'Graphs'], ['calc', 'Calculations'], ['quiz', 'Quiz']].map((t) => '<button type="button" class="pill' + (V.part === t[0] ? ' on' : '') + '" data-lrn="part" data-p="' + t[0] + '"' + (V.part === t[0] ? ' aria-current="true"' : '') + '>' + t[1] + '</button>').join('');
-  return '<div class="col lrn"><div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
+  return '<div class="col lrn">' + (V.from ? '<div class="btns">' + btn('back', 'Back to ' + A.titles[V.from.s], '', 'btn-2') + '</div>' : '') + '<div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
 }
 const $ = (s) => document.querySelector(s);
 const top = () => window.scrollTo(0, 0);
@@ -3939,6 +3950,7 @@ const top = () => window.scrollTo(0, 0);
 function redraw(g) { const out = $('#go_' + g.id), open = !!out.querySelector('details[open]'); out.innerHTML = g.out(gs(g)); const d = out.querySelector('details'); if (open && d) d.open = true; }
 function check(c) { const s = cs(c.id), x = parseNum(s.text), r = c.get(c.sets[s.n]); s.state = !Number.isFinite(x) ? 'none' : Math.abs(x - r) <= Math.abs(r) * 0.01 ? 'right' : 'wrong'; }
 document.addEventListener('click', (ev) => {
+  if (ev.target.closest && ev.target.closest('[data-act="nav"]')) V.from = null;
   const t = ev.target.closest ? ev.target.closest('[data-lrn]') : null; if (!t || t.disabled) return; const k = t.dataset.lrn, l = lesson(), c = CALCS().find((q) => q.id === t.dataset.id);
   if (k === 'play') { const e = $('.lrn .pic'); V.stop = !e.animationsPaused(); if (V.stop) e.pauseAnimations(); else e.unpauseAnimations(); t.textContent = V.stop ? 'Play' : 'Pause'; return; }
   if (k === 'check' || k === 'show') { if (k === 'check') check(c); else cs(c.id).state = 'show'; $('#lm_' + c.id).innerHTML = calcMsg(c); return; }
@@ -3948,6 +3960,10 @@ document.addEventListener('click', (ev) => {
   if (k === 'newnum') { const s = cs(c.id); s.n = s.n % (c.sets.length - 1) + 1; s.text = ''; s.state = ''; A.render(); return; }
   if (k === 'pick') { const g = GR(t.dataset.g); gs(g)[t.dataset.k] = g.ctl.find((q) => q.k === t.dataset.k).o[t.dataset.i][0]; redraw(g);
     t.parentElement.querySelectorAll('.pill').forEach((e) => { const on = e === t; e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); }); return; }
+  /* from a warning on another screen: remember where to go back to */
+  if (k === 'why') { V.from = { s: S.screen, y: window.scrollY }; if (V.id !== t.dataset.id) V.quiz = {}; Object.assign(V, { id: t.dataset.id, part: 'read', page: Number(t.dataset.i) }); S.screen = 'learn'; A.render(); top(); return; }
+  if (k === 'back') { const f = V.from; V.from = null; S.screen = f.s; A.render(); window.scrollTo(0, f.y); return; }
+  if (k === 'open' || k === 'list') V.from = null;
   if (k === 'open') { const p = LESSONS.find((q) => q.id === t.dataset.id), un = p.pages.findIndex((q, i) => !prog(p.id).seen.includes(i)); Object.assign(V, { id: p.id, part: 'read', page: un < 0 ? 0 : un, quiz: {} }); }
   else if (k === 'list') V.id = null;
   else if (k === 'part') V.part = t.dataset.p;
@@ -4715,6 +4731,152 @@ videos: [] };
 LESSONS.push(SOL, HOL, DMG);
 })();
 
+/* Drilling Fluids App: UI part 15 (Mud Test graphs, share a summary, Learn why). Only shows what is already there: nothing here changes a job or a formula. */
+(function () {
+'use strict';
+const A = window.DFA;
+const { S, esc, fmt, val, FIELDS } = A;
+const { U, N, uL, conv, dpOf } = A.U, C = DF.C;
+const { T, R, P, O } = A.learnKit;
+const card = (h, b, id) => '<div class="card"' + (id ? ' id="' + id + '"' : '') + '><h2>' + h + '</h2>' + b + '</div>';
+const has = (s, k) => !!s.fields[k] && Number.isFinite(s.fields[k].v), get = (s, k) => (has(s, k) ? s.fields[k].v : null);
+/* by test time; two tests with the same time keep the order of saving */
+const inTime = () => S.job.samples.map((s, i) => [s, i]).sort((a, b) => new Date(a[0].time) - new Date(b[0].time) || a[1] - b[1]).map((q) => q[0]);
+const when = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/* ---------- Fann curve ---------- */
+const RPM = [['r3', 3], ['r6', 6], ['r100', 100], ['r200', 200], ['r300', 300], ['r600', 600]];
+const curveTests = () => inTime().filter((s) => RPM.filter((q) => has(s, q[0])).length >= 2);
+const pvOf = (s) => (has(s, 'r600') && has(s, 'r300') ? get(s, 'r600') - get(s, 'r300') : get(s, 'PV'));
+const ypOf = (s) => (has(s, 'r600') && has(s, 'r300') ? 2 * get(s, 'r300') - get(s, 'r600') : get(s, 'YP'));
+/* round steps for an axis from lo to hi */
+function ticks(lo, hi, n) { const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map((q) => q * p).find((q) => q >= raw * 0.999), a = Math.floor(lo / st + 1e-9) * st, o = []; for (let v = a; ; v += st) { o.push(parseFloat(v.toPrecision(10))); if (v >= hi - st * 1e-6) break; } return o; }
+function curveCard() {
+  const L = curveTests(); if (!L.length) return card('Viscometer curve', '<div class="note">Save a Mud Test with two or more viscometer readings to see the curve.</div>');
+  const pick = S.curve || {}, a = L.find((s) => s.id === pick.a) || L[L.length - 1], before = L[L.indexOf(a) - 1] || null;
+  const b = pick.b === '' ? null : L.find((s) => s.id === pick.b && s !== a) || before || (pick.b ? null : L.filter((s) => s !== a)[0]) || null;
+  const X = (r) => 40 + Math.log(r / 3) / Math.log(200) * 262, top = Math.max(...[a, b].filter(Boolean).map((s) => Math.max(...RPM.map((q) => get(s, q[0]) || 0))), 10), ax = ticks(0, top, 4), hi = ax[ax.length - 1], Y = (v) => 164 - v / hi * 138;
+  const line = (s, c) => { const p = RPM.filter((q) => has(s, q[0])).map((q) => [X(q[1]), Y(get(s, q[0])), q]); return P(c, 'M' + p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')) + p.map((q) => '<g><title>Mud Test ' + s.n + ', ' + q[2][1] + ' rpm: ' + fmt(get(s, q[2][0]), 1) + '</title><circle class="hit" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="13"/>' + O(c + ' dot', q[0].toFixed(1), q[1].toFixed(1), 4.5) + '</g>').join(''); };
+  const pic = '<svg class="pic" viewBox="0 0 320 206" role="img" aria-label="Dial reading against speed">' + ax.map((v) => P('p-grid', 'M40 ' + Y(v).toFixed(1) + 'H302') + T(34, (Y(v) + 4).toFixed(1), v, 'end')).join('') + RPM.filter((q) => q[1] !== 200).map((q) => T(X(q[1]).toFixed(1), 180, q[1], 'middle')).join('') + (b ? line(b, 'l2') : '') + line(a, 'l1') + T(4, 13, 'Dial reading') + T(171, 198, 'Speed, rpm', 'middle') + '</svg>';
+  const opt = (s, on) => '<option value="' + s.id + '"' + (on ? ' selected' : '') + '>Mud Test ' + s.n + ', ' + esc(when(s.time)) + '</option>';
+  const pl = (s) => { const g = (k) => get(s, k) || undefined, r = has(s, 'r600') && has(s, 'r300') ? DF.powerLawParams({ R600: g('r600'), R300: g('r300'), R100: g('r100'), R3: g('r3') }) : null; return r && r.ok ? r.r : null; };
+  const two = [a].concat(b || []), num = (v, q, dp) => (v == null ? '—' : q ? N(q, v, dp) : fmt(v, dp)), P2 = two.map(pl);
+  const row = (t, f) => '<tr><td>' + t + '</td>' + two.map((s, i) => '<td>' + f(s, P2[i]) + '</td>').join('') + '</tr>';
+  return card('Viscometer curve', '<div class="fld"><label class="lab" for="curA">Mud Test</label><select class="sel-lg" id="curA" data-cur="a">' + L.slice().reverse().map((s) => opt(s, s === a)).join('') + '</select></div>' +
+    (L.length > 1 ? '<div class="fld"><label class="lab" for="curB">Compare with</label><select class="sel-lg" id="curB" data-cur="b"><option value="">Nothing</option>' + L.slice().reverse().filter((s) => s !== a).map((s) => opt(s, s === b)).join('') + '</select></div>' : '') +
+    '<div class="fig">' + pic + '</div>' + (b ? '<div class="leg"><span><i class="k1"></i>Mud Test ' + a.n + '</span><span><i class="k2"></i>Mud Test ' + b.n + '</span></div>' : '') +
+    '<div class="note">The speed scale is stretched at the low end, so that 3 and 6 rpm can be read.</div>' +
+    '<div class="tblw"><table class="ref-tbl"><thead><tr><th>Reading</th>' + two.map((s) => '<th>Mud Test ' + s.n + '</th>').join('') + '</tr></thead><tbody>' + RPM.slice().reverse().filter((q) => two.some((s) => has(s, q[0]))).map((q) => row(q[1] + ' rpm', (s) => num(get(s, q[0]), null, 1))).join('') +
+    row('PV, cP', (s) => num(pvOf(s), null, 1)) + row('YP, ' + uL('yp'), (s) => num(ypOf(s), 'yp', 1)) + row('n in the pipe', (s, p) => (p ? fmt(p.np, 3) : '—')) + row('n in the annulus', (s, p) => (p && has(s, 'r100') && has(s, 'r3') ? fmt(p.na, 3) : '—')) + '</tbody></table></div>', 'curveCard');
+}
+
+/* ---------- trends ---------- */
+/* low-gravity solids of a test, with the method and the densities of the Solids analysis screen */
+function lgsOf(s) {
+  if (!['MW', 'Cl', 'oil', 'water'].every((k) => has(s, k)) || ((s.basis === 'whole') !== (S.solSys !== 'water'))) return null;
+  const o = { MW: get(s, 'MW'), Cl: get(s, 'Cl'), oil: get(s, 'oil'), water: get(s, 'water'), rhoOil: val('sol.rhoOil'), rhoLGS: val('sol.rhoLGS'), rhoHGS: S.hgsMode === 'override' ? val('sol.rhoHGSo') : (val('sg') || 4.2) * C.PPG_PER_SG };
+  if (![o.rhoOil, o.rhoLGS, o.rhoHGS].every(Number.isFinite)) return null;
+  const r = S.solSys === 'water' ? DF.solidsWBM(o) : DF.solidsOilBased(o); return r.ok && Number.isFinite(r.r.LGS_pct) ? r.r.LGS_pct : null;
+}
+const TREND = [['MW', 'Mud weight', 'density', 2], ['PV', 'Plastic viscosity', null, 0, 'cP', pvOf], ['YP', 'Yield point', 'yp', 0, '', ypOf], ['g10m', '10 min gel', 'yp', 0], ['flApi', 'API fluid loss', null, 1, 'mL/30 min'], ['flHthp', 'HTHP fluid loss', null, 1, 'mL/30 min'], ['LGS', 'Low-gravity solids', null, 1, '% v/v', lgsOf], ['MBT', 'MBT', 'conc', 1]];
+function trend(d) {
+  const [k, name, q, dp0, u, f] = d, L = inTime().map((s) => [s, f ? f(s) : get(s, k)]).filter((x) => x[1] != null); if (!L.length) return '';
+  const dp = q ? dpOf(q, dp0) : dp0, V = L.map((x) => (q ? conv(q, x[1]) : x[1])), unit = q ? uL(q) : u, last = V[V.length - 1], prev = V[V.length - 2];
+  const head = '<div class="thead"><span>' + name + '</span><b>' + fmt(last, dp) + ' ' + esc(unit) + '</b></div>'; if (L.length < 2) return '<div class="trend" data-trend="' + k + '">' + head + '<div class="note">One test only. The graph starts with the second.</div></div>';
+  let lo = Math.min(...V), hi = Math.max(...V); const pad = Math.max((hi - lo) * 0.15, Math.abs(hi) * 0.02, 0.5 * Math.pow(10, -dp)); lo = lo >= 0 ? Math.max(0, lo - pad) : lo - pad; hi += pad;
+  const ax = ticks(lo, hi, 3), a = ax[0], b = ax[ax.length - 1], dec = Math.max(0, ...ax.map((v) => (String(v).split('.')[1] || '').length)), Y = (v) => 92 - (v - a) / (b - a) * 80;
+  const t = L.map((x) => new Date(x[0].time).getTime()), span = t[t.length - 1] - t[0], X = (i) => 48 + (span ? (t[i] - t[0]) / span : i / (L.length - 1)) * 258;
+  const diff = last - prev, same = Math.abs(diff) < 0.5 * Math.pow(10, -dp);
+  return '<div class="trend" data-trend="' + k + '">' + head + '<svg class="pic" viewBox="0 0 320 112" role="img" aria-label="' + name + ' of ' + L.length + ' Mud Tests">' + ax.map((v) => P('p-grid', 'M48 ' + Y(v).toFixed(1) + 'H306') + T(42, (Y(v) + 4).toFixed(1), fmt(v, dec), 'end')).join('') + P('l1', 'M' + V.map((v, i) => X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('L')) +
+    V.map((v, i) => '<g><title>Mud Test ' + L[i][0].n + ', ' + esc(when(L[i][0].time)) + ': ' + fmt(v, dp) + ' ' + esc(unit) + '</title><circle class="hit" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="11"/>' + O('l1 dot', X(i).toFixed(1), Y(v).toFixed(1), L.length > 20 ? 3 : 4) + '</g>').join('') + T(48, 108, esc(when(L[0][0].time))) + T(306, 108, esc(when(L[L.length - 1][0].time)), 'end') + '</svg>' +
+    '<div class="note">' + (same ? 'Same as the test before.' : (diff > 0 ? 'Up ' : 'Down ') + fmt(Math.abs(diff), dp) + ' from the test before.') + '</div></div>';
+}
+function trendCards() {
+  const L = inTime(), h = TREND.map(trend).join(''), lgs = L.some((s) => lgsOf(s) != null);
+  const cell = (s, d) => { const v = d[5] ? d[5](s) : get(s, d[0]); return v == null ? '—' : d[2] ? N(d[2], v, d[3]) : fmt(v, d[3]); }, used = TREND.filter((d) => L.some((s) => cell(s, d) !== '—'));
+  return card('Trends', '<div class="note">Every saved Mud Test of this job, in the order of the test time.</div>' + h + '<div class="note">' + (lgs ? 'Low-gravity solids are worked out with the densities on Solids analysis, only for tests with mud weight, chloride, oil and water.' : 'Low-gravity solids show here when a Mud Test has mud weight, chloride (' + (S.solSys === 'water' ? 'filtrate' : 'whole mud') + '), oil and water.') + '</div>' +
+    '<details><summary>All values in a table</summary><div class="tblw"><table class="ref-tbl"><thead><tr><th>Mud Test</th><th>Time</th>' + used.map((d) => '<th>' + d[1] + ', ' + esc(d[2] ? uL(d[2]) : d[4]) + '</th>').join('') + '</tr></thead><tbody>' + L.slice().reverse().map((s) => '<tr><td>' + s.n + '</td><td>' + esc(when(s.time)) + '</td>' + used.map((d) => '<td>' + cell(s, d) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></details>', 'trendCard');
+}
+A.graphsView = () => '<div class="col grv">' + curveCard() + '</div><div class="col grv">' + trendCards() + '</div>';
+A.testTabs = () => (S.job.samples.length ? '<div class="pills" style="width:100%">' + [['form', 'Enter a test'], ['graphs', 'Graphs']].map((q) => '<button type="button" class="pill' + ((S.testView || 'form') === q[0] ? ' on' : '') + '" data-tview="' + q[0] + '"' + ((S.testView || 'form') === q[0] ? ' aria-current="true"' : '') + '>' + q[1] + '</button>').join('') + '</div>' : '');
+document.addEventListener('change', (ev) => { const t = ev.target; if (!t.dataset || !t.dataset.cur) return; const now = { a: document.getElementById('curA').value, b: (document.getElementById('curB') || {}).value }; S.curve = t.dataset.cur === 'a' ? { a: t.value, b: now.b === t.value ? undefined : now.b } : { a: now.a, b: t.value }; A.render(); const e = document.querySelector('[data-cur="' + t.dataset.cur + '"]'); if (e) e.focus(); });
+
+/* ---------- share a summary ---------- */
+const REVIEW = 'Engineering calculation for review, not an approved procedure.';
+const stamp = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const jobLine = () => (S.job.label ? ['Job: ' + S.job.label] : []);
+function recText(rec, old) {
+  const w = rec.warnings || [], stop = w.filter((t) => /^STOP/.test(t)), o = [rec.title].concat(jobLine(), stamp(rec.t || Date.now()));
+  if (old) o.push('', 'OLD RESULT: the values were changed after this was worked out.');
+  if (stop.length) o.push('', ...stop);
+  const more = w.filter((t) => !/^STOP/.test(t)).map((t) => '- ' + t); if (more.length) more.unshift('', 'READ THIS');
+  o.push('', 'RESULT', ...(rec.display ? rec.display.rows : []).map((r) => r[0] + ': ' + r[1]), ...more, '', 'WORKED OUT FROM', ...Object.values(rec.inputs).filter((i) => String(i.text).trim() !== '').map((i) => i.name + ': ' + (i.text + ' ' + A.U.label(i.u || '')).trim()));
+  return o.concat('', rec.safety || REVIEW).join('\n');
+}
+function testText(s) {
+  const o = ['Mud Test ' + s.n].concat(jobLine(), stamp(s.time), ''), num = (q, v) => parseFloat(conv(q, v).toPrecision(5));
+  A.SAMPLE_KEYS.forEach((k) => { if (has(s, k)) { const q = s.fields[k].q; o.push(({ r600: '600 rpm', r300: '300 rpm', r200: '200 rpm', r100: '100 rpm', r6: '6 rpm', r3: '3 rpm' }[k] || FIELDS['s.' + k].name) + ': ' + num(q, s.fields[k].v) + ' ' + (A.U.QS.some((x) => x[0] === q) ? uL(q) : FIELDS['s.' + k].u.replace('mL/30m', 'mL/30 min')) + (k === 'Cl' ? (s.basis === 'whole' ? ' (whole mud)' : ' (filtrate)') : '')); } });
+  return o.map((t) => t.trim()).join('\n');
+}
+/* the record that Save would make, without saving it */
+function draft(fn) {
+  const j = S.job, k = [j.calculations, j.seq.calc, j.modified, S.selCalc, S.notice]; j.calculations = [];
+  try { fn(); return j.calculations[0] || null; } finally { [j.calculations, j.seq.calc, j.modified, S.selCalc, S.notice] = k; }
+}
+A.savers = Object.assign({ mud: (id) => A.saveCalc(id) }, A.saversOf4, A.saversOf5, A.saversOf7, A.saversOf8, A.saversOf9);
+A.shareBtn = (kind, id) => '<button type="button" class="btn btn-2" data-share="' + kind + '" data-id="' + (id || '') + '">Share</button>';
+function textFor(kind, id) {
+  if (kind === 'test') { const s = S.job.samples.find((x) => x.id === id); return s ? testText(s) : ''; }
+  if (kind === 'saved') { const c = S.job.calculations.find((x) => x.id === id); return c ? recText(c, A.isStale(c)) : ''; }
+  const r = draft(() => A.savers[kind](id)); return r ? recText(r) : '';
+}
+let tt = null;
+function toast(t) { let e = document.getElementById('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.setAttribute('role', 'status'); document.body.appendChild(e); } e.textContent = t; e.className = 'show'; clearTimeout(tt); tt = setTimeout(() => { e.className = ''; }, 4000); }
+/* last way out, when the browser gives neither sharing nor copying: show the text so that it can be copied by hand */
+function showText(t) { const d = document.createElement('dialog'); d.className = 'sharebox'; d.innerHTML = '<div class="h3">Copy this text</div><textarea class="inp" rows="12" readonly aria-label="Summary"></textarea><button type="button" class="btn">Close</button>'; const a = d.querySelector('textarea'); a.value = t; d.querySelector('button').onclick = () => d.close(); d.onclose = () => d.remove(); document.body.appendChild(d); d.showModal(); a.focus(); a.select(); }
+async function share(text) {
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it in WhatsApp or an e-mail.'); } catch (e) { showText(text); }
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest ? ev.target.closest('[data-share],[data-tview]') : null; if (!t) return;
+  if (t.dataset.tview) { S.testView = t.dataset.tview; S.notice = null; A.render(); return; }
+  const x = textFor(t.dataset.share, t.dataset.id); if (x) share(x); else toast('Nothing to share yet.');
+});
+A.shareText = textFor;
+
+/* ---------- Learn why: the lesson page that explains a warning ---------- */
+/* [words in the warning, lesson, words in the page title]. The first that fits is used. */
+const WHY = [
+  [/H2S|sulfide/i, 'contam', 'Hydrogen sulphide'],
+  [/^(Closest nozzle|Best-fit|Bit pressure|Calculated bit|Horsepower)/, 'rheology', 'Plan the hydraulics'],
+  [/^Retort sum|no retort|negative solids|LGS|low-gravity solids result/i, 'testing', 'Retort'],
+  [/Bentonite|MBT/, 'testing', 'Sand and MBT'],
+  [/600 reading|PV or YP|YP is below/, 'rheology', 'Bingham'],
+  [/pore pressure|can start a kick|well can flow|Swab EMW|swabbing|no trip time/i, 'functions', 'Control the pressure'],
+  [/squeeze|gunk|slurry/i, 'losses', 'Place a pill'],
+  [/LCM|sealing|granular/, 'losses', 'LCM'],
+  [/complete loss|severe loss|partial loss|Losses return/i, 'losses', 'How bad'],
+  [/\bcement/i, 'contam', 'Cement'],
+  [/carbonate|bicarbonate/i, 'contam', 'Carbonate'],
+  [/gypsum|anhydrite|free calcium/i, 'contam', 'Anhydrite'],
+  [/fracture gradient|lost circulation|high risk of losses/i, 'losses', 'Prevent it'],
+  [/sticking force|cake builds|Overbalance is above/i, 'filtration', 'Differential sticking'],
+  [/degrees beds|cuttings bed|kick-off depth entered|inclined-hole|inclination entered/i, 'cleaning', 'The angle'],
+  [/rotation/i, 'cleaning', 'Rotation'],
+  [/Cuttings concentration|cuttings load|Transport ratio|not lifted/i, 'cleaning', 'What helps'],
+  [/slip velocity/i, 'cleaning', 'Three kinds of settling'],
+  [/R100\/R3|Low-shear yield/i, 'rheology', 'Gels and low shear'],
+  [/turbulent|Reynolds|Re = 2,100/i, 'rheology', 'Kinds of flow'],
+  [/Dilution also/i, 'solctl', 'Dilution'],
+  [/emulsion|emulsifier/i, 'chemistry', 'Surfactants'],
+  [/weighting agent adds solids/i, 'composition', 'Weight material'],
+  [/crystallization/i, 'damage', 'Completion fluid']];
+function whyPage(t) { const m = /^(Method|Quick estimate|Pipe end|Constants)\b/.test(t) ? null : WHY.find((q) => q[0].test(t)); if (!m) return null; const l = A.learnData.LESSONS.find((q) => q.id === m[1]), i = l.pages.findIndex((g) => g.t.includes(m[2])); return i < 0 ? null : { id: l.id, i, t: l.pages[i].t }; }
+A.why = (t) => { const p = whyPage(String(t)); return p ? ' <button type="button" class="link lw" data-lrn="why" data-id="' + p.id + '" data-i="' + p.i + '" aria-label="Learn why: ' + esc(p.t) + '">Learn why</button>' : ''; };
+A.whyData = { WHY, whyPage };
+})();
+
 /* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
 (function () {
 'use strict';
@@ -4979,13 +5141,14 @@ const C = DF.C, UN = A.U, { U, uL } = A.U;
 const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud Test', 'Mud Test'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
 const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes'], ['learn', 'Learning', 'Lessons with pictures, graphs, calculations and a quiz']];
 const TITLES = { tools: 'Other tools', learn: 'Learning', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+A.titles = TITLES;
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#151F2B' : '#FFFFFF';
 }
-const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>';
 const infoBox = (t) => '<div class="info"><span class="ic">i</span><span>' + t + '</span></div>';
 const card = (h, b) => '<div class="card"><h2>' + h + '</h2>' + b + '</div>';
 
@@ -5097,6 +5260,7 @@ function sampleLimeHTML() {
   return '';
 }
 function sampleScreen() {
+  if (S.testView === 'graphs' && S.job.samples.length) return A.testTabs() + A.graphsView();
   fillPV(false);
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
@@ -5116,8 +5280,8 @@ function sampleScreen() {
       field('s.Cl', 'Chloride (basis: mg/l of ' + (S.basis === 'filtrate' ? 'filtrate' : 'whole mud') + ')') + infoBox('Water-based mud uses mg/l of filtrate. For oil-based and synthetic mud, switch to whole mud and enter the whole-mud titration. Each calculation states which one it used.')) +
     '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update Mud Test' : 'Save Mud Test') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
     (S.notice && S.notice.screen === 'sample' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '') +
-    (S.job.samples.length ? card('Saved Mud Tests', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Mud Test ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button></span></div>'; }).join('') + '</div>') : '');
-  return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
+    (S.job.samples.length ? card('Saved Mud Tests', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Mud Test ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button><button type="button" class="link" data-share="test" data-id="' + s.id + '">Share</button></span></div>'; }).join('') + '</div>') : '');
+  return A.testTabs() + '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
 
 function packSelect() {
@@ -5236,7 +5400,7 @@ function resultsScreen() {
       (A.newerTest(sel) ? '<div class="note">' + esc(A.newerTest(sel)) + '</div>' : '') +
       Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b>' + (i.label === 'C' ? '' : ' <span class="b b-' + i.label + '">' + i.label + '</span>') + '</span></div>').join('') +
       (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b></span></div>').join('') : '') + '</div>' +
-      (A.oldEcd(sel) ? warnBox(A.oldEcd(sel)) : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '</div>';
+      (A.oldEcd(sel) ? warnBox(A.oldEcd(sel)) : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '<div class="btns">' + A.shareBtn('saved', sel.id) + '</div></div>';
   }
   const base = (S.job.label || 'JOB').replace(/[^\w\-]+/g, '-') + '_' + new Date().toISOString().slice(0, 10);
   const right = card('Export', '<div class="safe"><span class="ic">i</span><span>Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures and responsible drilling personnel.</span></div>' +
@@ -5333,7 +5497,7 @@ function loadSampleForm(id) {
   keepForm();
 }
 /* another job is open: forget what belonged to the one before */
-function freshJob() { S.solSys = sysOf(S.job.mud && S.job.mud.type); S.solSample = S.job.solSample || null; S.selCalc = null; S.recompute = null; openForm(); }
+function freshJob() { S.solSys = sysOf(S.job.mud && S.job.mud.type); S.solSample = S.job.solSample || null; S.testView = 'form'; S.curve = null; S.selCalc = null; S.recompute = null; openForm(); }
 /* The boxes of the Mud Test form are stored with the job, so what the form was doing is stored too (job.form): a half typed or half edited test goes on as it was, with its time.
    Boxes without a stored form that only repeat a saved test (left by versions up to 0.10.1) are emptied. */
 function openForm() {
@@ -5347,7 +5511,7 @@ function openTab(k) { S.tab = k; if ((k === 'dump' || k === 'slug') && A.isSalt(
 function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (S.sampleEdit && ['switchjob', 'addjob', 'clonejob'].includes(a)) clearSampleForm(); /* do not leave an old test in the form */
-  if (a === 'nav') { S.screen = t.dataset.screen; if (t.dataset.tab) openTab(t.dataset.tab); S.notice = null; S.recompute = null; }
+  if (a === 'nav') { S.screen = t.dataset.screen; S.testView = 'form'; if (t.dataset.tab) openTab(t.dataset.tab); S.notice = null; S.recompute = null; }
   else if (a === 'towarn') { const w = t.closest('.hero').parentElement.querySelector('.warn:not(.est),.stop'); if (w) w.scrollIntoView({ block: 'center' }); return; }
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
   else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persistBoth(); }

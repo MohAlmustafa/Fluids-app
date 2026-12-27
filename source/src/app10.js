@@ -164,7 +164,7 @@ function screen() {
   const l = lesson(); if (!l) return list().replace('<div class="col lrn">', '<div class="col lrn">' + unitNote());
   if (V.part === 'read' && !prog(l.id).seen.includes(V.page)) { prog(l.id).seen.push(V.page); saveProg(); }
   const tabs = [['read', 'Lesson'], ['graph', 'Graphs'], ['calc', 'Calculations'], ['quiz', 'Quiz']].map((t) => '<button type="button" class="pill' + (V.part === t[0] ? ' on' : '') + '" data-lrn="part" data-p="' + t[0] + '"' + (V.part === t[0] ? ' aria-current="true"' : '') + '>' + t[1] + '</button>').join('');
-  return '<div class="col lrn"><div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
+  return '<div class="col lrn">' + (V.from ? '<div class="btns">' + btn('back', 'Back to ' + A.titles[V.from.s], '', 'btn-2') + '</div>' : '') + '<div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
 }
 const $ = (s) => document.querySelector(s);
 const top = () => window.scrollTo(0, 0);
@@ -172,6 +172,7 @@ const top = () => window.scrollTo(0, 0);
 function redraw(g) { const out = $('#go_' + g.id), open = !!out.querySelector('details[open]'); out.innerHTML = g.out(gs(g)); const d = out.querySelector('details'); if (open && d) d.open = true; }
 function check(c) { const s = cs(c.id), x = parseNum(s.text), r = c.get(c.sets[s.n]); s.state = !Number.isFinite(x) ? 'none' : Math.abs(x - r) <= Math.abs(r) * 0.01 ? 'right' : 'wrong'; }
 document.addEventListener('click', (ev) => {
+  if (ev.target.closest && ev.target.closest('[data-act="nav"]')) V.from = null;
   const t = ev.target.closest ? ev.target.closest('[data-lrn]') : null; if (!t || t.disabled) return; const k = t.dataset.lrn, l = lesson(), c = CALCS().find((q) => q.id === t.dataset.id);
   if (k === 'play') { const e = $('.lrn .pic'); V.stop = !e.animationsPaused(); if (V.stop) e.pauseAnimations(); else e.unpauseAnimations(); t.textContent = V.stop ? 'Play' : 'Pause'; return; }
   if (k === 'check' || k === 'show') { if (k === 'check') check(c); else cs(c.id).state = 'show'; $('#lm_' + c.id).innerHTML = calcMsg(c); return; }
@@ -181,6 +182,10 @@ document.addEventListener('click', (ev) => {
   if (k === 'newnum') { const s = cs(c.id); s.n = s.n % (c.sets.length - 1) + 1; s.text = ''; s.state = ''; A.render(); return; }
   if (k === 'pick') { const g = GR(t.dataset.g); gs(g)[t.dataset.k] = g.ctl.find((q) => q.k === t.dataset.k).o[t.dataset.i][0]; redraw(g);
     t.parentElement.querySelectorAll('.pill').forEach((e) => { const on = e === t; e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); }); return; }
+  /* from a warning on another screen: remember where to go back to */
+  if (k === 'why') { V.from = { s: S.screen, y: window.scrollY }; if (V.id !== t.dataset.id) V.quiz = {}; Object.assign(V, { id: t.dataset.id, part: 'read', page: Number(t.dataset.i) }); S.screen = 'learn'; A.render(); top(); return; }
+  if (k === 'back') { const f = V.from; V.from = null; S.screen = f.s; A.render(); window.scrollTo(0, f.y); return; }
+  if (k === 'open' || k === 'list') V.from = null;
   if (k === 'open') { const p = LESSONS.find((q) => q.id === t.dataset.id), un = p.pages.findIndex((q, i) => !prog(p.id).seen.includes(i)); Object.assign(V, { id: p.id, part: 'read', page: un < 0 ? 0 : un, quiz: {} }); }
   else if (k === 'list') V.id = null;
   else if (k === 'part') V.part = t.dataset.p;

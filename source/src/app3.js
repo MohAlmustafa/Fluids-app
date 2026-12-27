@@ -8,13 +8,14 @@ const C = DF.C, UN = A.U, { U, uL } = A.U;
 const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud Test', 'Mud Test'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
 const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes'], ['learn', 'Learning', 'Lessons with pictures, graphs, calculations and a quiz']];
 const TITLES = { tools: 'Other tools', learn: 'Learning', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+A.titles = TITLES;
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#151F2B' : '#FFFFFF';
 }
-const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>';
+const warnBox = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>';
 const infoBox = (t) => '<div class="info"><span class="ic">i</span><span>' + t + '</span></div>';
 const card = (h, b) => '<div class="card"><h2>' + h + '</h2>' + b + '</div>';
 
@@ -126,6 +127,7 @@ function sampleLimeHTML() {
   return '';
 }
 function sampleScreen() {
+  if (S.testView === 'graphs' && S.job.samples.length) return A.testTabs() + A.graphsView();
   fillPV(false);
   const n = (S.sampleEdit ? S.job.samples.find((x) => x.id === S.sampleEdit).n : S.job.seq.sample + 1);
   const retortSum = (val('s.oil') || 0) + (val('s.water') || 0) + (val('s.solids') || 0);
@@ -145,8 +147,8 @@ function sampleScreen() {
       field('s.Cl', 'Chloride (basis: mg/l of ' + (S.basis === 'filtrate' ? 'filtrate' : 'whole mud') + ')') + infoBox('Water-based mud uses mg/l of filtrate. For oil-based and synthetic mud, switch to whole mud and enter the whole-mud titration. Each calculation states which one it used.')) +
     '<div class="btns"><button class="btn" data-act="savesample">' + (S.sampleEdit ? 'Update Mud Test' : 'Save Mud Test') + '</button><button class="btn btn-2" data-act="clearsample">Clear form</button></div>' +
     (S.notice && S.notice.screen === 'sample' ? '<div class="' + (S.notice.bad ? 'stop' : 'okb') + '"><span class="ic">' + (S.notice.bad ? '!' : '✓') + '</span><span>' + esc(S.notice.text) + '</span></div>' : '') +
-    (S.job.samples.length ? card('Saved Mud Tests', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Mud Test ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button></span></div>'; }).join('') + '</div>') : '');
-  return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
+    (S.job.samples.length ? card('Saved Mud Tests', '<div class="lst">' + S.job.samples.map((s) => { const a = A.ageText(s); return '<div class="li"><span><b>Mud Test ' + s.n + '</b> <span class="cap">' + esc(new Date(s.time).toLocaleString()) + ', ' + esc(a.txt.split(', ')[1]) + '</span></span><span class="btns"><button class="link" data-act="editsample" data-id="' + s.id + '">Edit</button><button class="link" data-act="usesample" data-id="' + s.id + '">Use in solids</button><button type="button" class="link" data-share="test" data-id="' + s.id + '">Share</button></span></div>'; }).join('') + '</div>') : '');
+  return A.testTabs() + '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
 
 function packSelect() {
@@ -265,7 +267,7 @@ function resultsScreen() {
       (A.newerTest(sel) ? '<div class="note">' + esc(A.newerTest(sel)) + '</div>' : '') +
       Object.values(sel.inputs).map((i) => '<div class="res"><span>' + esc(i.name) + '</span><span><b>' + esc(i.text + ' ' + i.u) + '</b>' + (i.label === 'C' ? '' : ' <span class="b b-' + i.label + '">' + i.label + '</span>') + '</span></div>').join('') +
       (sel.display ? sel.display.rows.map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b></span></div>').join('') : '') + '</div>' +
-      (A.oldEcd(sel) ? warnBox(A.oldEcd(sel)) : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '</div>';
+      (A.oldEcd(sel) ? warnBox(A.oldEcd(sel)) : '') + (sel.warnings || []).map(warnBox).join('') + (sel.safety ? '<div class="safe"><span class="ic">i</span><span>' + esc(sel.safety) + '</span></div>' : '') + '<div class="btns">' + A.shareBtn('saved', sel.id) + '</div></div>';
   }
   const base = (S.job.label || 'JOB').replace(/[^\w\-]+/g, '-') + '_' + new Date().toISOString().slice(0, 10);
   const right = card('Export', '<div class="safe"><span class="ic">i</span><span>Engineering calculation for review, not an approved procedure. Final decisions rest with the approved program, company procedures and responsible drilling personnel.</span></div>' +
@@ -362,7 +364,7 @@ function loadSampleForm(id) {
   keepForm();
 }
 /* another job is open: forget what belonged to the one before */
-function freshJob() { S.solSys = sysOf(S.job.mud && S.job.mud.type); S.solSample = S.job.solSample || null; S.selCalc = null; S.recompute = null; openForm(); }
+function freshJob() { S.solSys = sysOf(S.job.mud && S.job.mud.type); S.solSample = S.job.solSample || null; S.testView = 'form'; S.curve = null; S.selCalc = null; S.recompute = null; openForm(); }
 /* The boxes of the Mud Test form are stored with the job, so what the form was doing is stored too (job.form): a half typed or half edited test goes on as it was, with its time.
    Boxes without a stored form that only repeat a saved test (left by versions up to 0.10.1) are emptied. */
 function openForm() {
@@ -376,7 +378,7 @@ function openTab(k) { S.tab = k; if ((k === 'dump' || k === 'slug') && A.isSalt(
 function onClick(ev) {
   const t = ev.target.closest('[data-act]'); if (!t) return; const a = t.dataset.act;
   if (S.sampleEdit && ['switchjob', 'addjob', 'clonejob'].includes(a)) clearSampleForm(); /* do not leave an old test in the form */
-  if (a === 'nav') { S.screen = t.dataset.screen; if (t.dataset.tab) openTab(t.dataset.tab); S.notice = null; S.recompute = null; }
+  if (a === 'nav') { S.screen = t.dataset.screen; S.testView = 'form'; if (t.dataset.tab) openTab(t.dataset.tab); S.notice = null; S.recompute = null; }
   else if (a === 'towarn') { const w = t.closest('.hero').parentElement.querySelector('.warn:not(.est),.stop'); if (w) w.scrollIntoView({ block: 'center' }); return; }
   else if (a === 'theme') { S.prefs.theme = t.dataset.th; applyTheme(); persist(); }
   else if (a === 'unitsys') { UN.setSystem(t.dataset.v); persistBoth(); }

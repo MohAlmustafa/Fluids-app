@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.15.0
+DRILLING FLUIDS APP, version 0.16.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.16.0 (graphs, share, Learn why)
+- Mud Test has a new page, Graphs: the viscometer curve of a Mud Test beside another one, and trends of mud weight, PV, YP, 10 min gel, fluid loss, low-gravity solids and MBT.
+- Share button on every result, on Results and on saved Mud Tests: a text summary for WhatsApp or e-mail, always with the warnings. Nothing is sent by the app itself; you choose where it goes.
+- Learn why on warnings opens the lesson page that explains it, with a button to go back.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.15.0 (fourth independent review)
 Three calculations are corrected. Saved results keep their numbers; the ones that are affected show STALE with the reason.
