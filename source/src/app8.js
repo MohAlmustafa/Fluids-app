@@ -11,8 +11,19 @@ const clean = (o) => { const r = Object.assign({}, DEF); Object.keys(DEF).forEac
 const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
-/* Records saved before 0.7.0 with turbulent annular flow carry the lower ECD of the printed formula. */
-const oldEcd = (rec) => { const cur = rec.hcSnapshot ? '1.2' : rec.hydSnapshot || rec.swabSnapshot ? '1.1' : null; if (!cur || rec.formulaVersion >= cur) return false; const s = (rec.results && (rec.results.annSegments || rec.results.segments)) || []; return s.some((x) => x.regime && x.regime !== 'laminar'); };
+/* Records saved by an older version whose result would be different now. Gives the reason in words, or false. The saved numbers never change. */
+const oldEcd = (rec) => {
+  const s = (rec.results && (rec.results.annSegments || rec.results.segments)) || [], v = rec.formulaVersion, r = rec.results || {}, flow = rec.hcSnapshot || rec.hydSnapshot || rec.swabSnapshot;
+  if (flow) {
+    if (v < (rec.hcSnapshot ? '1.2' : '1.1') && s.some((x) => x.regime && x.regime !== 'laminar')) return 'Saved before 0.7.0, with the lower ECD of the printed formula. Open Hydraulics and ECD and save it again to get the safer value.';
+    if (v < (rec.hcSnapshot ? '1.3' : '1.2')) {
+      if (((flow.well && flow.well.holes) || []).some((h) => h.type === 'open' && (num(h.caliper) > 0 || num(h.washout) > 0))) return 'Saved before 0.15.0, with the gauge hole size in the annulus. The caliper or washout is used now. Open Hydraulics and ECD and save it again.';
+      if (rec.swabSnapshot && r.shoe && r.shoe.FG_ppg != null) return 'Saved before 0.15.0: the safe trip time did not check the casing shoe. Open Hydraulics and ECD and save it again.';
+    }
+  }
+  if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
+  return false;
+};
 const well = () => { const w = S.job.well; if (!w || !w.holes || !w.holes.length || !w.string || !w.string.length) return null; const { res } = A.wellCompute(); if (res.ok) return res.r; const q = A.wellCompute({ ignorePump: true }).res; return q.ok ? Object.assign({}, q.r, { noPump: true }) : null; };
 /* Blank boxes take the value already entered on another screen. */
 function auto() { const w = well(), h = J(), s = w && w.segments[w.segments.length - 1]; return { w, mw: num(A.toolMw().v), pp: num(h.ssPP), hole: s ? s.holeId : undefined, od: s ? s.od : undefined, wellTVD: S.job.well ? num(S.job.well.tvd) : undefined }; }
@@ -74,7 +85,7 @@ function source(id) {
 function result(p) {
   if (!p.active()) return '';
   const q = p.run(); if (!q.ok) return q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('');
-  const src = source(p.id), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.mode === 'learning' || S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-stact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'stuck' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
+  const src = source(p.id), x = q.r; return '<div class="big" style="font-size:22px;font-weight:700">' + esc(p.head(x)) + '</div><div>' + p.rows(x).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>').join('') + '</div>' + (p.extra ? p.extra(x) : '') + (src.text ? '<div class="cap" data-src="' + p.id + '">' + esc(src.text) + '</div>' : '') + q.warnings.concat(src.warns).map((t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>').join('') + '<div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div>' + (S.showWorking ? '<div class="wk">' + esc(workNote() + p.work(x)) + '</div>' : '') + '<div class="btns"><button class="btn" data-stact="save" data-id="' + p.id + '">Save to results</button></div>' + (S.notice && S.notice.screen === 'stuck' && S.notice.tab === p.id ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '');
 }
 function screen() {
   const c = (id) => { const p = PARTS.find((x) => x.id === id); return '<div class="card" id="card_' + id + '"><h2>' + p.title + '</h2>' + inputs(id) + '<div class="col" style="flex:none;gap:12px;margin-top:4px" id="st_' + id + '">' + result(p) + '</div></div>'; };

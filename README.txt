@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.14.2
+DRILLING FLUIDS APP, version 0.15.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,18 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.15.0 (fourth independent review)
+Three calculations are corrected. Saved results keep their numbers; the ones that are affected show STALE with the reason.
+- Washed out or measured open hole: ECD, swab, surge and hole cleaning now use the real hole size, the same as the volumes on Well. A gauge hole gives the same numbers as before.
+- Minimum safe trip time now also protects the casing shoe, and says what the limit is.
+- CaCl2, MgCl2 and CaBr2 that are not 100 % pure: the rest is water. It is now taken off the water to add, and off the room in the tank when weighting up. 100 % pure salt gives the same numbers as before.
+Screens:
+- An emptied mud weight or flow rate box goes back to the automatic value. A new Mud Test with the same weight as the last one is not cleared after a reload.
+- A brine is treated as water-based in Solids and Mud Test. The shoe TVD goes when the last casing goes.
+- Learning links open the right tab of Mud math. A choice on a graph keeps an open table. A note tells users of other units that the lessons use US units.
+- Another screen opens at its top. New job is now called Reset current job. The buttons for French and Spanish are removed.
+- Saved ECD and swab results list the surface equipment, casing shoe, shoe fracture gradient, SPP and target. The labels of the mud weight window do not touch each other.
 
 CHANGES IN 0.14.2 (four points of the third independent review)
 - Lost circulation: the lesson and the tool now say that they use different limits for the loss rate. The LCM pill warning above 30 lb/bbl speaks of ordinary LCM and mentions special mixed pills.
@@ -93,7 +105,7 @@ CHANGES IN 0.8.1 (Clearer names)
 - Bumped service worker cache to dfapp-v0.8.1.
 
 CHANGES IN 0.8.0 (Lost circulation)
-- New screen, Lost circulation (tab "Losses"), with five tools from the M-I Mud Manual, Chapter 14:
+- New screen, Lost circulation (tab "Losses"), with five tools from the mud manual, Chapter 14:
   How bad is the loss: loss rate, class, LCM concentration and size, the manual's order of steps, and how long the spare mud lasts.
   Mud weight the zone can hold: from the static mud level, or from the light fluid used to fill the annulus. STOP if the bottom of the hole falls to the formation pressure.
   LCM pill: granular, fibre and flake with sacks, volume to cover the zone, strokes with the pipe pulled back, bridging size from permeability.
@@ -110,7 +122,7 @@ CHANGES IN 0.7.1 (Stuck pipe tab)
 CHANGES IN 0.7.0 (Stuck pipe, and a safer ECD)
 - ECD: in annular flow just above the change from laminar to turbulent, the app now uses the higher (laminar) friction. ECD, swab and surge, and hole cleaning follow. ECD no longer falls when the flow rate rises. A note gives the value of the manual's printed formula. Laminar and fully turbulent results are unchanged.
 - Results saved earlier with turbulent annular flow show STALE, with a note to save them again. Other saved results are not affected.
-- New screen, Hole problems (tab "Hole"), with four stuck pipe tools from the M-I Mud Manual, Chapter 15:
+- New screen, Hole problems (tab "Hole"), with four stuck pipe tools from the mud manual, Chapter 15:
   Likely cause: the manual's four-question worksheet and first actions.
   Free point from pipe stretch, for vertical wells and strings with more than one pipe size. It uses the steel area of the pipe body. The manual's example uses the nominal weight with tool joints, which gives a point about 11 % deeper for 4 1/2 in. 16.60 lb/ft pipe; that value is shown beside it when the weight is known.
   Differential sticking: overbalance, contact width from the cake thickness, and the pull needed as a range.
@@ -131,13 +143,13 @@ CHANGES IN 0.6.5 (Hole cleaning rating: Good, Fair, Poor)
 CHANGES IN 0.6.4 (Hole cleaning)
 - New optional card on the Hydraulics and ECD screen: enter ROP, cutting size, thickness and SG. It uses the well, mud weight, flow rate and Fann readings already entered.
 - Gives, for every annulus interval: annular velocity, transport ratio and cuttings concentration. Also slip velocity, the minimum flow rate for 5 % cuttings and 50 % transport, the maximum ROP at the present flow rate, ECD with cuttings, and the low-shear yield point check.
-- Method: M-I Mud Manual Chapter 20B (Walker and Mayes). It is for vertical sections. From 10 to 30 degrees it warns; above 30 degrees it does not judge the cleaning and hides the flow and ROP limits, because cuttings form beds.
+- Method: mud manual Chapter 20B (Walker and Mayes). It is for vertical sections. From 10 to 30 degrees it warns; above 30 degrees it does not judge the cleaning and hides the flow and ROP limits, because cuttings form beds.
 - ECD with cuttings is a separate line. The existing ECD result is unchanged.
 - Bumped service worker cache to dfapp-v0.6.4.
 
 CHANGES IN 0.6.3 (Contamination treatment)
 - New Mud math tab, Contamination, for water-based mud: cement or lime, gypsum or anhydrite, carbonate or bicarbonate, magnesium, and hydrogen sulfide. Gives the dose, total and sacks, with purity.
-- Method: M-I Mud Manual Chapter 4C. Factors are calculated from molar masses because Tables 2 and 3 of the manual contain misprints. The two carbonate examples on pages 4C.12 and 4C.13 are reproduced.
+- Method: mud manual Chapter 4C. Factors are calculated from molar masses because Tables 2 and 3 of the manual contain misprints. The two carbonate examples on pages 4C.12 and 4C.13 are reproduced.
 - Carbonate: the pH decides between lime (below 10.3), lime and gypsum (10.3 to 11.3) and gypsum (above 11.3); 1,200 mg/l carbonate is left in the mud. Calcium: 150 mg/l is left. Both can be changed.
 - SAPP for cement uses 1.498 lb per lb of excess lime (chemistry); the printed 1.150 is shown beside it.
 - Refuses oil-based and synthetic mud, and does not run without the active volume. Not included: caustic soda or lime needed to raise the pH, and carbonate from Pf and pH charts (enter the measured carbonate).
@@ -150,7 +162,7 @@ CHANGES IN 0.6.2 (PDF without the print service)
 
 CHANGES IN 0.6.1 (Bromide and formate brines)
 - Brine and Weight-up now offer sodium bromide, potassium bromide, calcium bromide, sodium formate and potassium formate, also on Reference & units.
-- These are supplementary tables, not from the M-I manual, and are marked so on screen, in saved results and in exports. NaBr, KBr and sodium formate (to 40 % w/w) were checked against the Laliberte (2009) density model. Potassium formate (1 to 67 %) is calculated from that model. CaBr2 is confirmed by supplier sheets at 52 % only and is marked TYPICAL.
+- These are supplementary tables, not from the mud manual, and are marked so on screen, in saved results and in exports. NaBr, KBr and sodium formate (to 40 % w/w) were checked against the Laliberte (2009) density model. Potassium formate (1 to 67 %) is calculated from that model. CaBr2 is confirmed by supplier sheets at 52 % only and is marked TYPICAL.
 - Crystallization points of these brines are TYPICAL: confirm with the supplier certificate or a lab test. None is given for potassium formate.
 - Not offered: cesium formate and zinc bromide blends (no reliable table). No extrapolation above the table range.
 - Fixed: the "density is outside the table range" message now follows the chosen units.
@@ -174,7 +186,7 @@ CHANGES IN 0.5.1 (Pipe Slug weighting material selector)
 
 CHANGES IN 0.5.0 (Pipe Slugging, OBM OWR/WPS Adjust, Pilot Test, 6-Speed Mud Lab + Timers, Shoe TVD & SVG Visuals)
 - Added Pipe Slugging tab in Mud math (DF.pipeSlug): forward (slug volume from desired dry pipe) and reverse (dry pipe from slug volume), hydrostatic drop, U-tube pit gain, total surface gain, barite needed to build slug, and one-tap pull of top drill pipe ID from Well screen.
-- Added OBM / SBM OWR & WPS Adjustment tab in Mud math (DF.adjustOWR): exact base oil volume to raise OWR or water/CaCl2 brine volume (with CaCl2 mass & sacks via M-I Ch. 11 polynomial) to lower OWR, final retort breakdown, estimated final MW, and one-tap fill from latest sample.
+- Added OBM / SBM OWR & WPS Adjustment tab in Mud math (DF.adjustOWR): exact base oil volume to raise OWR or water/CaCl2 brine volume (with CaCl2 mass & sacks via mud manual Ch. 11 polynomial) to lower OWR, final retort breakdown, estimated final MW, and one-tap fill from latest sample.
 - Added Pilot Test Converter tab in Mud math (DF.pilotTest): standard 350 mL API lab barrel (editable) for dry additives (g -> lb/bbl, kg/m3, total sacks) and liquid additives (mL -> % v/v, gal/bbl, L/m3, total drums).
 - Upgraded Mud samples (API RP 13B-1 / 13B-2): added 6-speed Fann dial readings (600/300/200/100/6/3) with auto-derived PV/YP/AV/LSYP (fed directly into Hydraulics without estimating R100), funnel viscosity, 30-min gel, API & HTHP fluid loss, filter cake, pH, Pf/Mf/Pm(Pom) with live Excess Lime (WBM 0.26*(Pm - Fw*Pf), OBM 1.295*Pom), Ca2+, sand content, depth MD, and interactive Lab Countdown Timers (10 s gel, 10 min gel, 30 min API FL).
 - Added Casing Shoe TVD check (Shoe MD, Shoe TVD, optional Shoe FG) on Hydraulics & ECD and Swab & Surge (auto-fill Shoe MD from deepest casing/liner, computes annular loss to shoe, Shoe ECD, Shoe Swab/Surge EMW, and fracture margin warning).
@@ -184,7 +196,7 @@ CHANGES IN 0.5.0 (Pipe Slugging, OBM OWR/WPS Adjust, Pilot Test, 6-Speed Mud Lab
 CHANGES IN 0.4.1 (Multi-Job Manager, Dark Mode, Reference & Unit Converter, Tier-0 Audit Fixes)
 - Added Multi-Job Local Manager on Job setup: save, switch, add, clone, and delete multiple jobs/hole sections per workspace in IndexedDB (Field and Practice workspaces stay strictly isolated; backwards-compatible with single-job storage).
 - Added Dark / Night-Tour Mode (Light / Dark / Auto toggle in top bar, persisted in prefs, print-to-PDF forced clean white).
-- Added Reference & units screen (app6.js): instant Oilfield Unit Converter (Density + hydrostatic psi/ft, Volume, Length, Pressure, Mass, Concentration including g/350 mL pilot, Flow rate, Temperature), searchable M-I + [API] Pipe/Casing/Collar/Hole tables with capacity & displacement, and browsable M-I Salt/Brine tables (Tables 10, 11, 13, 15, 16).
+- Added Reference & units screen (app6.js): instant Oilfield Unit Converter (Density + hydrostatic psi/ft, Volume, Length, Pressure, Mass, Concentration including g/350 mL pilot, Flow rate, Temperature), searchable mud manual + [API] Pipe/Casing/Collar/Hole tables with capacity & displacement, and browsable mud manual Salt/Brine tables (Tables 10, 11, 13, 15, 16).
 - Tier-0 code-audit fixes:
   - Fixed saveSwab() to use dedicated swabSnapshot (excluding circulating flow rate q and bit nozzles) so changing pump rate no longer falsely marks saved Swab & Surge results STALE.
   - Wired active mud type (oil/synthetic) into DF.dilution so OBM OWR/salinity warnings display automatically.
@@ -192,28 +204,28 @@ CHANGES IN 0.4.1 (Multi-Job Manager, Dark Mode, Reference & Unit Converter, Tier
   - Cleaned up stale "oil-based solids draft" copy and HOSTING.md cache reference.
 - Bumped service worker cache to dfapp-v0.4.1.
 
-CHANGES IN 0.4.0 (Bit Nozzle Optimizer + Swab & Surge — M-I Ch. 5 pp. 5.27–5.31)
-- Added Bit Nozzle Optimizer (DF.optimizeNozzles) on the Hydraulics and ECD screen: supports 2–8 jets and four goals (Target ΔP bit, 65% of SPP for Max HHP, 50% of SPP for Max Impact Force, or Available = SPP − parasitic losses), lists top 5 closest 1/32 in. nozzle combinations with TFA, ΔP, %SPP, jet velocity and HSI, one-tap "Use" button to apply a combination, and M-I p. 5.27–5.29 advisories (jet velocity 250–450 ft/s, small nozzle < 10/32 in. LCM plugging risk).
-- Added Swab and Surge tripping pressure module (DF.swabSurge, M-I Mud Manual Rev. A-0 pp. 5.30–5.31): peak pipe speed 1.5x average, explicit open-end vs. closed-end choice (never assumed), per-interval Power Law annular velocity and pressure drop, Swab/Surge EMW and BHP, optional pore-pressure / fracture-gradient margin warnings, minimum safe trip time (sec/stand) solver, independent Save to results with STALE tracking, and works even when mud pumps are off.
+CHANGES IN 0.4.0 (Bit Nozzle Optimizer + Swab & Surge — mud manual Ch. 5 pp. 5.27–5.31)
+- Added Bit Nozzle Optimizer (DF.optimizeNozzles) on the Hydraulics and ECD screen: supports 2–8 jets and four goals (Target ΔP bit, 65% of SPP for Max HHP, 50% of SPP for Max Impact Force, or Available = SPP − parasitic losses), lists top 5 closest 1/32 in. nozzle combinations with TFA, ΔP, %SPP, jet velocity and HSI, one-tap "Use" button to apply a combination, and mud manual p. 5.27–5.29 advisories (jet velocity 250–450 ft/s, small nozzle < 10/32 in. LCM plugging risk).
+- Added Swab and Surge tripping pressure module (DF.swabSurge, mud manual pp. 5.30–5.31): peak pipe speed 1.5x average, explicit open-end vs. closed-end choice (never assumed), per-interval Power Law annular velocity and pressure drop, Swab/Surge EMW and BHP, optional pore-pressure / fracture-gradient margin warnings, minimum safe trip time (sec/stand) solver, independent Save to results with STALE tracking, and works even when mud pumps are off.
 - Expanded source/tests/run.js and source/tests/ui.js for Bit Nozzle Optimizer and Swab/Surge.
 - Bumped service worker cache to dfapp-v0.4.0.
 
 CHANGES IN 0.3.3 (Table 7a cross-check, verified p. 5.24 surface cases & critical velocity, Hydraulics live refresh, expanded tests)
-- Verified M-I Mud Manual Rev. A-0 p. 5.24 surface equipment table (Cases 1–4: 2,600 / 946 / 610 / 424 ft eq. of 3.826 in. ID pipe) against PDF page image; removed the pending-verification flag and noted top drives have no standard case.
-- Verified M-I p. 5.22–5.24 critical velocity equations against PDF page images (documenting the manual's misplaced equation blocks and old lb·s^n/100 ft² constants 38,727 / 25,818 vs poise constants 8,485.8 / 5,657.2) and added exact Re = 2,100 critical velocity (Vc, ft/min) and critical flow rate (Qc, gpm) to every annular and drill-string interval on Hydraulics and ECD.
-- Added Table 7a triplex pump output cross-check (DF.pumpTable7aCheck) in the Pump card on Well and volumes: displays live 100% formula output and efficiency-adjusted output, and explicitly warns when stroke = 9.5 in. that the M-I Manual p. 9.13 printed 9.5 in. column is ~2.6% low and matches a 9.25 in. stroke (likely manual misprint).
+- Verified mud manual p. 5.24 surface equipment table (Cases 1–4: 2,600 / 946 / 610 / 424 ft eq. of 3.826 in. ID pipe) against PDF page image; removed the pending-verification flag and noted top drives have no standard case.
+- Verified mud manual p. 5.22–5.24 critical velocity equations against PDF page images (documenting the manual's misplaced equation blocks and old lb·s^n/100 ft² constants 38,727 / 25,818 vs poise constants 8,485.8 / 5,657.2) and added exact Re = 2,100 critical velocity (Vc, ft/min) and critical flow rate (Qc, gpm) to every annular and drill-string interval on Hydraulics and ECD.
+- Added Table 7a triplex pump output cross-check (DF.pumpTable7aCheck) in the Pump card on Well and volumes: displays live 100% formula output and efficiency-adjusted output, and explicitly warns when stroke = 9.5 in. that the mud manual Manual p. 9.13 printed 9.5 in. column is ~2.6% low and matches a 9.25 in. stroke (likely manual misprint).
 - Fixed Hydraulics and ECD live input-card refresh: "Measured depth (from Well screen)" now displays MD immediately even when the Well pump is blank, and live-updates along with flow-rate override, bit-diameter and Cd badges/placeholders during typing.
 - Expanded source/tests/ui.js with Hydraulics and ECD (app5.js, V3-2 to V3-5, critical velocity, blank pump + override, TVD > MD guard, sample fill, working, STALE, mobile layout), BHA tools, [API] pipe/casing sizes, and Table 7a cross-check coverage, plus matching engine tests in source/tests/run.js; switched test temp/file paths to cross-platform os.tmpdir() and pathToFileURL().
 - Bumped service worker cache to dfapp-v0.3.3.
 
 CHANGES IN 0.3.2 (Expanded pipe/casing/BHA tables + Hydraulics custom-entry fix)
-- Added 27 common API Spec 5CT casing/liner sizes (including 7 in. 29 lb/ft ID 6.184 in., 7 in. 20 lb/ft ID 6.456 in., 9 5/8 in. 32.3 lb/ft ID 9.001 in., etc.), 9 common API Spec 5DP drill pipe sizes, 7 drill collar sizes, and 8 open-hole sizes (including 26, 28, 36 in.). Original M-I Mud Manual rows remain first in exact order; added rows are grouped and marked [API].
+- Added 27 common API Spec 5CT casing/liner sizes (including 7 in. 29 lb/ft ID 6.184 in., 7 in. 20 lb/ft ID 6.456 in., 9 5/8 in. 32.3 lb/ft ID 9.001 in., etc.), 9 common API Spec 5DP drill pipe sizes, 7 drill collar sizes, and 8 open-hole sizes (including 26, 28, 36 in.). Original mud manual rows remain first in exact order; added rows are grouped and marked [API].
 - Added MWD / LWD tool, Mud motor / RSS, and Stabilizer / Jar / Sub to the Drill string type dropdown with OD presets, optional tool label, and vendor ΔP warning (both on the Well screen and automatically on Hydraulics and ECD).
 - Fixed Hydraulics and ECD UX when Well data is incomplete or custom entries are used: shows exact missing-field error + "Go to Well and volumes" button instead of the generic "supply annular segments" message, and allows Flow rate override (gpm) to run even if pump liner/stroke on Well setup is incomplete.
 - Bumped service worker cache to dfapp-v0.3.2.
 
 CHANGES IN 0.3.1 (Aligned to docs/V3_TEST_CASES.md)
-- Hydraulics aligned to M-I Mud Manual Chapter 5 / API RP 13D 3rd Ed. formulas:
+- Hydraulics aligned to mud manual Chapter 5 / API RP 13D 3rd Ed. formulas:
   - Constants: 24.48 (velocity), 15.467 (Re), 92,916 (pressure loss), 0.3208 (jet velocity), 1,714.3 (hp for bit and system), 1,930.4 (impact force), 1.273 (4/pi), 0.052 (hydrostatic), 12,031 (bit), Cd 0.95 default.
   - Rheology: Kp = 5.11 x R600 / 1022^np and Ka = 5.11 x R3 / 5.11^na (poise); laminar/turbulent cutoff at Re = 2,100 with warning within 10% (1,890 to 2,310).
   - Added optional surface equipment connection cases 1 to 4 (2,600 / 946 / 610 / 424 ft eq. of 3.826 in. pipe, manual p. 5.24; pending page-image check).
@@ -221,11 +233,11 @@ CHANGES IN 0.3.1 (Aligned to docs/V3_TEST_CASES.md)
   - "Fill from latest sample" now also estimates R100 (= R300 - 2/3 PV) and uses initial gel as R3 when available.
 - Replaced draft V3 tests in source/tests/run.js with exact V3-1 to V3-5 spec tests (Col A and Col B tolerances).
 - Bumped service worker cache to dfapp-v0.3.1.
-- Noted M-I Table 7a cross-check finding: 14 of 17 values in the 9.5 in. stroke column are ~2.6% low and match 9.25 in. stroke (likely manual misprint).
+- Noted mud manual Table 7a cross-check finding: 14 of 17 values in the 9.5 in. stroke column are ~2.6% low and match 9.25 in. stroke (likely manual misprint).
 
 CHANGES IN 0.3.0 (Version 3: Hydraulics and ECD)
 - Added TVD at TD input on the Well and volumes screen (validated against MD: TVD > MD stops with a clear message; volumes always use MD).
-- Added the Hydraulics and ECD screen (Power Law only, API RP 13D / M-I Mud Manual Chapter 5; no Bingham):
+- Added the Hydraulics and ECD screen (Power Law only, API RP 13D / mud manual Chapter 5; no Bingham):
   - Hydrostatic gradient (0.052 x MW) and hydrostatic pressure (0.052 x MW x TVD).
   - Power Law rheology from Fann dial readings R600/R300 (pipe) and optional R100/R3 (low-shear annular fit), plus one-tap fill from latest sample (MW and derived PV/YP).
   - Annular and drill-string pressure losses per segment/component with laminar, transitional and turbulent regime indicators.
@@ -238,13 +250,13 @@ CHANGES IN 0.3.0 (Version 3: Hydraulics and ECD)
 - Added V3-1 to V3-5 test cases and validation checks in source/tests/run.js.
 
 CHANGES IN 0.2.0 (Version 2: Volumes and Displacement)
-- Well and volumes screen using M-I Mud Manual Tables 2 to 6 (casing, liner, open hole, drill pipe, HWDP, drill collars, tubing).
+- Well and volumes screen using mud manual Tables 2 to 6 (casing, liner, open hole, drill pipe, HWDP, drill collars, tubing).
 - Capacities (1029.4 divisor), annular volumes, pipe displacement, trip/run operations (open/closed end, dry/wet), pill spotting, triplex pump output (4117.66 divisor, 96.5% default, 0.1194 bbl/stk reference), surface volume/rectangular pits, optional tool-joint correction (OFF by default).
 - Pack follows the weighting agent (barite 1.5 MT, hematite 1.5 MT, calcium carbonate 1 MT, user bag size for Other solid).
 
 CHANGES IN 0.1.5 and earlier (Version 1)
-- Oil-based and synthetic solids analysis (M-I Chapter 11, CaCl2 single-salt method; whole-mud chloride).
-- Water-based solids analysis (M-I Chapter 9, NaCl saltwater curve; filtrate chloride, bentonite/drill solids with guards).
+- Oil-based and synthetic solids analysis (mud manual Chapter 11, CaCl2 single-salt method; whole-mud chloride).
+- Water-based solids analysis (mud manual Chapter 9, NaCl saltwater curve; filtrate chloride, bentonite/drill solids with guards).
 - Weight-up (4 dry agents and 5 salts from Tables 10, 11, 13, 15, 16), dump and weight, dilution, mixing two muds, brine tables.
 - SHA-256 checksum over RFC 8785 canonical JSON with pure-JS fallback (sha256Js).
 - Content security policy (connect-src 'self') and stale-while-revalidate offline cache.
@@ -256,16 +268,16 @@ serves the files. Data moves only when you export a file and send it yourself.
 
 LIMITS OF THIS BUILD (read before relying on it)
 - Engineering calculations for review, not an approved procedure. Check against the approved program.
-- Hydraulics are Power Law quick estimates (API RP 13D / M-I Ch. 5). They exclude cuttings loading, hole eccentricity, pipe rotation, downhole temperature/pressure, surface equipment losses, and tool-joint/MWD/motor pressure drops.
+- Hydraulics are Power Law quick estimates (API RP 13D / mud manual Ch. 5). They exclude hole eccentricity, pipe rotation, downhole temperature/pressure, and tool-joint/MWD/motor pressure drops. Surface equipment is included only when a case is chosen. The ECD with cuttings is on the Hole cleaning card.
 - Bingham Plastic is not included (no Bingham source in the manual).
 - Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
 - The Reference unit converter and the manual's own notes keep their printed units. Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
-- Multiple jobs per workspace (Field and Practice stored separately). Export the job file to keep a backup copy; browser storage can be cleared by the device.
-- English only. FR and ES buttons are placeholders. Excel export holds values, not formulas. PDF is an A4 file made in the app; letters outside the Latin alphabet print as "?".
+- Many jobs can be kept on one device. Export the job file to keep a backup copy; browser storage can be cleared by the device.
+- English only. The lessons use US oilfield units. Excel export holds values, not formulas. PDF is an A4 file made in the app; letters outside the Latin alphabet print as "?".
 
 SOURCES
-Salt tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 10, 11, 13, 15 and 16, 20 C, 100% purity.
-Pipe/casing/hole tables: M-I Mud Manual, Rev. A-0 (31 Mar 1998), Chapter 9, Tables 2 to 6.
-Hydraulics: M-I Mud Manual Chapter 5 (API RP 13D 3rd Ed., Power Law; Cd 0.95, 12,031, 1,714.3, 0.052, Re 2,100 cutoff).
-Table 7a cross-check: M-I Mud Manual Rev. A-0, p. 9.13 (PDF p. 280); 9.5 in. stroke column matches 9.25 in. stroke (14 of 17 rows flagged).
+Salt tables: published mud engineering manual, Chapter 9, Tables 10, 11, 13, 15 and 16, 20 C, 100% purity.
+Pipe/casing/hole tables: published mud engineering manual, Chapter 9, Tables 2 to 6.
+Hydraulics: mud manual Chapter 5 (API RP 13D 3rd Ed., Power Law; Cd 0.95, 12,031, 1,714.3, 0.052, Re 2,100 cutoff).
+Table 7a cross-check: mud manual, p. 9.13 (PDF p. 280); 9.5 in. stroke column matches 9.25 in. stroke (14 of 17 rows flagged).
 Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb, 0.158987294928 m3/bbl, 1029.4, 4117.66, 5.6146 ft3/bbl.

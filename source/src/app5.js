@@ -207,17 +207,18 @@ function inputsCard() {
   const i = hydIn(), t = i.test, sh = i.shoe, line = (a, b, id) => '<div class="res"><span>' + a + '</span><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(b) + '</b></div>';
   const age = t ? A.ageText(t.s) : null, dial = (v) => (filled(v) ? v : t && (t.cross || t.lone) ? 'not used' : 'not measured');
   const anyAuto = i.mwAuto || i.rheoAuto, canUse = t && ((!i.mwAuto && t.mw !== '') || (!i.rheoAuto && t.r600 !== ''));
-  const testBar = t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test ' + esc(age.msg) + '</span></div>' : '') +
+  const bar = () => (t ? '<div class="cap">' + (anyAuto ? 'From ' + esc(age.txt) + (i.rheoAuto && t.est ? '. Fann readings are estimated from PV and YP' + (t.r3 !== '' ? ', with the 10 s gel as R3' : '') : '') + '.' : '') + (canUse ? (anyAuto ? ' ' : '') + 'Some values below are typed here, not taken from ' + testName(t) + '.' : '') + '</div>' + (anyAuto && age.cls ? '<div class="' + age.cls + '"><span class="ic">!</span><span>This Mud Test ' + esc(age.msg) + '</span></div>' : '') +
       '<div class="btns">' + (canUse ? '<button class="btn btn-2 sm" data-hact="usetest">Use ' + testName(t) + '</button>' : '') + (anyAuto ? '<button class="btn btn-2 sm" data-hact="typetest">Type other values</button>' : '') + '</div>'
-    : '<div class="note">Save a Mud Test and its mud weight and Fann readings appear here by themselves. You can also type them.</div><div class="btns"><button class="btn btn-2 sm" data-act="nav" data-screen="sample">Go to Mud Test</button></div>';
+    : '<div class="note">Save a Mud Test and its mud weight and Fann readings appear here by themselves. You can also type them.</div><div class="btns"><button class="btn btn-2 sm" data-act="nav" data-screen="sample">Go to Mud Test</button></div>');
+  const box = (id, html) => '<div id="' + id + '" style="display:contents">' + html + '</div>', testBar = box('hydBar', bar());
   const tvdN = num(tvdStr);
 
   return '<div class="card"><h2>Hydrostatic, TVD and flow</h2>' +
     testBar +
-    (i.mwAuto ? line('Mud weight', U('density', num(i.mw), 2), 'hydMw') : hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) })) +
+    box('hydMwBox', i.mwAuto ? line('Mud weight', U('density', num(i.mw), 2), 'hydMw') : hydInp('mw', h.mw, 'Mud weight, ' + uL('density'), { q: 'density', badge: badge('F'), ph: (unitOf('density') === 'ppg' ? 'e.g. 12.0' : eg('density', 12)) })) +
     line('Measured depth (from Well)', mdText, 'hydMdText') +
     line('TVD at TD (from Well)', tvdN !== undefined ? U('length', tvdN, 0) + ' TVD' : 'not set (enter on Well and volumes)', 'hydTvdText') +
-    (qAuto ? line('Flow rate (from Well)', U('flow', wf, 1), 'hydQ') + '<div class="btns"><button class="btn btn-2 sm" data-hact="typeq">Type another flow rate</button></div>' :
+    box('hydQBox', qAuto ? line('Flow rate (from Well)', U('flow', wf, 1), 'hydQ') + '<div class="btns"><button class="btn btn-2 sm" data-hact="typeq">Type another flow rate</button></div>' :
     (wf !== undefined ? '<div class="btns"><button class="btn btn-2 sm" data-hact="useq">Use ' + U('flow', wf, 1) + ' from Well</button></div>' : '<div class="note">Enter the flow rate or the pump strokes on Well and volumes and it appears here by itself.</div>') +
     hydInp('q', h.q, 'Flow rate, ' + uL('flow'), { q: 'flow', badge: Number.isFinite(num(h.q)) ? badge('USER', 'q') : badge('AUTO', 'q'), ph: wellQ })) +
     '<div class="cap">Hydrostatic pressure and ECD always use TVD, never MD. TVD above MD stops the calculation.</div></div>' +
@@ -350,7 +351,7 @@ function swabSummaryRows(x) {
   ];
   if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
   if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
-  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time (for PP–FG window)', '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
+  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at TD)', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
   if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + U('length', x.shoe.TVD, 0) + ' TVD)', N('density', x.shoe.swabEMW_ppg, 3) + ' / ' + U('density', x.shoe.surgeEMW_ppg, 3)]);
   return rows;
 }
@@ -360,44 +361,48 @@ function mwWindowSVG(x, ssRes) {
   const h = H(), pp = num(h.ssPP), fgTD = num(h.ssFG), fgShoe = x.shoe && x.shoe.FG_ppg;
   const fg = (fgTD > 0 && fgShoe > 0) ? Math.min(fgTD, fgShoe) : (fgTD > 0 ? fgTD : (fgShoe > 0 ? fgShoe : null));
   const pts = [
-    { v: x.MW, lbl: 'MW', c: '#2B79CE', row: 0 },
-    { v: x.ECD_ppg, lbl: 'ECD', c: '#D9822B', row: 1 }
+    { v: x.MW, lbl: 'MW', c: 'mw', row: 0 },
+    { v: x.ECD_ppg, lbl: 'ECD', c: 'ecd', row: 1 }
   ];
-  if (x.shoe) pts.push({ v: x.shoe.ECD_ppg, lbl: 'Shoe', c: '#8E6C2A', row: 0 });
+  if (x.shoe) pts.push({ v: x.shoe.ECD_ppg, lbl: 'Shoe', c: 'shoe', row: 0 });
   if (ss) {
-    pts.push({ v: ss.swabEMW_ppg, lbl: 'Swab', c: '#2E8B57', row: 1 });
-    pts.push({ v: ss.surgeEMW_ppg, lbl: 'Surge', c: '#C65D17', row: 0 });
+    pts.push({ v: ss.swabEMW_ppg, lbl: 'Swab', c: 'swab', row: 1 });
+    pts.push({ v: ss.surgeEMW_ppg, lbl: 'Surge', c: 'surge', row: 0 });
   }
-  if (pp > 0) pts.push({ v: pp, lbl: 'PP', c: '#B3261E', row: 0 });
-  if (fg > 0) pts.push({ v: fg, lbl: 'FG', c: '#B3261E', row: 1 });
+  if (pp > 0) pts.push({ v: pp, lbl: 'PP', c: 'lim', row: 0 });
+  if (fg > 0) pts.push({ v: fg, lbl: 'FG', c: 'lim', row: 1 });
   const vals = pts.map((p) => p.v);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const span = Math.max(hi - lo, 0.4);
   lo -= span * 0.2; hi += span * 0.2;
-  const x0 = 20, x1 = 340, Wb = x1 - x0, barY = 48, barH = 18;
+  const x0 = 20, x1 = 340, Wb = x1 - x0, barY = 54, barH = 18;
   const xOf = (v) => x0 + ((v - lo) / (hi - lo)) * Wb;
-  let g = '<rect x="' + x0 + '" y="' + barY + '" width="' + Wb + '" height="' + barH + '" rx="4" fill="#2E8B57" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.25"/>';
+  let g = '<rect x="' + x0 + '" y="' + barY + '" width="' + Wb + '" height="' + barH + '" rx="4" fill="var(--w-swab)" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.25"/>';
   if (pp > 0) {
     const xp = xOf(pp);
-    g += '<rect x="' + x0 + '" y="' + barY + '" width="' + Math.max(0, xp - x0).toFixed(1) + '" height="' + barH + '" rx="3" fill="#B3261E" fill-opacity="0.28"/>';
+    g += '<rect x="' + x0 + '" y="' + barY + '" width="' + Math.max(0, xp - x0).toFixed(1) + '" height="' + barH + '" rx="3" fill="var(--w-lim)" fill-opacity="0.28"/>';
   }
   if (fg > 0) {
     const xf = xOf(fg);
-    g += '<rect x="' + xf.toFixed(1) + '" y="' + barY + '" width="' + Math.max(0, x1 - xf).toFixed(1) + '" height="' + barH + '" rx="3" fill="#B3261E" fill-opacity="0.28"/>';
+    g += '<rect x="' + xf.toFixed(1) + '" y="' + barY + '" width="' + Math.max(0, x1 - xf).toFixed(1) + '" height="' + barH + '" rx="3" fill="var(--w-lim)" fill-opacity="0.28"/>';
   }
   // Highlight circulating MW -> ECD span
   const xMw = xOf(x.MW), xEcd = xOf(x.ECD_ppg);
-  g += '<rect x="' + Math.min(xMw, xEcd).toFixed(1) + '" y="' + (barY + 4) + '" width="' + Math.max(2, Math.abs(xEcd - xMw)).toFixed(1) + '" height="' + (barH - 8) + '" fill="#D9822B" fill-opacity="0.65" rx="2"/>';
+  g += '<rect x="' + Math.min(xMw, xEcd).toFixed(1) + '" y="' + (barY + 4) + '" width="' + Math.max(2, Math.abs(xEcd - xMw)).toFixed(1) + '" height="' + (barH - 8) + '" fill="var(--w-ecd)" fill-opacity="0.65" rx="2"/>';
+  /* the marks stay at their value; names that would touch are moved apart and joined to their mark by a thin line */
+  const GAP = 38, spread = (a) => { const q = a.slice().sort((m, n) => m.v - n.v), n = q.length, f = [], b = [];
+    q.forEach((p, k) => { f[k] = k ? Math.max(xOf(p.v), f[k - 1] + GAP) : xOf(p.v); }); for (let k = n - 1; k >= 0; k--) b[k] = k < n - 1 ? Math.min(xOf(q[k].v), b[k + 1] - GAP) : xOf(q[k].v);
+    q.forEach((p, k) => { p.x = (f[k] + b[k]) / 2; }); if (n) { const over = Math.max(0, q[n - 1].x - x1), under = Math.max(0, x0 - q[0].x); q.forEach((p) => { p.x += under - over; }); } };
+  spread(pts.filter((p) => p.row === 0)); spread(pts.filter((p) => p.row !== 0));
   pts.forEach((p) => {
-    const xp = xOf(p.v), up = p.row === 0;
-    const ly = up ? barY - 6 : barY + barH + 14;
-    const vy = up ? barY - 18 : barY + barH + 26;
-    g += '<line x1="' + xp.toFixed(1) + '" y1="' + (barY - 3) + '" x2="' + xp.toFixed(1) + '" y2="' + (barY + barH + 3) + '" stroke="' + p.c + '" stroke-width="2.2"/>';
-    g += '<text x="' + xp.toFixed(1) + '" y="' + ly + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + p.c + '">' + esc(p.lbl) + '</text>';
-    g += '<text x="' + xp.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + N('density', p.v, 2) + '</text>';
+    const xp = xOf(p.v), up = p.row === 0, c = 'var(--w-' + p.c + ')';
+    const ly = up ? barY - 14 : barY + barH + 22, vy = up ? barY - 26 : barY + barH + 34;
+    g += '<path d="M' + xp.toFixed(1) + ' ' + (up ? barY + barH + 3 : barY - 3) + 'V' + (up ? barY - 3 : barY + barH + 3) + '" fill="none" stroke="' + c + '" stroke-width="2.2"/><path d="M' + xp.toFixed(1) + ' ' + (up ? barY - 3 : barY + barH + 3) + 'L' + p.x.toFixed(1) + ' ' + (up ? barY - 11 : barY + barH + 11) + '" fill="none" stroke="' + c + '" stroke-width="1"/>';
+    g += '<text class="wl" x="' + p.x.toFixed(1) + '" y="' + ly + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + c + '">' + esc(p.lbl) + '</text>';
+    g += '<text class="wl" x="' + p.x.toFixed(1) + '" y="' + vy + '" text-anchor="middle" font-size="9" fill="currentColor">' + N('density', p.v, 2) + '</text>';
   });
   return '<div class="card"><h2>Mud weight window (' + uL('density') + ')</h2>' +
-    '<svg viewBox="0 0 360 104" role="img" aria-label="Mud weight window chart" style="width:100%;height:auto;display:block">' + g + '</svg>' +
+    '<svg viewBox="0 0 360 114" role="img" aria-label="Mud weight window chart" style="width:100%;height:auto;display:block">' + g + '</svg>' +
     '<div class="cap">Green = safe operating window; red zones = below Pore Pressure (kick/swab) or above Fracture Gradient (losses).</div></div>';
 }
 function swabSurgeHTML() {
@@ -423,7 +428,6 @@ function swabSurgeHTML() {
 function resultsHTML() {
   const hyd = computeHyd();
   const { res, well } = hyd;
-  const learning = S.mode === 'learning';
   const ssHtml = swabSurgeHTML();
   if (well && well.error) {
     return '<div class="card"><h2>Result</h2><div class="' + (/yet/.test(well.error) ? 'info' : 'stop') + '"><span class="ic">' + (/yet/.test(well.error) ? 'i' : '!') + '</span><span>' + esc(well.error) + '</span></div>' +
@@ -442,7 +446,7 @@ function resultsHTML() {
   if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
-    '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + ((learning || S.showWorking) ? 'Hide the working' : 'Show the working') + '</button></div>';
+    '<div class="btns"><button class="btn" data-hact="save">Save to results</button><button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';
   if (S.notice && S.notice.screen === 'hyd') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
   h += '</div>';
 
@@ -459,9 +463,8 @@ function resultsHTML() {
       '<div class="res"><b>Total pipe loss</b><b>' + U('pressure', x.totalPipe_psi, 1) + '</b></div></div>';
   }
   h += A.hcResults() + ssHtml;
-  if (learning || S.showWorking) {
-    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' +
-      (learning ? '<div class="why">Power Law constants use API RP 13D. Pipe uses R600/R300; annulus uses R100/R3 when entered.</div>' : '') + '</div>';
+  if (S.showWorking) {
+    h += '<div class="card"><h2>The working</h2><div class="wk">' + esc(workNote() + workingText(x)) + '</div>' + '</div>';
   }
   return hero((h.match(/class="(warn|stop)"/g) || []).length) + h; /* every warning on this page, hole cleaning and swab and surge too; the fixed method notes (est) are not counted */
 }
@@ -485,6 +488,11 @@ function refresh() {
   if (bd) bd.placeholder = mdWell && mdWell.segments && mdWell.segments.length ? 'auto: ' + raw('dia', mdWell.segments[mdWell.segments.length - 1].holeId) + ' ' + uL('dia') : eg('dia', 8.5);
 }
 
+/* the casing shoe used, on the saved ECD and swab and surge results */
+function addShoe(add, id, sh, inn) {
+  if (sh) { add(id + '.shoe', 'Casing shoe' + (inn.shoeAuto ? ' (from Well)' : ''), U('length', sh.MD, 0) + ' MD, ' + U('length', sh.TVD, 0) + ' TVD', 'F'); }
+  if (num(H().shoeFG) > 0) add(id + '.shoeFG', 'Shoe fracture gradient' + (sh ? '' : ' (not used, no shoe TVD)'), U('density', num(H().shoeFG), 2), 'F');
+}
 function saveHyd() {
   const { res } = computeHyd(); if (!res.ok) return;
   const x = res.r, h = H(), inputs = {};
@@ -495,10 +503,14 @@ function saveHyd() {
   if (x.MD) add('h.md', 'MD at TD', U('length', x.MD, 0), 'F');
   add('h.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C');
   add('h.rheo', 'Power Law rheology' + src(inn.rheoAuto), 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
+  if (x.surface) add('h.surf', 'Surface equipment', 'Case ' + x.surface.caseNum + ' (' + U('length', x.surface.eqLen_ft, 0) + ' eq. of ' + U('dia', x.surface.id_in, 3) + ')', 'STANDARD');
+  addShoe(add, 'h', x.shoe, inn);
+  if (num(h.spp) > 0) add('h.spp', 'Surface SPP', U('pressure', num(h.spp), 0), 'F');
+  if (num(h.targetDp) > 0) add('h.target', 'Target ΔP bit', U('pressure', num(h.targetDp), 0), 'TARGET');
   if (x.bit) add('h.bit', 'Bit nozzles', x.bit.nozzles.join(', ') + '/32 in., Cd ' + fmt(x.bit.Cd, 2), Math.abs(x.bit.Cd - 0.95) < 1e-9 ? 'STANDARD' : 'USER');
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
-    tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.1',
+    tab: 'hyd', title: 'Hydraulics and ECD (Power Law)', type: 'hydraulics.powerLaw', formulaVersion: '1.2',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, bitK: 12031, cd: x.bit ? x.bit.Cd : 0.95 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'API RP 13D / M-I Ch. 5 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: U('density', x.ECD_ppg, 3), note: 'ECD at ' + U('length', x.TVD, 0) + ' TVD (quick estimate)' }, rows: summaryRows(x) },
@@ -546,9 +558,10 @@ function saveSwab() {
   add('s.rheo', 'Power Law rheology' + src(inn.rheoAuto), 'R600 ' + x.rheology.R600 + ', R300 ' + x.rheology.R300 + (x.rheology.R100 ? ', R100 ' + x.rheology.R100 + ', R3 ' + x.rheology.R3 : ' (annulus uses R600/R300)'), 'L');
   if (x.porePressure_ppg != null) add('s.pp', 'Pore pressure', U('density', x.porePressure_ppg, 2), 'F');
   if (x.fracGrad_ppg != null) add('s.fg', 'Fracture gradient', U('density', x.fracGrad_ppg, 2), 'F');
+  addShoe(add, 's', x.shoe, inn);
   const rec = {
     id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [],
-    tab: 'hyd', title: 'Swab and surge', type: 'hydraulics.swabSurge', formulaVersion: '1.1',
+    tab: 'hyd', title: 'Swab and surge', type: 'hydraulics.swabSurge', formulaVersion: '1.2',
     inputs, constants: Object.assign({}, S.job.constants, { hydroK: 0.052, peakFactor: 1.5 }),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6', hydraulics: 'M-I Ch. 5 pp. 5.30–5.31 (Power Law)' },
     flaggedRows: [], results: x, display: { head: { big: '±' + U('density', x.dEMW_ppg, 3), note: 'Swab ' + N('density', x.swabEMW_ppg, 3) + ' / Surge ' + U('density', x.surgeEMW_ppg, 3) }, rows: swabSummaryRows(x) },
@@ -574,7 +587,14 @@ function onClick(ev) {
   else if (a === 'working') { S.showWorking = !S.showWorking; A.render(); }
 }
 function onChange(ev) {
-  const t = ev.target; if (!t.dataset || t.dataset.hsel === undefined) return;
+  const t = ev.target; if (!t.dataset) return;
+  /* a typed mud weight or flow rate was emptied: show the automatic value again. Only that line is redrawn, so the next box keeps the focus. */
+  if ((t.dataset.h === 'mw' && hydIn().mwAuto) || (t.dataset.h === 'q' && !filled(H().q) && wellGpm() !== undefined)) {
+    const d = document.createElement('div'); d.innerHTML = inputsCard(); const put = (id) => { const a = document.getElementById(id), b = d.querySelector('#' + id); if (a && b) a.innerHTML = b.innerHTML; };
+    put(t.dataset.h === 'mw' ? 'hydMwBox' : 'hydQBox'); if (t.dataset.h === 'mw') setTimeout(() => put('hydBar'), 300); /* later: a tap on a button of this bar must still arrive */
+    return;
+  }
+  if (t.dataset.hsel === undefined) return;
   H()[t.dataset.hsel] = t.value; touch(); refresh();
 }
 document.addEventListener('input', onInput);

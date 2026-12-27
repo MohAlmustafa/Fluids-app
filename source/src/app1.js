@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.14.2';
+const APP_VERSION = '0.15.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -129,7 +129,7 @@ Object.keys(DF.REAGENTS).forEach((k) => { FIELDS['pur.' + k] = { q: 'pct', u: '%
 /* ---------- state ---------- */
 const S = { mode: 'field', screen: 'job', tab: 'weightUp', mixMode: 'final', slugMode: 'volume', pilotMode: 'dry', conType: 'cement', conReagent: {}, agent: 'barite', brineSalt: 'NaCl', job: null, jobs: { field: null, practice: null }, jobLists: { field: [], practice: [] }, prefs: { lastExport: {}, activeJob: {}, theme: 'light' },
   saved: null, persistent: null, showWorking: false, recompute: null, selCalc: null, packChoice: 'bag', solSys: 'water', hgsMode: 'registered',
-  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', answer: '', answerFor: null, notice: null, ready: false };
+  solSample: null, sampleEdit: null, sampleTime: '', basis: 'filtrate', notice: null, ready: false };
 const ws = () => (S.mode === 'learning' ? 'practice' : 'field');
 
 function newJob(w) {

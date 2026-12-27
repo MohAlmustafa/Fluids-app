@@ -2,8 +2,8 @@
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const URL_ = 'file://' + path.resolve(__dirname, '../../index.html');
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, x === undefined ? '' : (typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 500)); } };
-const DESIGN = fs.readFileSync(path.join(__dirname, 'design.js'), 'utf8'), CONTRAST = DESIGN.slice(DESIGN.indexOf('const CONTRAST = ') + 17, DESIGN.indexOf('\n(async')).trim().replace(/;$/, '');
-const lookAt = (p) => async (n) => { const c = await p.evaluate('(' + CONTRAST + ')()'); ok('readable ' + n, !c.length, c); ok('fits ' + n, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+const { CONTRAST, tallLetters } = require('./helper.js'); /* node learn.js tall: the same test with the taller letters of Windows */
+const lookAt = (p) => async (n) => { const c = await p.evaluate(CONTRAST); ok('readable ' + n, !c.length, c); ok('fits ' + n, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const o = await p.evaluate(() => { const bad = []; document.querySelectorAll('svg.pic').forEach((s) => { const f = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].filter((e) => e.textContent).map((e) => [e.textContent, e.getBoundingClientRect()]); t.forEach((a, i) => { if (a[1].left < f.left - 1 || a[1].right > f.right + 1 || a[1].top < f.top - 1 || a[1].bottom > f.bottom + 1) bad.push('outside: ' + a[0]); t.slice(i + 1).forEach((q) => { const w = Math.min(a[1].right, q[1].right) - Math.max(a[1].left, q[1].left), h = Math.min(a[1].bottom, q[1].bottom) - Math.max(a[1].top, q[1].top); if (w > 1 && h > 3) bad.push(a[0] + ' x ' + q[0]); }); }); }); return bad; }); ok('labels clear ' + n, !o.length, o); };
 /* lessons 2 and later, each in its own window: every page, choice, slider end, calculation and question */
 const F2 = { poro: (v) => 100 - 100 * v[1] / v[0], emw: (v) => v[0] / v[1] / 0.052, molw: (v) => [110.98, 74.55, 40, 105.99, 100.09][v[0]], wtp: (v) => v[0] / v[1] / 1e4, bica: (v) => (v[1] - 2 * v[0]) * 0.02 * 61.016 * 1000, soda: (v) => v[0] * (v[1] / 100) * 105.988 / 40.078 * 0.350507 / 1000, mbt: (v) => v[0] / v[1] * 5, phb: (v) => v[0] / 100 * v[1], gelsk: (v) => v[0] / v[2] * v[1],
@@ -32,7 +32,7 @@ async function lessonCheck(b, li) {
   ok(N + 'no page errors', !errs.length, errs); await p.close();
 }
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 844 } }), errs = [], out = []; p.setDefaultTimeout(8000); p.on('pageerror', (e) => errs.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) out.push(r.url()); });
+  const b = await chromium.launch(); if (process.argv[2] === 'tall') tallLetters(b); const p = await b.newPage({ viewport: { width: 390, height: 844 } }), errs = [], out = []; p.setDefaultTimeout(8000); p.on('pageerror', (e) => errs.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) out.push(r.url()); });
   await p.goto(URL_); await p.waitForSelector('.app'); const txt = (q) => p.innerText(q), part = (k) => p.click('.pills [data-p="' + k + '"]'), set = (id, v) => p.evaluate((a) => { const e = document.querySelector('[data-rng="' + a[0] + '"]'); e.value = a[1]; e.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
   await p.fill('#jobLabel', 'JOB-0417'); await p.waitForTimeout(400); const job = () => p.evaluate(() => JSON.stringify([window.DFA.S.jobLists, window.DFA.S.job])), j0 = await job();
   await p.click('.tabs [data-screen="tools"]'); await p.click('.tool[data-screen="learn"]'); ok('starts empty', (await txt('.body')).includes('Read 0 of 13 pages. Quiz not done yet.')); await p.locator('[data-lrn="open"]').first().click();

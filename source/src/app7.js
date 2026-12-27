@@ -49,12 +49,12 @@ function results() {
   if (!active()) return '';
   const q = compute(); let h = '<div class="card" id="hcResult"><h2>Hole cleaning</h2>';
   if (!q.ok) return h + q.errors.map((e) => '<div class="warn"><span class="ic">!</span><span>' + esc(e) + '</span></div>').join('') + '</div>';
-  const x = q.r, learning = S.mode === 'learning', row = (r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>';
+  const x = q.r, row = (r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b> ' + '</span></div>';
   h += '<div class="' + (x.rating === 'good' ? 'okb' : 'warn') + '"><span class="ic">' + (x.rating === 'good' ? '✓' : '!') + '</span><span><b>' + esc(verdict(x)) + '</b></span></div><div>' + rows(x).map(row).join('') + '</div><div class="cap" style="margin-top:8px"><b>By interval</b></div>' + segRows(x).map((r, k) => '<div class="res"><span>' + esc(r[0]) + '<br><span class="cap">' + esc(r[1]) + '</span></span>' + '<b>' + x.segments[k].rating.toUpperCase() + '</b>' + '</div>').join('');
   q.warnings.forEach((t) => { h += '<div class="warn"><span class="ic">!</span><span>' + esc(t) + '</span></div>'; });
   h += '<div class="cap">Good: cuttings 5 % or less, transport ratio 50 % or more, and in inclined hole enough velocity to keep all cuttings moving. Fair: slow transport, or a small bed (up to 10 % of the annulus). Poor: cuttings above 5 %, not lifted, or a larger bed. The 10 % bed limit is a working limit of this app, not a standard.</div><div class="safe"><span class="ic">i</span><span>' + esc(q.safety) + '</span></div><div class="btns"><button class="btn" data-hcact="save">Save hole cleaning to results</button></div>';
   if (S.notice && S.notice.screen === 'hc') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
-  h += '</div>'; if (learning || S.showWorking) h += '<div class="card"><h2>Hole cleaning: the working</h2><div class="wk">' + esc(workNote() + work(x)) + '</div></div>';
+  h += '</div>'; if (S.showWorking) h += '<div class="card"><h2>Hole cleaning: the working</h2><div class="wk">' + esc(workNote() + work(x)) + '</div></div>';
   return h;
 }
 function save() {
@@ -62,7 +62,7 @@ function save() {
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   add('hc.mw', 'Mud weight', U('density', x.MW, 2)); add('hc.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C'); add('hc.rop', 'ROP', U('rop', x.ROP, 1)); add('hc.bit', 'Bit diameter', U('dia', x.bitDia, 3));
   add('hc.cut', 'Cuttings', U('dia', x.dc, 3) + ' diameter, ' + U('dia', x.hc, 3) + ' thick, SG ' + fmt(x.SG, 2), 'F'); add('hc.fann', 'Fann readings', 'R600 ' + h.r600 + ', R300 ' + h.r300 + (h.r100 ? ', R100 ' + h.r100 : '') + (d.r6 ? ', R6 ' + d.r6 : '') + (h.r3 ? ', R3 ' + h.r3 : ''), 'L'); add('hc.ang', 'Maximum inclination', x.angle == null ? 'not entered, taken as vertical' : fmt(x.angle, 1) + ' degrees (' + x.range + ')'); if (x.kop != null) add('hc.kop', 'Kick-off depth', U('length', x.kop, 0)); if (x.rpm != null) add('hc.rpm', 'Pipe rotation', fmt(x.rpm, 0) + ' RPM');
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hyd', title: 'Hole cleaning', type: q.type, formulaVersion: '1.2', inputs, constants: Object.assign({}, S.job.constants, { cuttingsLimit_pct: 5, minTransport_pct: 50, fairBedLimit_pct: 10 }),
+  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hyd', title: 'Hole cleaning', type: q.type, formulaVersion: '1.3', inputs, constants: Object.assign({}, S.job.constants, { cuttingsLimit_pct: 5, minTransport_pct: 50, fairBedLimit_pct: 10 }),
     tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 20B (Walker and Mayes)' + (x.inclined ? '; inclined: Larsen, Pilehvari and Azar (1997)' : '') }, flaggedRows: [], results: x, display: { head: { big: verdict(x), note: 'Hole cleaning' }, rows: [['Hole cleaning', verdict(x)]].concat(rows(x), segRows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(['mw', 'r600', 'r300', 'r100', 'r3', 'r6']), hcSnapshot: snap() });
   const id = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = id; touch(); S.notice = { screen: 'hc', text: 'Saved to results as ' + id + '. If you change the inputs later, the saved result shows STALE: save it again to update.' };
 }

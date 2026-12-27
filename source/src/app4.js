@@ -228,20 +228,20 @@ function wellSchematicSVG(x) {
   holes.forEach((h) => {
     const y1 = yOf(h.top), y2 = yOf(h.bottom), hw = hwOf(h.id);
     const isOpen = h.type === 'open';
-    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (isOpen ? '#D9822B' : '#3A82D0') + '" fill-opacity="' + (isOpen ? '0.14' : '0.10') + '" stroke="' + (isOpen ? '#B87320' : '#2B79CE') + '" stroke-width="' + (isOpen ? '1.5' : '2.2') + '"' + (isOpen ? ' stroke-dasharray="4 3"' : '') + '/>';
+    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (isOpen ? 'var(--c-open)' : 'var(--c-case)') + '" fill-opacity="' + (isOpen ? '0.14' : '0.10') + '" stroke="' + (isOpen ? 'var(--c-open)' : 'var(--c-case)') + '" stroke-width="' + (isOpen ? '1.5' : '2.2') + '"' + (isOpen ? ' stroke-dasharray="4 3"' : '') + '/>';
     if (!isOpen) {
       // Casing/liner shoe triangles
-      g += '<polygon points="' + (cx - hw - 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
-      g += '<polygon points="' + (cx + hw + 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="#2B79CE"/>';
+      g += '<polygon points="' + (cx - hw - 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx - hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="var(--c-case)"/>';
+      g += '<polygon points="' + (cx + hw + 6).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + y2.toFixed(1) + ' ' + (cx + hw).toFixed(1) + ',' + (y2 - 7).toFixed(1) + '" fill="var(--c-case)"/>';
       marks.push({ d: h.bottom, lbl: U('length', h.bottom, 0) + ' (' + h.type + ')' });
     }
   });
   // Drill string components
   let z = 0;
-  const colMap = { dp: '#0B5CAD', hwdp: '#5C6BC0', dc: '#546E7A', mwd: '#D9822B', motor: '#C65D17', bha: '#8E6C2A', tubing: '#2E8B57' };
+  const KIND = { dp: 1, hwdp: 1, dc: 1, mwd: 1, motor: 1, bha: 1, tubing: 1 };
   (x.components || []).forEach((c) => {
     const y1 = yOf(z), y2 = yOf(z + c.len), hw = Math.max(3.5, (c.od / maxD) * maxHalfW);
-    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="' + (colMap[c.kind] || '#0B5CAD') + '" fill-opacity="0.82" rx="1"/>';
+    g += '<rect x="' + (cx - hw).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (2 * hw).toFixed(1) + '" height="' + Math.max(2, y2 - y1).toFixed(1) + '" fill="var(--c-' + (KIND[c.kind] ? c.kind : 'dp') + ')" fill-opacity="0.82" rx="1"/>';
     z += c.len;
   });
   marks.push({ d: TD, lbl: 'TD ' + U('length', TD, 0) });
@@ -320,6 +320,7 @@ function saveWell() {
   add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
   add('w.tj', 'Tool-joint correction', x.tjOn ? 'ON, includes tool joints' : 'OFF, plain pipe', 'USER');
   if (w.tvd) add('w.tvd', 'TVD at TD', show('length', w.tvd) + ' ' + uL('length'), 'F');
+  if (w.shoeTVD) add('w.shoeTVD', 'Casing shoe TVD', show('length', w.shoeTVD) + ' ' + uL('length'), 'F');
   const rec = { id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'well', title: 'Well volumes and circulation', type: 'volumes', formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6' }, flaggedRows: [], results: x, display: { head: null, rows: summaryRows(x) }, warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     wellSnapshot: JSON.parse(JSON.stringify(w)) };
@@ -365,15 +366,17 @@ function onChange(ev) {
   if (t.dataset.wopt !== undefined) {
     const path = t.dataset.wopt; setPath(path, t.value);
     const m = /^(holes|string)\.(\d+)\.(type|kind)$/.exec(path);
-    if (m) { const row = W()[m[1]][Number(m[2])]; row.sel = ''; row.id = ''; if (m[1] === 'string') { row.od = ''; row.wt = undefined; } }
+    if (m) { const row = W()[m[1]][Number(m[2])]; row.sel = ''; row.id = ''; if (m[1] === 'string') { row.od = ''; row.wt = undefined; } else dropShoe(W()); }
     touch(); A.render();
   }
 }
+/* no casing or liner left: its shoe TVD must not come back with the next casing */
+const dropShoe = (w) => { if (!w.holes.some((h) => h.type === 'casing' || h.type === 'liner')) delete w.shoeTVD; };
 function onClick(ev) {
   const t = ev.target.closest ? ev.target.closest('[data-wact]') : null; if (!t) return;
   const a = t.dataset.wact, w = W(), i = Number(t.dataset.i);
   if (a === 'addhole') { const last = w.holes[w.holes.length - 1]; w.holes.push({ type: w.holes.length ? 'open' : 'casing', sel: '', id: '', top: last ? last.bottom || '' : '0', bottom: '', washout: '', caliper: '' }); }
-  else if (a === 'delhole') w.holes.splice(i, 1);
+  else if (a === 'delhole') { w.holes.splice(i, 1); dropShoe(w); }
   else if (a === 'addcomp') w.string.push({ kind: w.string.length ? 'dp' : 'dp', sel: '', od: '', id: '', len: '', tj: {} });
   else if (a === 'delcomp') w.string.splice(i, 1);
   else if (a === 'addpit') w.surface.pits.push({ L: '', W: '', H: '', level: '' });

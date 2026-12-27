@@ -19,5 +19,5 @@ app = read('app1.js') + '\n' + read('units.js') + '\n' + read('app2.js') + '\n' 
 t = read('index.template.html')
 out = t.replace('/*CSS*/', css).replace('/*TABLES*/', tables).replace('/*CORE*/', core).replace('/*APP*/', app)
 out_path = os.path.join(dist, 'index.html')
-open(out_path, 'w', encoding='utf-8').write(out)
+open(out_path, 'w', encoding='utf-8', newline='\n').write(out)
 print(len(out), 'bytes ->', out_path)

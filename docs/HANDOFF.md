@@ -1,8 +1,26 @@
-# Drilling Fluids App — Handoff (v0.14.2)
+# Drilling Fluids App — Handoff (v0.15.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.14.2** (0.14.1 is published; check `main` to see whether 0.14.2 is). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.15.0** (0.14.2 is published; `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
+
+## Fourth review by Antigravity (0.14.2, 27 Dec 2026) and what 0.15.0 changed
+Every Phase 1 point was checked in the code. `tests/audit.js` repeats the screen points, the last block of `tests/run.js` the calculations.
+
+Calculations (records keep their numbers; `oldEcd()` in app8 returns the reason why an old record is STALE):
+- `wellVolumes` segments have `holeId` (gauge: bit, drawing) and `holeEff` (caliper, or gauge x sqrt(1 + washout/100)). Every annulus calculation uses `flowDia(s)`. Never use `holeId` for flow.
+- `swabSurge`: the minimum trip time also respects the shoe fracture gradient; `minSafeLimit` is `shoe`, `pp` or `fg`.
+- `HYDRATED` salts (CaCl2, MgCl2, CaBr2): the impure part is water. `totalWater_bbl` is the water to add, `saltWater_bbl` the water in the salt. For the other salts the rest counts as inert, and a note says so.
+- Versions of the formulas: ECD and swab 1.2, hole cleaning 1.3, salt calculations 1.1.
+
+Screens: `[data-tab]` on a `nav` button opens that tab; `render()` starts another screen at its top; `#fillNotes`, `hydMwBox`, `hydQBox` and `redraw()` (app10) change one part of the page so that the focus stays. The practice screens and the language buttons are gone; the `practice` store and the import guard stay, so no stored job is lost.
+Tests: `helper.js` has the shared contrast check, `tallLetters` (letters as high as on Windows) and `stored`. `node learn.js tall` is the lesson test with those letters.
+
+Not changed, with the reason:
+- `kPa/m` in the unit converter is a pure conversion of psi/ft and goes through the same 0.052, so it was not wrong. Its label now says 0.052.
+- NaBr is not treated as a hydrated salt: the product sold for brines is nearly dry.
+- `Oilfield_Brine_Tables_with_TCT.xlsx` is not in GitHub, so its cells could not be corrected here.
+- 0.14.2 was already published when the review was written.
 
 ## Third review by Antigravity (0.14.1, 26 Dec 2026) and what 0.14.2 changed
 The review ran the app in Chrome and read the Node wrappers. The 17 older points are still fixed. Four new points, all confirmed and fixed; text only, no formula or constant changed. `tests/review.js` repeats them (d1 to d4).
@@ -70,7 +88,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - Engine messages: `UF('density', v, dp)` in `core.js`, never a hard-coded unit.
 - New quantities go in `UNITS` in `core.js` and, if the user may choose them, in `QS` in `units.js`.
 - `setValue(id, number, unit)`: `unit` is the unit of the number passed in, not the unit to show.
-- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/learn.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
+- Tests, all must pass before a push: `tests/run.js`, `tests/ui.js`, `tests/units.js`, `tests/findings.js`, `tests/design.js`, `tests/review.js`, `tests/learn.js` (also `learn.js tall`), `tests/audit.js`, `tests/upgrade.js` (0 failed). `upgrade.js` saves a job in every older release found in the git history, opens it in the current build and checks that nothing is lost or changed.
 
 ## v0.6.1 bromide and formate brines (built by Claude, 22 Dec 2026)
 - Data: `source/src/brines.js` (generated from `docs/brine_tables_v06.json`, do not edit by hand). It adds rows and `meta` entries with `supplement: true` to `SALT_TABLES`, so `brineSalt` and `weightUpSalt` use them unchanged. Column 9 = 1 means the crystallization point is an upper limit.
@@ -88,7 +106,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - v0.9.0 Learning: the switch and practice screens have no entry point. The code, the `practice` stores and the import guard stay so that no stored job is lost. The user wants a new Learning section (short videos, notes, lectures, maths, graphs): agree the content first. After that, the design change comes last.
 - v0.9.1 (user request): `fillPV()` in `app3.js` writes PV and YP from the 600 and 300 readings while they are typed, and only fills empty boxes when a form is opened. The flow rate box on Well (`data-wflow`) is only another way to type `well.spm`; the flow rate itself is never stored. ECD shows the Well flow rate unless `job.hyd.q` is typed.
 - **v0.10.0 design (approved by the user from pictures).** All colours are variables at the top of `style.css` (light and dark); never write a colour in a rule. `A.hero()` in `app2.js` draws the amber result card; its values come from the same rows as the list below. On a phone `.body>.col` uses `display:contents` so the card can come first. `ICONS` and `icon()` are in `app3.js`. `tests/design.js` checks the numbers, contrast (at least 4.5) and fit on every screen. `style.base.css` is not used by the build.
-- Next: more lessons, one at a time. The user chooses the topic and sends slides or notes.
+- All 17 lessons are in. Next: one video for each lesson (`source/video/`), when the user agrees.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -102,7 +120,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.14.2 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.15.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -115,25 +133,31 @@ DrillingFluidsApp/
   source/
     build.py              # relative paths (Windows/macOS/Linux safe) -> outputs ../index.html
     src/
-      style.css, style.base.css, index.template.html
+      style.css, index.template.html
       tables.js           # M-I salt tables (Tables 10, 11, 13, 15, 16)
       brines.js           # bromide and formate tables (generated, supplementary)
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.14.2', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.15.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
-      app3.js             # shell, nav (10 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
+      app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
       app5.js             # V3–V5 Hydraulics, ECD, Nozzle Optimizer, Swab/Surge, Casing Shoe TVD & SVG MW Window chart
       app7.js             # V6.4 Hole cleaning card and results (job.hc)
       app8.js             # V7.0 Stuck pipe screen (job.stuck)
       app9.js             # V8.0 Lost circulation screen (job.loss)
+      app10.js            # Learning screen and lesson 1; app11 lessons 2-6, app12 7-11, app13 12-14, app14 15-17
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())
       ui.js               # Playwright browser tests (V1 + V2 + V3 + Table 7a + BHA + API; cross-platform URL/tmpdir)
       units.js            # US against metric, every number on every screen
+      findings.js, review.js, audit.js   # the points of the user and of the reviews
+      design.js, learn.js  # contrast, layout; every lesson page, graph and calculation
+      upgrade.js          # saves a job in every older release and opens it in this one
+      helper.js           # shared by the browser tests
+    video/                # how the lesson videos are made (README.md)
 ```
 
 Build command on Windows:
@@ -155,10 +179,10 @@ CSP: `connect-src 'self'`. Phones pick up a new `sw.js` cache on next online loa
 - Safety label on calculations/exports: `"Engineering calculation for review, not an approved procedure."` (Hydrostatics, ECD, displacement, cementing, completion are safety-critical.)
 
 ### UX & data model
-- **Workspaces:** Field mode and Learning (practice) mode live in separate multi-job stores (`jobs:field`, `jobs:practice`, mirroring active job to `job:field` / `job:practice` for backwards compatibility). Practice exports carry `PRACTICE` watermark, `PRACTICE_` filename prefix, and import guard blocking import into real jobs without explicit conversion.
-- **Value badges:** `F` (field), `L` (lab), `C` (calculated), `STANDARD`, `TYPICAL`, `TARGET`, `USER`.
+- **Workspaces:** only Field is used. The old practice screens were removed in 0.15.0; the `jobs:practice` store is still read and kept, and practice files are refused on import.
+- **Value badges:** `F` (field), `L` (lab), `STANDARD`, `TYPICAL`, `TARGET`, `USER`.
 - **Per-field unit switching** on V1 register; all screens follow the unit layer (section v0.6.0 above).
-- **Languages:** English only now; `FR` and `ES` buttons are placeholders. Arabic was removed. Stored keys stay English.
+- **Languages:** English only. The `FR` and `ES` buttons were removed in 0.15.0. Arabic was removed. Stored keys stay English.
 - **Sample age limits:** editable settings, default **12 hr warn / 24 hr strong warn**.
 - **Job file:** `.dfjob.json`, schema `dfjob/1`, full value history, English keys, SHA-256 over RFC 8785 canonical JSON (`canonicalize` in `core.js`) with Web Crypto + pure-JS fallback (`sha256Js`).
 - **Exports:** PDF made in the app (`DF.makePdf`), Excel (values only, no formulas), `.dfjob.json`.

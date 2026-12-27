@@ -192,6 +192,10 @@ function saltCheck(salt, e) {
   else if (!info.available) e.push(info.name + ' is not offered: ' + info.reason);
   return info;
 }
+/* Salts sold with water in them (77 % flake, 94 % pellet and so on): what is not salt is counted as water that comes with the product. For the other salts the rest is taken as inert. */
+const HYDRATED = { CaCl2: 1, MgCl2: 1, CaBr2: 1 }, WATER_LB_BBL = C.PPG_PER_SG * C.GAL_PER_BBL;
+const waterIn = (salt, purity) => (HYDRATED[salt] && purity < 1 ? (1 / purity - 1) / WATER_LB_BBL : 0); /* bbl of water for each lb of pure salt */
+const restNote = (salt, purity) => (purity >= 1 ? [] : HYDRATED[salt] ? ['Product at ' + (purity * 100).toFixed(1).replace(/\.0$/, '') + ' % purity: the rest is counted as water in the salt, and the water to add is reduced by that amount. If the supplier sheet says that the rest is another salt or solids, check the density on a pilot sample.'] : ['The rest of the product is taken as inert: it adds nothing to the density or to the water. Check the density on a pilot sample.']);
 function brineSalt(i) {
   const e = [], w = [];
   const info = saltCheck(i.salt || 'NaCl', e);
@@ -208,6 +212,9 @@ function brineSalt(i) {
   }
   const r = hit.row, saltPerBbl = r[5], waterPerBbl = r[6];
   const saltLb = i.volume_bbl * saltPerBbl / purity, saltKg = saltLb * C.KG_PER_LB;
+  const saltWater = i.volume_bbl * saltPerBbl * waterIn(salt, purity), addWater = i.volume_bbl * waterPerBbl - saltWater;
+  if (addWater < 0) return result(['This product brings more water than the brine needs: ' + UF('volume', saltWater, 1) + ' in the salt against ' + UF('volume', i.volume_bbl * waterPerBbl, 1) + ' in the brine. This density cannot be reached with it. Use a drier product.'], w);
+  w.push(...restNote(salt, purity));
   if (hit.interpolated) w.push('Interpolated between two table rows (' + (hit.f * 100).toFixed(1) + '% of the way). Result is marked interpolated.');
   if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
@@ -216,7 +223,7 @@ function brineSalt(i) {
   return result(e, w, { type: 'brine.' + salt, salt, interpolated: hit.interpolated, safety: SAFETY, r: {
     weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], anion_mgL: r[3], cation_mgL: r[4], chloride_mgL: anionName(salt) === 'Chloride' ? r[3] : null,
     saltPerBbl_lb: saltPerBbl, waterPerBbl_bbl: waterPerBbl, crystallization_F: r[7], crystallizationLimit: r[9] > 0,
-    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: i.volume_bbl * waterPerBbl,
+    totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, totalWater_bbl: addWater, saltWater_bbl: saltWater,
     pack: packOf(saltKg, i.pack), purity } });
 }
 const brineNaCl = (i) => brineSalt(Object.assign({}, i, { salt: 'NaCl' }));
@@ -238,11 +245,14 @@ function weightUpSalt(i) {
   if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ', ' + top[0] + ' % w/w). The app does not extrapolate.');
   if (e.length) return result(e, w);
   const a = p1.row, b = p2.row;
-  const Vf = i.V1 * a[6] / b[6];
+  const k = waterIn(salt, purity), room = b[6] - k * b[5];
+  if (room <= 1e-6 || a[6] - k * a[5] <= 1e-6) return result(['This product brings so much water that ' + UF('density', i.W2) + ' cannot be reached with it. Use a drier product or a lower target.'], w);
+  const Vf = i.V1 * (a[6] - k * a[5]) / room; /* water in the fluid plus water in the salt = water in the final brine */
   const pureLb = Vf * b[5] - i.V1 * a[5], saltLb = pureLb / purity, saltKg = saltLb * C.KG_PER_LB;
   const KG_BBL = C.M3_PER_BBL * 1000;
-  const mFinal = Vf * b[1] * KG_BBL, mCalc = i.V1 * a[1] * KG_BBL + pureLb * C.KG_PER_LB;
+  const mFinal = Vf * b[1] * KG_BBL, saltWater = pureLb * k, mCalc = i.V1 * a[1] * KG_BBL + (pureLb + saltWater * WATER_LB_BBL) * C.KG_PER_LB;
   if (p1.interpolated || p2.interpolated) w.push('Interpolated between table rows' + (p1.fromWater ? ' (including fresh water)' : '') + '. The result is marked interpolated.');
+  w.push(...restNote(salt, purity));
   w.push('Valid for a clear fluid. In a mud with solids or polymers the water phase changes and the final density differs: apply it to the water phase using the retort water.');
   w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
@@ -250,7 +260,7 @@ function weightUpSalt(i) {
   return result(e, w, { type: 'weightUp.salt.' + salt, salt, interpolated: p1.interpolated || p2.interpolated, safety: SAFETY, r: {
     initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7], crystallizationLimit: b[9] > 0,
     totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, saltPerBblInitial_lb: saltLb / i.V1,
-    finalVolume_bbl: Vf, volumeIncrease_bbl: Vf - i.V1, massBalanceResidual_pct: (mCalc - mFinal) / mFinal * 100, pack: packOf(saltKg, i.pack), purity } });
+    finalVolume_bbl: Vf, volumeIncrease_bbl: Vf - i.V1, saltWater_bbl: saltWater, massBalanceResidual_pct: (mCalc - mFinal) / mFinal * 100, pack: packOf(saltKg, i.pack), purity } });
 }
 
 /* ---------- solids analysis, water-based mud (M-I method, Chapter 9) ---------- */
@@ -420,7 +430,8 @@ function wellVolumes(i) {
       else if (finite(h.washout) && h.washout > 0) { cap *= 1 + h.washout / 100; basis = 'washout'; }
       else { basis = 'gauge'; gauge = true; }
     }
-    return Object.assign({}, h, { cap, basis, gaugeCap: h.id * h.id / K1029 });
+    const eff = basis === 'caliper' ? h.caliper : basis === 'washout' ? h.id * Math.sqrt(1 + h.washout / 100) : h.id; /* the diameter that gives this capacity */
+    return Object.assign({}, h, { cap, basis, eff, gaugeCap: h.id * h.id / K1029 });
   });
   if (gauge) w.push('Open hole is taken at gauge size: this is an estimate. Enter a washout or caliper if the hole is enlarged.');
   // string components with cumulative depths
@@ -436,7 +447,7 @@ function wellVolumes(i) {
   for (let n = 0; n < pts.length - 1; n++) {
     const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
     const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
-    if (c.od >= h.id - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', h.id) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
+    const dMin = Math.min(h.id, h.eff); if (c.od >= dMin - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', dMin) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
@@ -464,7 +475,7 @@ function wellVolumes(i) {
   const r = { TD, holes: H.map((h) => ({ top: h.top, bottom: h.bottom, cap: h.cap, type: h.type })), bitDepth: bit, onBottom: Math.abs(bit - TD) < 1e-6, holeVolumeStringOut: holeTotal, stringCapacity: stringCap, annularVolume: annVol, belowBitVolume: below,
     holeVolumeStringIn: holeIn, displacement: disp, residual, surfaceVolume: surface, totalCirculating: tcv, vstk, pumpSource: pump.source, flow_bblmin: hasRate ? Q : null, gpm: hasRate ? Q * 42 : null,
     totalCirc: circ(tcv), holeCycle: circ(holeIn), bottomsUp: circ(annVol), surfaceToBit: circ(stringCap), gauge, tjOn: !!i.tjOn,
-    segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, id: x.comp.id, disp: x.comp.disp, cap: x.comp.cap, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
+    segments: segs.map((x) => ({ from: x.from, to: x.to, hole: x.hole.type, holeId: x.hole.id, holeEff: x.hole.eff, holeBasis: x.hole.basis, pipe: x.comp.name || (x.comp.od + ' in.'), od: x.comp.od, id: x.comp.id, disp: x.comp.disp, cap: x.comp.cap, annCap: x.annCap, annVol: x.annVol, velocity: hasRate ? Q / x.annCap : null })),
     components: S.map((c) => ({ name: c.name || (c.od + ' in. ' + c.kind), kind: c.kind, od: c.od, id: c.id, len: c.len, wt: c.wt, cap: c.cap, disp: c.disp, capVol: c.cap * c.len, dispVol: c.disp * c.len, corrected: c.corrected, source: c.source || 'table' })),
     notes };
   return result(e, w, { type: 'volumes', r });
@@ -884,6 +895,8 @@ function pipeLossPL(Q, MW, D, L, np, Kp_poise) {
   const qc_gpm = vc_fpm * D * D / V_K;
   return { vel_fpm: vp_fpm, vc_fpm, qc_gpm, mu_cP: mu_ep, Re, regime: fr.regime, nearCrit: fr.nearCrit, dP_psi: dP };
 }
+/* Annular flow uses the real hole size (caliper or washout). holeId of a well segment stays the gauge size, for the bit and the drawing. */
+const flowDia = (s) => (pos(s.holeEff) ? s.holeEff : s.holeId);
 function hydraulicsPowerLaw(i) {
   const e = [], w = [];
   const hydro = hydrostaticPressure({ MW: i.MW, TVD: i.TVD, MD: i.MD });
@@ -900,7 +913,7 @@ function hydraulicsPowerLaw(i) {
   const surfaceLoss_psi = surf ? surf.dP_psi : 0;
 
   const annSegs = i.segments.map((s) => {
-    const dh_in = s.holeId, dp_in = s.od, len = s.to - s.from, gap = dh_in - dp_in;
+    const dh_in = flowDia(s), dp_in = s.od, len = s.to - s.from, gap = dh_in - dp_in;
     const va_fpm = V_K * Q / (dh_in * dh_in - dp_in * dp_in);
     const mu_ea = 100 * Ka_poise * Math.pow(2.4 * va_fpm / gap, na - 1) * Math.pow((2 * na + 1) / (3 * na), na);
     const Re = RE_FPM_K * va_fpm * gap * MW / mu_ea;
@@ -1107,7 +1120,7 @@ function swabSurge(i) {
   const closed = i.pipeEnd === 'closed';
   const normSegs = [];
   for (const s of i.segments) {
-    const dh = s.holeId, dp = s.od, len = s.to - s.from, gap = dh - dp;
+    const dh = flowDia(s), dp = s.od, len = s.to - s.from, gap = dh - dp;
     const annCap = pos(s.annCap) ? s.annCap : (dh * dh - dp * dp) / K1029;
     let disp = finite(s.disp) ? s.disp : null, cap = finite(s.cap) ? s.cap : null;
     if (disp == null && pos(dp) && pos(s.id)) disp = (dp * dp - s.id * s.id) / K1029;
@@ -1158,20 +1171,22 @@ function swabSurge(i) {
   let minSafeSecPerStand = null;
   if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + UF('density', swabEMW, 3) + ') is at or below pore pressure (' + UF('density', pp, 2) + '): risk of swabbing formation fluids. Increase seconds per stand.');
   if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + UF('density', surgeEMW, 3) + ') reaches or exceeds fracture gradient (' + UF('density', fg, 2) + '): risk of lost circulation. Increase seconds per stand.');
-  if (pp != null || fg != null) {
-    const allow = Math.min(pp != null ? MW - pp : Infinity, fg != null ? fg - MW : Infinity);
-    if (allow <= 0) {
-      w.push('Static mud weight (' + UF('density', MW, 2) + ') is already outside the entered pore pressure / fracture gradient window.');
-    } else {
-      // Binary search for minimum whole seconds/stand keeping dEMW < allow
+  const shFG = shoe && shoe.FG_ppg != null ? shoe.FG_ppg : null;
+  let minSafeLimit = null;
+  if (pp != null || fg != null || shFG != null) {
+    const allow = Math.min(pp != null ? MW - pp : Infinity, fg != null ? fg - MW : Infinity), allowShoe = shFG != null ? shFG - MW : Infinity;
+    if (allow <= 0) w.push('Static mud weight (' + UF('density', MW, 2) + ') is already outside the entered pore pressure / fracture gradient window.');
+    if (allowShoe <= 0) w.push('Static mud weight (' + UF('density', MW, 2) + ') is already at or above the casing shoe fracture gradient (' + UF('density', shFG, 2) + ').');
+    if (allow > 0 && allowShoe > 0) {
+      // Binary search for the minimum whole seconds/stand that stays inside the window at TD and below the fracture gradient at the shoe
+      const at = (t) => { const q = evalAtPipeSpeed(1.5 * (i.standLen_ft / t) * 60); return { td: q.dEMW / allow, shoe: shFG != null ? annLossToDepth(q.segs, shoe.MD) / (HYDRO_K * shoe.TVD) / allowShoe : 0 }; };
+      const safe = (t) => { const q = at(t); return q.td < 1 && q.shoe < 1; };
       let lo = 1, hi = 3600;
-      if (evalAtPipeSpeed(1.5 * (i.standLen_ft / hi) * 60).dEMW < allow) {
-        for (let k = 0; k < 32; k++) {
-          const mid = (lo + hi) / 2;
-          if (evalAtPipeSpeed(1.5 * (i.standLen_ft / mid) * 60).dEMW >= allow) lo = mid; else hi = mid;
-        }
+      if (safe(hi)) {
+        for (let k = 0; k < 32; k++) { const mid = (lo + hi) / 2; if (safe(mid)) hi = mid; else lo = mid; }
         minSafeSecPerStand = Math.ceil(hi);
-      }
+        const q = at(hi); minSafeLimit = q.shoe > q.td ? 'shoe' : pp != null && MW - pp === allow ? 'pp' : 'fg';
+      } else w.push('The margin is so small that no trip time up to 3,600 sec/stand is safe.');
     }
   }
   if (ev.segs.some((s) => s.regime !== 'laminar')) w.push('One or more annular intervals reach turbulent flow during tripping.');
@@ -1184,7 +1199,7 @@ function swabSurge(i) {
     vAvg_fpm, vMax_fpm, hydrostatic_psi: ph, swabSurge_psi: ev.totalDp, dEMW_ppg: ev.dEMW,
     swabEMW_ppg: swabEMW, surgeEMW_ppg: surgeEMW, swabBHP_psi: swabBHP, surgeBHP_psi: surgeBHP,
     porePressure_ppg: pp, fracGrad_ppg: fg, swabMargin_ppg: swabMargin, surgeMargin_ppg: surgeMargin,
-    minSafeSecPerStand, shoe, annSegments: ev.segs, rheology: rheo.r } });
+    minSafeSecPerStand, minSafeLimit, shoe, annSegments: ev.segs, rheology: rheo.r } });
 }
 
 /* ---------- Version 5.0: Pipe Slugging, OBM OWR/WPS Adjustment, Pilot Test, Shoe helper ---------- */

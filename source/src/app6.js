@@ -17,7 +17,7 @@ const CONV = {
       ['kgm3', 'kg/m³', C.PPG_PER_SG / 1000],
       ['lbft3', 'lb/ft³', 1 / 7.48052],
       ['psift', 'psi/ft (0.052)', 1 / 0.052],
-      ['kpam', 'kPa/m', 0.3048 / (0.052 * 6.89475729)]
+      ['kpam', 'kPa/m (0.052)', 0.3048 / (0.052 * 6.89475729)]
     ],
     dp: { ppg: 3, sg: 4, kgm3: 1, lbft3: 2, psift: 4, kpam: 3 }
   },
