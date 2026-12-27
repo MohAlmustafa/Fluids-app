@@ -356,7 +356,7 @@ function solidsOilBased(i) {
 
 
 /* ---------- Version 2: well volumes, pump, circulation, displacement ---------- */
-const K1029 = 1029.4, PUMP_K = 4117.66, FT3_PER_BBL = 5.6146;
+const K1029 = 1029.4, PUMP_K = 4117.66, DUPLEX_K = 6176.5, FT3_PER_BBL = 5.6146;
 const PIPE = (typeof PIPE_TABLES !== 'undefined') ? PIPE_TABLES : require('./pipes.js');
 const finite = (x) => typeof x === 'number' && isFinite(x);
 function pumpOutput(p) {
@@ -366,7 +366,11 @@ function pumpOutput(p) {
     return { ok: true, vstk: p.output, source: 'entered output (taken as final, efficiency already included)' };
   }
   if (!pos(p.liner) || !pos(p.stroke)) return { ok: false, errors: ['Enter the liner ID and stroke length.'] };
+  if (p.mode === 'duplex' && !pos(p.rod)) return { ok: false, errors: ['Enter the rod diameter of the duplex pump.'] };
+  if (p.mode === 'duplex' && p.rod >= p.liner) return { ok: false, errors: ['The rod must be smaller than the liner.'] };
   if (!(p.eff > 0 && p.eff <= 100)) return { ok: false, errors: ['Pump efficiency must be above 0 and not above 100 %.'] };
+  /* duplex, double acting: both sides of two pistons, one stroke = forward and back */
+  if (p.mode === 'duplex') { const d100 = (2 * p.liner * p.liner - p.rod * p.rod) * p.stroke / DUPLEX_K; return { ok: true, vstk: d100 * p.eff / 100, v100: d100, source: 'calculated, duplex, ' + p.eff + ' % efficiency' }; }
   const v100 = p.liner * p.liner * p.stroke / PUMP_K;
   return { ok: true, vstk: v100 * p.eff / 100, v100, source: 'calculated, triplex, ' + p.eff + ' % efficiency' };
 }
@@ -385,8 +389,16 @@ function pumpTable7aCheck(liner, stroke, eff) {
   }
   return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
 }
+/* round tank: D and L in ft, level in inches from the bottom. Lying tanks have flat ends. */
+function roundTank(p) {
+  if (!pos(p.D) || !finite(p.level) || p.level < 0) return 0;
+  const r = p.D / 2, h = p.level / 12;
+  if (p.shape === 'vert') return Math.PI * r * r * h / FT3_PER_BBL;
+  if (!pos(p.L)) return 0; const y = Math.min(h, p.D);
+  return p.L * (r * r * Math.acos(Math.max(-1, Math.min(1, (r - y) / r))) - (r - y) * Math.sqrt(Math.max(0, 2 * r * y - y * y))) / FT3_PER_BBL;
+}
 function pitVolume(pits) {
-  return (pits || []).reduce((s, p) => s + (pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
+  return (pits || []).reduce((s, p) => s + (p.shape === 'vert' || p.shape === 'horiz' ? roundTank(p) : pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
 }
 function stringProps(c, tjOn) {
   const cap0 = c.id * c.id / K1029, plainDisp = (c.od * c.od - c.id * c.id) / K1029;
@@ -467,7 +479,7 @@ function wellVolumes(i) {
   if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to ' + UF('volume', 0, 1) + '.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
   if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
   else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
-  if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
+  if (i.pump && i.pump.mode !== 'direct' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
   if (i.pump && i.pump.mode === 'calc') {
     const t7 = pumpTable7aCheck(i.pump.liner, i.pump.stroke, i.pump.eff);
     if (t7.ok && t7.warnings.length) w.push(...t7.warnings);
@@ -482,6 +494,50 @@ function wellVolumes(i) {
 }
 function annulusVolume(segments, a, b) {
   return segments.reduce((s, x) => { const lo = Math.max(a, x.from), hi = Math.min(b, x.to); return s + (hi > lo ? x.annCap * (hi - lo) : 0); }, 0);
+}
+/* Kill sheet, Wait and Weight, bit on bottom. The kill mud weight is rounded up to 0.1 ppg. */
+const KILL_SAFETY = "Engineering calculation for review, not an approved procedure. It does not replace the rig's approved kill sheet or the well-control procedure.";
+function killSheet(i) {
+  const e = [], w = [], nn = (v) => finite(v) && v >= 0;
+  if (!pos(i.MW)) e.push('Enter the current mud weight.'); if (!pos(i.TVD)) e.push('Enter the TVD.');
+  if (!nn(i.SIDPP)) e.push('Enter the shut-in drill pipe pressure.'); if (!nn(i.SICP)) e.push('Enter the shut-in casing pressure.');
+  if (!pos(i.SCR)) e.push('Enter the slow pump pressure.');
+  if (!pos(i.stringCap) || !pos(i.annVol)) e.push('Fill in Well and volumes: hole intervals and drill string.');
+  else if (!pos(i.vstk)) e.push('Enter the pump output on Well and volumes.');
+  if (pos(i.TVD) && pos(i.TD) && i.TVD > i.TD + 0.5) e.push('The TVD is deeper than the measured depth. Check the depths.');
+  if (pos(i.shoeTVD) && pos(i.TVD) && i.shoeTVD > i.TVD + 0.5) e.push('The casing shoe is deeper than the TVD. Check the depths.');
+  if (e.length) return result(e, w);
+  const exact = i.MW + i.SIDPP / (0.052 * i.TVD), KMW = i.SIDPP > 0 ? Math.ceil(exact * 10 - 1e-6) / 10 : i.MW;
+  const sg = pos(i.sg) ? i.sg : 4.2, rho = sg * C.PPG_PER_SG;
+  if (KMW >= rho) return result(['The kill mud weight (' + UF('density', KMW, 1) + ') is above the density of the weighting material. Check the pressures and the TVD.'], w);
+  const ICP = i.SCR + i.SIDPP, FCP = i.SCR * KMW / i.MW, bitStk = Math.round(i.stringCap / i.vstk), annStk = Math.round(i.annVol / i.vstk);
+  const vertical = i.TD - i.TVD <= 0.01 * i.TD, onBottom = Math.abs(i.bit - i.TD) < 1;
+  const shoe = pos(i.shoeTVD) && pos(i.shoeFG), maasp = shoe ? 0.052 * (i.shoeFG - i.MW) * i.shoeTVD : null, maaspKill = shoe ? 0.052 * (i.shoeFG - KMW) * i.shoeTVD : null;
+  if (shoe && KMW >= i.shoeFG) w.push('STOP. The kill mud weight (' + UF('density', KMW, 1) + ') is at or above the fracture gradient at the shoe (' + UF('density', i.shoeFG, 2) + '). The shoe can break down with this mud. Get the responsible well-control person before you pump.');
+  if (shoe && i.SICP >= maasp) w.push('STOP. The shut-in casing pressure (' + UF('pressure', i.SICP, 0) + ') is at or above the highest casing pressure (' + UF('pressure', Math.max(0, maasp), 0) + '). The shoe can break down. Get the responsible well-control person now.');
+  if (!onBottom) w.push('The bit is not on bottom. This sheet is for a kill with the bit on bottom, so the pressure table is not shown.');
+  if (!vertical) w.push('Deviated well: the pressure table is not shown, because the straight-line pressure drop is right only for a vertical well. Use the approved deviated-well kill sheet.');
+  if (!shoe) w.push('Highest casing pressure is not shown: enter the shoe TVD and the shoe fracture gradient.');
+  if (i.SIDPP === 0) w.push('With no drill pipe pressure the current mud already balances the zone. If there is a float in the string, the gauge can read zero: find the true pressure first.');
+  if (i.SICP < i.SIDPP) w.push('The casing pressure is lower than the drill pipe pressure. That is unusual: check the gauges and read them again after the pressures settle.');
+  /* kick height and gradient: vertical, on bottom, from the annulus just above the bit */
+  let kick = null;
+  if (pos(i.gain) && vertical && onBottom) {
+    let left = i.gain, h = 0; (i.segments || []).slice().sort((a, b) => b.to - a.to).forEach((s) => { const L = Math.min(s.to - s.from, left / s.annCap); h += L; left -= L * s.annCap; });
+    if (left > 1e-6) w.push('The pit gain is larger than the annulus. Check the pit gain.');
+    else { const g = 0.052 * i.MW - (i.SICP - i.SIDPP) / h;
+      if (g < 0 || i.SICP < i.SIDPP) w.push('The two shut-in pressures and the pit gain do not fit together, so the type of kick is not estimated. Check the gauges and the pit gain.');
+      else kick = { height_ft: h, gradient: g, kind: g < 0.2 ? 'gas' : g < 0.4 ? 'mix' : 'water' }; }
+  }
+  if (kick) w.push('The type of kick is only a rough estimate. Treat every kick as gas until it is proven.');
+  const surf = nn(i.surface) ? i.surface : 0, vol = surf + i.stringCap + i.annVol + (nn(i.below) ? i.below : 0);
+  if (!(surf > 0)) w.push('No surface mud volume entered: the barite is only for the mud in the hole.');
+  const per = KMW > i.MW ? C.GAL_PER_BBL * rho * (KMW - i.MW) / (rho - KMW) : 0, lb = per * vol, added = lb / (C.GAL_PER_BBL * rho);
+  if (lb > 0) w.push('Barite raises the volume by ' + UF('volume', added, 1) + '. Make room in the pits. ' + SOLIDS_NOTE);
+  w.push('The strokes start when kill mud enters the drill pipe. Add the strokes to fill the surface lines from the pump.');
+  const sched = []; if (vertical && onBottom) { const step = 100 * Math.max(1, Math.ceil(bitStk / 6000)); for (let s = 0; s < bitStk; s += step) sched.push([s, ICP - (ICP - FCP) * s / bitStk]); sched.push([bitStk, FCP]); }
+  const min = (n) => (pos(i.spm) ? n / i.spm : null);
+  return result([], w, { type: 'kill.waitWeight', safety: KILL_SAFETY, r: { MW: i.MW, TVD: i.TVD, SIDPP: i.SIDPP, SICP: i.SICP, SCR: i.SCR, KMW_exact: exact, KMW, ICP, FCP, MAASP: maasp, MAASP_kill: maaspKill, shoeTVD: shoe ? i.shoeTVD : null, shoeFG: shoe ? i.shoeFG : null, bitStrokes: bitStk, annStrokes: annStk, totalStrokes: bitStk + annStk, bitMin: min(bitStk), annMin: min(annStk), stringCap: i.stringCap, annVol: i.annVol, vstk: i.vstk, drop100: vertical && onBottom && bitStk > 0 ? (ICP - FCP) / bitStk * 100 : null, volume: vol, lbPerBbl: per, barite_lb: lb, added_bbl: added, sg, vertical, onBottom, kick, schedule: sched } });
 }
 function displacementOp(i) {
   const e = [];
@@ -1467,6 +1523,6 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

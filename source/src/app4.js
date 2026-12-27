@@ -77,20 +77,21 @@ function stringFrom(c) {
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
 }
+const pumpSpec = (p) => (p.mode === 'direct' ? { mode: 'direct', output: num(p.output) } : { mode: p.mode === 'duplex' ? 'duplex' : 'calc', liner: num(p.liner), rod: num(p.rod), stroke: num(p.stroke), eff: num(p.eff) });
 function compute(opts) {
   opts = opts || {};
   const w = W(), pump = w.pump;
-  const usePump = (pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) });
+  const usePump = pumpSpec(pump);
   const input = { holes: w.holes.map(holeFrom), string: w.string.map(stringFrom), tjOn: !!w.tjOn, spm: num(w.spm),
     pump: opts.ignorePump ? { mode: 'direct', output: 1 } : usePump };
   if (w.surface.mode === 'direct') input.surfaceVolume = num(w.surface.volume);
-  else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), level: num(p.level) }));
+  else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), D: num(p.D), shape: p.shape, level: num(p.level) }));
   const res = DF.wellVolumes(input);
   if (res.ok) {
     if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
-    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
+    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
     if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);
@@ -140,6 +141,7 @@ function stringCard() {
 }
 function pumpCheckHTML() {
   const w = W(), p = w.pump;
+  if (p.mode === 'duplex') { const d = DF.pumpOutput(pumpSpec(p)); return d.ok ? '<div class="res"><span>Duplex 100% output</span><b>' + U('pumpout', d.v100, 4) + '</b></div><div class="res"><span>At ' + fmt(num(p.eff), 1) + ' % efficiency</span><b>' + U('pumpout', d.vstk, 5) + '</b></div>' : ''; }
   if (p.mode !== 'calc') return '';
   const liner = num(p.liner), stroke = num(p.stroke), eff = num(p.eff);
   if (!(liner > 0 && stroke > 0)) return '';
@@ -156,7 +158,7 @@ function pumpCheckHTML() {
   return h;
 }
 /* flow rate box: another way to type the pump rate. Only strokes per minute are stored. */
-function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput({ mode: 'calc', liner: num(p.liner), stroke: num(p.stroke), eff: num(p.eff) }), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
+function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput(pumpSpec(p)), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
 /* a flow rate that was typed is kept (well.flowTyped): when the pump output changes, the strokes are worked out again */
 function keepFlow() { const w = W(), v = stroke(), g = num(w.flowTyped); if (v && g > 0) w.spm = String(parseFloat((g / 42 / v).toPrecision(9))); }
 function wellFlow() { const v = stroke(), n = num(W().spm); return v && n > 0 ? String(v * 42 * n) : ''; }
@@ -165,18 +167,19 @@ const spmText = () => { const n = num(W().spm); return Number.isFinite(n) && Str
 function flowNote() { return stroke() && W().flowTyped ? 'The flow rate you typed is kept. If the pump output changes, the strokes are calculated again. Hydraulics and ECD uses this flow rate.' : stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
 function pumpCard() {
   const w = W(), p = w.pump;
-  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
+  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Triplex</span><span class="' + (p.mode === 'duplex' ? 'on' : '') + '" data-wact="pumpmode" data-m="duplex" role="button" tabindex="0">Duplex</span></div>';
   const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
-    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
+    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + (p.mode === 'duplex' ? inp('pump.rod', p.rod || '', 'Rod OD, ' + uL('dia'), { q: 'dia', badge: badge('F') }) : '') + '</div>' + (p.mode === 'duplex' ? '<div class="cap">Double-acting duplex pump. One stroke is one full cycle, forward and back. Duplex pumps usually reach about 85 to 90 % efficiency.</div>' : '') + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
   return '<div class="card"><h2>Pump and rate</h2>' + mode + body + '<div class="two">' + inp('spm', spmText(), 'Pump rate, strokes per minute', { badge: badge('F') }) +
     '<div class="fld"><label class="lab" for="wFlow">Flow rate, ' + uL('flow') + ' ' + badge('F') + '</label><div class="row"><input class="inp" id="wFlow" data-wflow="1" data-q="flow" inputmode="decimal" autocomplete="off" value="' + esc(flowText()) + '" placeholder="' + eg('flow', 400) + '"></div></div></div><div class="cap" id="wFlowNote">' + flowNote() + '</div></div>';
 }
+const SHAPES = [['rect', 'Rectangular pit'], ['vert', 'Round tank, standing'], ['horiz', 'Round tank, lying (flat ends)']];
 function surfaceCard() {
   const w = W(), s = w.surface;
-  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Rectangular pits</span></div>';
+  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Pits and tanks</span></div>';
   let body;
   if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, ' + uL('volume'), { q: 'volume', badge: badge('F') });
-  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
+  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div>' + sel('wopt', 'surface.pits.' + i + '.shape', SHAPES.map((q) => '<option value="' + q[0] + '"' + ((p.shape || 'rect') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>').join(''), 'Shape') + '<div class="two">' + (p.shape === 'vert' ? '' : inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' })) + (p.shape ? inp('surface.pits.' + i + '.D', p.D || '', 'Diameter, ' + uL('length'), { q: 'length' }) : inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' })) + (p.shape === 'horiz' ? '' : inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' })) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
   return '<div class="card"><h2>Surface system</h2><div class="note">Surface volume is kept apart from the hole. It is added only to the total circulating volume.</div>' + mode + body + '</div>';
 }
 function settingsCard() {
@@ -365,6 +368,7 @@ function onChange(ev) {
   }
   if (t.dataset.wopt !== undefined) {
     const path = t.dataset.wopt; setPath(path, t.value);
+    const pit = /^surface\.pits\.(\d+)\.shape$/.exec(path); if (pit && t.value === 'rect') delete W().surface.pits[Number(pit[1])].shape; /* as saved by older versions */
     const m = /^(holes|string)\.(\d+)\.(type|kind)$/.exec(path);
     if (m) { const row = W()[m[1]][Number(m[2])]; row.sel = ''; row.id = ''; if (m[1] === 'string') { row.od = ''; row.wt = undefined; } else dropShoe(W()); }
     touch(); A.render();

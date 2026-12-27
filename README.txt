@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.16.0
+DRILLING FLUIDS APP, version 0.17.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,14 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.17.0 (kill sheet, duplex pump, round tanks)
+- New tool under Other tools: Kill sheet, Wait and Weight method. Kill mud weight (rounded up to 0.1 ppg), initial and final circulating pressure, highest casing pressure, strokes, a pressure table for every 100 strokes, and the barite needed.
+- The pressure table is shown only for a vertical well with the bit on bottom.
+- The kill sheet does not replace the rig's approved kill sheet or the well-control procedure.
+- Well and volumes: duplex pump output from liner, rod, stroke and efficiency.
+- Well and volumes: round tanks, standing or lying, beside rectangular pits.
+- Older calculations and saved jobs are not changed.
 
 CHANGES IN 0.16.0 (graphs, share, Learn why)
 - Mud Test has a new page, Graphs: the viscometer curve of a Mud Test beside another one, and trends of mud weight, PV, YP, 10 min gel, fluid loss, low-gravity solids and MBT.

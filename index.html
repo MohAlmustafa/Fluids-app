@@ -629,7 +629,7 @@ function solidsOilBased(i) {
 
 
 /* ---------- Version 2: well volumes, pump, circulation, displacement ---------- */
-const K1029 = 1029.4, PUMP_K = 4117.66, FT3_PER_BBL = 5.6146;
+const K1029 = 1029.4, PUMP_K = 4117.66, DUPLEX_K = 6176.5, FT3_PER_BBL = 5.6146;
 const PIPE = (typeof PIPE_TABLES !== 'undefined') ? PIPE_TABLES : require('./pipes.js');
 const finite = (x) => typeof x === 'number' && isFinite(x);
 function pumpOutput(p) {
@@ -639,7 +639,11 @@ function pumpOutput(p) {
     return { ok: true, vstk: p.output, source: 'entered output (taken as final, efficiency already included)' };
   }
   if (!pos(p.liner) || !pos(p.stroke)) return { ok: false, errors: ['Enter the liner ID and stroke length.'] };
+  if (p.mode === 'duplex' && !pos(p.rod)) return { ok: false, errors: ['Enter the rod diameter of the duplex pump.'] };
+  if (p.mode === 'duplex' && p.rod >= p.liner) return { ok: false, errors: ['The rod must be smaller than the liner.'] };
   if (!(p.eff > 0 && p.eff <= 100)) return { ok: false, errors: ['Pump efficiency must be above 0 and not above 100 %.'] };
+  /* duplex, double acting: both sides of two pistons, one stroke = forward and back */
+  if (p.mode === 'duplex') { const d100 = (2 * p.liner * p.liner - p.rod * p.rod) * p.stroke / DUPLEX_K; return { ok: true, vstk: d100 * p.eff / 100, v100: d100, source: 'calculated, duplex, ' + p.eff + ' % efficiency' }; }
   const v100 = p.liner * p.liner * p.stroke / PUMP_K;
   return { ok: true, vstk: v100 * p.eff / 100, v100, source: 'calculated, triplex, ' + p.eff + ' % efficiency' };
 }
@@ -658,8 +662,16 @@ function pumpTable7aCheck(liner, stroke, eff) {
   }
   return result([], w, { type: 'pump.table7a', r: { liner, stroke, eff: effOk ? eff : null, v100, v100ManualDiv, vstk, isStroke95Flag, v100_925, pctDiff925 } });
 }
+/* round tank: D and L in ft, level in inches from the bottom. Lying tanks have flat ends. */
+function roundTank(p) {
+  if (!pos(p.D) || !finite(p.level) || p.level < 0) return 0;
+  const r = p.D / 2, h = p.level / 12;
+  if (p.shape === 'vert') return Math.PI * r * r * h / FT3_PER_BBL;
+  if (!pos(p.L)) return 0; const y = Math.min(h, p.D);
+  return p.L * (r * r * Math.acos(Math.max(-1, Math.min(1, (r - y) / r))) - (r - y) * Math.sqrt(Math.max(0, 2 * r * y - y * y))) / FT3_PER_BBL;
+}
 function pitVolume(pits) {
-  return (pits || []).reduce((s, p) => s + (pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
+  return (pits || []).reduce((s, p) => s + (p.shape === 'vert' || p.shape === 'horiz' ? roundTank(p) : pos(p.L) && pos(p.W) && finite(p.level) && p.level >= 0 ? p.L * p.W * (p.level / 12) / FT3_PER_BBL : 0), 0);
 }
 function stringProps(c, tjOn) {
   const cap0 = c.id * c.id / K1029, plainDisp = (c.od * c.od - c.id * c.id) / K1029;
@@ -740,7 +752,7 @@ function wellVolumes(i) {
   if (hwdp || i.tjOn) notes.push('Residual in the cross-check: ' + (Math.abs(residual) < 0.05 ? 'closes to ' + UF('volume', 0, 1) + '.' : 'not zero. Heavy-weight pipe printed displacement includes tool joints and does not follow from OD and ID.'));
   if (!i.tjOn) w.push('Tool-joint correction: OFF, plain pipe. Capacity, displacement and annular volume are body-only values.');
   else w.push('Tool-joint correction: ON, includes tool joints for the drill pipe components with connection data.');
-  if (i.pump && i.pump.mode === 'calc' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
+  if (i.pump && i.pump.mode !== 'direct' && i.pump.eff >= 100) w.push('Pump efficiency of 100 % is rarely achieved. Confirm it.');
   if (i.pump && i.pump.mode === 'calc') {
     const t7 = pumpTable7aCheck(i.pump.liner, i.pump.stroke, i.pump.eff);
     if (t7.ok && t7.warnings.length) w.push(...t7.warnings);
@@ -755,6 +767,50 @@ function wellVolumes(i) {
 }
 function annulusVolume(segments, a, b) {
   return segments.reduce((s, x) => { const lo = Math.max(a, x.from), hi = Math.min(b, x.to); return s + (hi > lo ? x.annCap * (hi - lo) : 0); }, 0);
+}
+/* Kill sheet, Wait and Weight, bit on bottom. The kill mud weight is rounded up to 0.1 ppg. */
+const KILL_SAFETY = "Engineering calculation for review, not an approved procedure. It does not replace the rig's approved kill sheet or the well-control procedure.";
+function killSheet(i) {
+  const e = [], w = [], nn = (v) => finite(v) && v >= 0;
+  if (!pos(i.MW)) e.push('Enter the current mud weight.'); if (!pos(i.TVD)) e.push('Enter the TVD.');
+  if (!nn(i.SIDPP)) e.push('Enter the shut-in drill pipe pressure.'); if (!nn(i.SICP)) e.push('Enter the shut-in casing pressure.');
+  if (!pos(i.SCR)) e.push('Enter the slow pump pressure.');
+  if (!pos(i.stringCap) || !pos(i.annVol)) e.push('Fill in Well and volumes: hole intervals and drill string.');
+  else if (!pos(i.vstk)) e.push('Enter the pump output on Well and volumes.');
+  if (pos(i.TVD) && pos(i.TD) && i.TVD > i.TD + 0.5) e.push('The TVD is deeper than the measured depth. Check the depths.');
+  if (pos(i.shoeTVD) && pos(i.TVD) && i.shoeTVD > i.TVD + 0.5) e.push('The casing shoe is deeper than the TVD. Check the depths.');
+  if (e.length) return result(e, w);
+  const exact = i.MW + i.SIDPP / (0.052 * i.TVD), KMW = i.SIDPP > 0 ? Math.ceil(exact * 10 - 1e-6) / 10 : i.MW;
+  const sg = pos(i.sg) ? i.sg : 4.2, rho = sg * C.PPG_PER_SG;
+  if (KMW >= rho) return result(['The kill mud weight (' + UF('density', KMW, 1) + ') is above the density of the weighting material. Check the pressures and the TVD.'], w);
+  const ICP = i.SCR + i.SIDPP, FCP = i.SCR * KMW / i.MW, bitStk = Math.round(i.stringCap / i.vstk), annStk = Math.round(i.annVol / i.vstk);
+  const vertical = i.TD - i.TVD <= 0.01 * i.TD, onBottom = Math.abs(i.bit - i.TD) < 1;
+  const shoe = pos(i.shoeTVD) && pos(i.shoeFG), maasp = shoe ? 0.052 * (i.shoeFG - i.MW) * i.shoeTVD : null, maaspKill = shoe ? 0.052 * (i.shoeFG - KMW) * i.shoeTVD : null;
+  if (shoe && KMW >= i.shoeFG) w.push('STOP. The kill mud weight (' + UF('density', KMW, 1) + ') is at or above the fracture gradient at the shoe (' + UF('density', i.shoeFG, 2) + '). The shoe can break down with this mud. Get the responsible well-control person before you pump.');
+  if (shoe && i.SICP >= maasp) w.push('STOP. The shut-in casing pressure (' + UF('pressure', i.SICP, 0) + ') is at or above the highest casing pressure (' + UF('pressure', Math.max(0, maasp), 0) + '). The shoe can break down. Get the responsible well-control person now.');
+  if (!onBottom) w.push('The bit is not on bottom. This sheet is for a kill with the bit on bottom, so the pressure table is not shown.');
+  if (!vertical) w.push('Deviated well: the pressure table is not shown, because the straight-line pressure drop is right only for a vertical well. Use the approved deviated-well kill sheet.');
+  if (!shoe) w.push('Highest casing pressure is not shown: enter the shoe TVD and the shoe fracture gradient.');
+  if (i.SIDPP === 0) w.push('With no drill pipe pressure the current mud already balances the zone. If there is a float in the string, the gauge can read zero: find the true pressure first.');
+  if (i.SICP < i.SIDPP) w.push('The casing pressure is lower than the drill pipe pressure. That is unusual: check the gauges and read them again after the pressures settle.');
+  /* kick height and gradient: vertical, on bottom, from the annulus just above the bit */
+  let kick = null;
+  if (pos(i.gain) && vertical && onBottom) {
+    let left = i.gain, h = 0; (i.segments || []).slice().sort((a, b) => b.to - a.to).forEach((s) => { const L = Math.min(s.to - s.from, left / s.annCap); h += L; left -= L * s.annCap; });
+    if (left > 1e-6) w.push('The pit gain is larger than the annulus. Check the pit gain.');
+    else { const g = 0.052 * i.MW - (i.SICP - i.SIDPP) / h;
+      if (g < 0 || i.SICP < i.SIDPP) w.push('The two shut-in pressures and the pit gain do not fit together, so the type of kick is not estimated. Check the gauges and the pit gain.');
+      else kick = { height_ft: h, gradient: g, kind: g < 0.2 ? 'gas' : g < 0.4 ? 'mix' : 'water' }; }
+  }
+  if (kick) w.push('The type of kick is only a rough estimate. Treat every kick as gas until it is proven.');
+  const surf = nn(i.surface) ? i.surface : 0, vol = surf + i.stringCap + i.annVol + (nn(i.below) ? i.below : 0);
+  if (!(surf > 0)) w.push('No surface mud volume entered: the barite is only for the mud in the hole.');
+  const per = KMW > i.MW ? C.GAL_PER_BBL * rho * (KMW - i.MW) / (rho - KMW) : 0, lb = per * vol, added = lb / (C.GAL_PER_BBL * rho);
+  if (lb > 0) w.push('Barite raises the volume by ' + UF('volume', added, 1) + '. Make room in the pits. ' + SOLIDS_NOTE);
+  w.push('The strokes start when kill mud enters the drill pipe. Add the strokes to fill the surface lines from the pump.');
+  const sched = []; if (vertical && onBottom) { const step = 100 * Math.max(1, Math.ceil(bitStk / 6000)); for (let s = 0; s < bitStk; s += step) sched.push([s, ICP - (ICP - FCP) * s / bitStk]); sched.push([bitStk, FCP]); }
+  const min = (n) => (pos(i.spm) ? n / i.spm : null);
+  return result([], w, { type: 'kill.waitWeight', safety: KILL_SAFETY, r: { MW: i.MW, TVD: i.TVD, SIDPP: i.SIDPP, SICP: i.SICP, SCR: i.SCR, KMW_exact: exact, KMW, ICP, FCP, MAASP: maasp, MAASP_kill: maaspKill, shoeTVD: shoe ? i.shoeTVD : null, shoeFG: shoe ? i.shoeFG : null, bitStrokes: bitStk, annStrokes: annStk, totalStrokes: bitStk + annStk, bitMin: min(bitStk), annMin: min(annStk), stringCap: i.stringCap, annVol: i.annVol, vstk: i.vstk, drop100: vertical && onBottom && bitStk > 0 ? (ICP - FCP) / bitStk * 100 : null, volume: vol, lbPerBbl: per, barite_lb: lb, added_bbl: added, sg, vertical, onBottom, kick, schedule: sched } });
 }
 function displacementOp(i) {
   const e = [];
@@ -1740,7 +1796,7 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
-  parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1748,7 +1804,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.17.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2321,6 +2377,7 @@ function isStale(rec) {
     if ((rec.stuckSnapshot || rec.lossSnapshot) && 'mw' in L && !('toolMw' in L)) L = /force|soakPill|squeeze/.test(rec.type) ? { toolMw: L.mw } : rec.type === 'loss.zone' ? Object.assign({ toolMw: L.mw }, L) : {}; /* saved by 0.9.0 to 0.10.0: keep only what the tool uses */
     if (JSON.stringify(L) !== JSON.stringify(window.DFA.linked(L))) return true;
   } /* values taken from the Mud Test and Well (0.9.0) */
+  if (rec.killSnapshot) return window.DFA.killStale(rec);
   if (rec.lossSnapshot) return window.DFA.lossStale(rec);
   if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
@@ -2525,20 +2582,21 @@ function stringFrom(c) {
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
 }
+const pumpSpec = (p) => (p.mode === 'direct' ? { mode: 'direct', output: num(p.output) } : { mode: p.mode === 'duplex' ? 'duplex' : 'calc', liner: num(p.liner), rod: num(p.rod), stroke: num(p.stroke), eff: num(p.eff) });
 function compute(opts) {
   opts = opts || {};
   const w = W(), pump = w.pump;
-  const usePump = (pump.mode === 'direct' ? { mode: 'direct', output: num(pump.output) } : { mode: 'calc', liner: num(pump.liner), stroke: num(pump.stroke), eff: num(pump.eff) });
+  const usePump = pumpSpec(pump);
   const input = { holes: w.holes.map(holeFrom), string: w.string.map(stringFrom), tjOn: !!w.tjOn, spm: num(w.spm),
     pump: opts.ignorePump ? { mode: 'direct', output: 1 } : usePump };
   if (w.surface.mode === 'direct') input.surfaceVolume = num(w.surface.volume);
-  else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), level: num(p.level) }));
+  else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), D: num(p.D), shape: p.shape, level: num(p.level) }));
   const res = DF.wellVolumes(input);
   if (res.ok) {
     if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
-    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
+    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
     if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);
@@ -2588,6 +2646,7 @@ function stringCard() {
 }
 function pumpCheckHTML() {
   const w = W(), p = w.pump;
+  if (p.mode === 'duplex') { const d = DF.pumpOutput(pumpSpec(p)); return d.ok ? '<div class="res"><span>Duplex 100% output</span><b>' + U('pumpout', d.v100, 4) + '</b></div><div class="res"><span>At ' + fmt(num(p.eff), 1) + ' % efficiency</span><b>' + U('pumpout', d.vstk, 5) + '</b></div>' : ''; }
   if (p.mode !== 'calc') return '';
   const liner = num(p.liner), stroke = num(p.stroke), eff = num(p.eff);
   if (!(liner > 0 && stroke > 0)) return '';
@@ -2604,7 +2663,7 @@ function pumpCheckHTML() {
   return h;
 }
 /* flow rate box: another way to type the pump rate. Only strokes per minute are stored. */
-function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput({ mode: 'calc', liner: num(p.liner), stroke: num(p.stroke), eff: num(p.eff) }), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
+function stroke() { const p = W().pump, r = p.mode === 'direct' ? null : DF.pumpOutput(pumpSpec(p)), v = r ? r.vstk : num(p.output); return Number.isFinite(v) && v > 0 ? v : undefined; }
 /* a flow rate that was typed is kept (well.flowTyped): when the pump output changes, the strokes are worked out again */
 function keepFlow() { const w = W(), v = stroke(), g = num(w.flowTyped); if (v && g > 0) w.spm = String(parseFloat((g / 42 / v).toPrecision(9))); }
 function wellFlow() { const v = stroke(), n = num(W().spm); return v && n > 0 ? String(v * 42 * n) : ''; }
@@ -2613,18 +2672,19 @@ const spmText = () => { const n = num(W().spm); return Number.isFinite(n) && Str
 function flowNote() { return stroke() && W().flowTyped ? 'The flow rate you typed is kept. If the pump output changes, the strokes are calculated again. Hydraulics and ECD uses this flow rate.' : stroke() ? 'Type the strokes or the flow rate; the other one is calculated. Hydraulics and ECD uses this flow rate.' : 'Enter the pump output first, then the flow rate can be used.'; }
 function pumpCard() {
   const w = W(), p = w.pump;
-  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Calculate (triplex)</span></div>';
+  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (p.mode === 'direct' ? 'on' : '') + '" data-wact="pumpmode" data-m="direct" role="button" tabindex="0">Output per stroke</span><span class="' + (p.mode === 'calc' ? 'on' : '') + '" data-wact="pumpmode" data-m="calc" role="button" tabindex="0">Triplex</span><span class="' + (p.mode === 'duplex' ? 'on' : '') + '" data-wact="pumpmode" data-m="duplex" role="button" tabindex="0">Duplex</span></div>';
   const body = p.mode === 'direct' ? inp('pump.output', p.output, 'Pump output, ' + uL('pumpout'), { q: 'pumpout', badge: badge('TYPICAL') }) + '<div class="cap">' + raw('pumpout', 0.1194) + ' ' + uL('pumpout') + ' is your reference output at 96.5 % efficiency. Replace it with the measured output of this pump.</div>'
-    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + '</div>' + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
+    : '<div class="two">' + inp('pump.liner', p.liner, 'Liner ID, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + inp('pump.stroke', p.stroke, 'Stroke length, ' + uL('dia'), { q: 'dia', badge: badge('F') }) + (p.mode === 'duplex' ? inp('pump.rod', p.rod || '', 'Rod OD, ' + uL('dia'), { q: 'dia', badge: badge('F') }) : '') + '</div>' + (p.mode === 'duplex' ? '<div class="cap">Double-acting duplex pump. One stroke is one full cycle, forward and back. Duplex pumps usually reach about 85 to 90 % efficiency.</div>' : '') + inp('pump.eff', p.eff, 'Volumetric efficiency, %', { badge: badge('STANDARD') }) + '<div id="pumpCheck">' + pumpCheckHTML() + '</div>';
   return '<div class="card"><h2>Pump and rate</h2>' + mode + body + '<div class="two">' + inp('spm', spmText(), 'Pump rate, strokes per minute', { badge: badge('F') }) +
     '<div class="fld"><label class="lab" for="wFlow">Flow rate, ' + uL('flow') + ' ' + badge('F') + '</label><div class="row"><input class="inp" id="wFlow" data-wflow="1" data-q="flow" inputmode="decimal" autocomplete="off" value="' + esc(flowText()) + '" placeholder="' + eg('flow', 400) + '"></div></div></div><div class="cap" id="wFlowNote">' + flowNote() + '</div></div>';
 }
+const SHAPES = [['rect', 'Rectangular pit'], ['vert', 'Round tank, standing'], ['horiz', 'Round tank, lying (flat ends)']];
 function surfaceCard() {
   const w = W(), s = w.surface;
-  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Rectangular pits</span></div>';
+  const mode = '<div class="seg" style="align-self:flex-start"><span class="' + (s.mode === 'direct' ? 'on' : '') + '" data-wact="surfmode" data-m="direct" role="button" tabindex="0">Enter volume</span><span class="' + (s.mode === 'pits' ? 'on' : '') + '" data-wact="surfmode" data-m="pits" role="button" tabindex="0">Pits and tanks</span></div>';
   let body;
   if (s.mode === 'direct') body = inp('surface.volume', s.volume, 'Surface system volume, ' + uL('volume'), { q: 'volume', badge: badge('F') });
-  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div><div class="two">' + inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' }) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
+  else body = s.pits.map((p, i) => '<div class="rowbox"><div class="rowhead"><b>Pit ' + (i + 1) + '</b><button class="btn btn-2 sm" data-wact="delpit" data-i="' + i + '">Remove</button></div>' + sel('wopt', 'surface.pits.' + i + '.shape', SHAPES.map((q) => '<option value="' + q[0] + '"' + ((p.shape || 'rect') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>').join(''), 'Shape') + '<div class="two">' + (p.shape === 'vert' ? '' : inp('surface.pits.' + i + '.L', p.L, 'Length, ' + uL('length'), { q: 'length' })) + (p.shape ? inp('surface.pits.' + i + '.D', p.D || '', 'Diameter, ' + uL('length'), { q: 'length' }) : inp('surface.pits.' + i + '.W', p.W, 'Width, ' + uL('length'), { q: 'length' })) + (p.shape === 'horiz' ? '' : inp('surface.pits.' + i + '.H', p.H, 'Height, ' + uL('length'), { q: 'length' })) + inp('surface.pits.' + i + '.level', p.level, 'Mud level, ' + uL('dia'), { q: 'dia' }) + '</div></div>').join('') + '<div class="btns"><button class="btn btn-2" data-wact="addpit">Add pit</button></div>';
   return '<div class="card"><h2>Surface system</h2><div class="note">Surface volume is kept apart from the hole. It is added only to the total circulating volume.</div>' + mode + body + '</div>';
 }
 function settingsCard() {
@@ -2813,6 +2873,7 @@ function onChange(ev) {
   }
   if (t.dataset.wopt !== undefined) {
     const path = t.dataset.wopt; setPath(path, t.value);
+    const pit = /^surface\.pits\.(\d+)\.shape$/.exec(path); if (pit && t.value === 'rect') delete W().surface.pits[Number(pit[1])].shape; /* as saved by older versions */
     const m = /^(holes|string)\.(\d+)\.(type|kind)$/.exec(path);
     if (m) { const row = W()[m[1]][Number(m[2])]; row.sel = ''; row.id = ''; if (m[1] === 'string') { row.od = ''; row.wt = undefined; } else dropShoe(W()); }
     touch(); A.render();
@@ -4877,6 +4938,79 @@ A.why = (t) => { const p = whyPage(String(t)); return p ? ' <button type="button
 A.whyData = { WHY, whyPage };
 })();
 
+/* Drilling Fluids App: UI part 16 (Kill sheet, Wait and Weight). Data in job.kill. */
+(function () {
+'use strict';
+const A = window.DFA;
+const { S, esc, fmt, parseNum, touch } = A;
+const { U, uL, show, store, eg, raw, workNote } = A.U;
+const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
+const num = (t) => { const n = parseNum(t); return Number.isFinite(n) ? n : undefined; };
+const DEF = { sidpp: '', sicp: '', gain: '', scr: '', spm: '', mw: '', tvd: '', stvd: '', fg: '', surf: '', sg: '4.2' };
+const D = () => Object.assign({}, DEF, S.job.kill);
+/* Blank boxes take the value already entered on another screen. */
+function auto() {
+  const w = A.wellForTools(), h = A.hydIn();
+  return { w, mw: num(A.toolMw().v), tvd: S.job.well ? num(S.job.well.tvd) : undefined, stvd: num(h.shoeTVD), fg: num((S.job.hyd || {}).shoeFG), surf: w && w.surfaceVolume > 0 ? w.surfaceVolume : undefined };
+}
+const pick = (k, a) => { const n = num(D()[k]); return n === undefined && String(D()[k]).trim() === '' ? a[k] : n; };
+function input() {
+  const d = D(), a = auto(), w = a.w;
+  return { MW: pick('mw', a), TVD: pick('tvd', a), shoeTVD: pick('stvd', a), shoeFG: pick('fg', a), surface: pick('surf', a), SIDPP: num(d.sidpp), SICP: num(d.sicp), gain: num(d.gain), SCR: num(d.scr), spm: num(d.spm), sg: num(d.sg),
+    TD: w ? w.TD : undefined, bit: w ? w.bitDepth : undefined, stringCap: w ? w.stringCapacity : undefined, annVol: w ? w.annularVolume : undefined, below: w ? w.belowBitVolume : undefined, vstk: w && !w.noPump ? w.vstk : undefined, segments: w ? w.segments.map((s) => ({ from: s.from, to: s.to, annCap: s.annCap })) : [] };
+}
+const active = () => ['sidpp', 'sicp', 'scr', 'gain'].some((k) => String(D()[k]).trim() !== '');
+function inp(k, label, o) {
+  const a = o.a; return '<div class="fld"><label class="lab">' + label + ' ' + badge(o.b || 'F') + '</label><input class="inp" data-ks="' + k + '"' + (o.q ? ' data-q="' + o.q + '"' : '') + ' value="' + esc(show(o.q, D()[k])) + '" inputmode="decimal" aria-label="' + esc(label) + '" placeholder="' + esc(a && a[k] !== undefined ? 'auto: ' + raw(o.q, parseFloat(a[k].toPrecision(6))) : o.ph || '') + '"></div>';
+}
+const P = (v) => U('pressure', v, 0), stk = (n, m) => fmt(n, 0) + ' stk' + (m == null ? '' : ' (' + fmt(m, 0) + ' min)');
+const KIND = { gas: 'probably gas', mix: 'oil, or gas with oil or water', water: 'probably water' };
+function rows(x) {
+  const o = [['Kill mud weight, rounded up', U('density', x.KMW, 1)], ['Kill mud weight before rounding', U('density', x.KMW_exact, 2)], ['Initial circulating pressure', P(x.ICP)], ['Final circulating pressure', P(x.FCP)]];
+  if (x.MAASP != null) o.push(['Highest casing pressure now (MAASP)', x.MAASP > 0 ? P(x.MAASP) : 'none, the mud is at the fracture gradient']);
+  if (x.MAASP_kill != null && x.KMW > x.MW) o.push(['MAASP with kill mud in the hole', x.MAASP_kill > 0 ? P(x.MAASP_kill) : 'none']);
+  o.push(['Strokes, surface to bit', stk(x.bitStrokes, x.bitMin)], ['Strokes, bit to surface', stk(x.annStrokes, x.annMin)], ['Strokes, total', stk(x.totalStrokes, x.bitMin == null ? null : x.bitMin + x.annMin)]);
+  if (x.drop100 != null) o.push(['Pressure drop for every 100 strokes', U('pressure', x.drop100, 1)]);
+  o.push(['Mud to weight up', U('volume', x.volume, 1)], ['Barite', U('mass', x.barite_lb, 0) + ' (' + fmt(x.barite_lb * 0.45359237 / 1000, 1) + ' MT)'], ['Barite per volume of mud', U('conc', x.lbPerBbl, 1)]);
+  if (x.kick) o.push(['Kick height, estimate', U('length', x.kick.height_ft, 0)], ['Kick gradient, estimate', U('gradient', x.kick.gradient, 3) + ' (' + KIND[x.kick.kind] + ')']);
+  return o;
+}
+const work = (x) => 'Kill mud = ' + fmt(x.MW, 2) + ' + ' + fmt(x.SIDPP, 0) + ' ÷ (0.052 × ' + fmt(x.TVD, 0) + ') = ' + fmt(x.KMW_exact, 3) + ', used: ' + fmt(x.KMW, 2) + ' ppg\nInitial pressure = ' + fmt(x.SCR, 0) + ' + ' + fmt(x.SIDPP, 0) + ' = ' + fmt(x.ICP, 0) + ' psi\nFinal pressure = ' + fmt(x.SCR, 0) + ' × ' + fmt(x.KMW, 2) + ' ÷ ' + fmt(x.MW, 2) + ' = ' + fmt(x.FCP, 0) + ' psi' +
+  (x.MAASP == null ? '' : '\nHighest casing pressure = (' + fmt(x.shoeFG, 2) + ' − ' + fmt(x.MW, 2) + ') × 0.052 × ' + fmt(x.shoeTVD, 0) + ' = ' + fmt(x.MAASP, 0) + ' psi') + '\nStrokes to bit = ' + fmt(x.stringCap, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.bitStrokes, 0) + '\nStrokes bit to surface = ' + fmt(x.annVol, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.annStrokes, 0) + (x.drop100 == null ? '' : '\nDrop per 100 strokes = (' + fmt(x.ICP, 0) + ' − ' + fmt(x.FCP, 0) + ') ÷ ' + fmt(x.bitStrokes / 100, 2) + ' = ' + fmt(x.drop100, 1) + ' psi') +
+  '\nBarite = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl × ' + fmt(x.volume, 1) + ' bbl = ' + fmt(x.barite_lb, 0) + ' lb';
+const source = () => A.mwSource(num(D().mw), 'this card');
+const box = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>';
+const safe = '<div class="safe"><span class="ic">i</span><span>For planning and checking only. It does not replace the rig\'s approved kill sheet or the well-control procedure.</span></div>';
+function result() {
+  if (!active()) return '';
+  const q = DF.killSheet(input()); if (!q.ok) return '<div class="card"><h2>Result</h2>' + q.errors.map(box).join('') + '</div>';
+  const x = q.r, src = source(), w = q.warnings.concat(src.warns), stop = w.filter((t) => /^STOP/.test(t));
+  return '<div class="card"><h2>Result</h2>' + stop.map(box).join('') + '<div class="big" style="font-size:22px;font-weight:700">Kill mud ' + U('density', x.KMW, 1) + '</div><div>' + rows(x).slice(1).map((r) => '<div class="res"><span>' + esc(r[0]) + '</span><span><b>' + esc(r[1]) + '</b></span></div>').join('') + '</div>' + (src.text ? '<div class="cap">' + esc(src.text) + '</div>' : '') + w.filter((t) => !/^STOP/.test(t)).map(box).join('') + (S.showWorking ? '<div class="wk">' + esc(workNote() + work(x)) + '</div>' : '') +
+    '<div class="btns"><button class="btn" data-ksact="save">Save to results</button>' + A.shareBtn('kill') + '<button class="btn btn-2" data-ksact="work">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>' + (S.notice && S.notice.screen === 'kill' ? '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>' : '') + '</div>' +
+    (x.schedule.length ? '<div class="card" id="killTable"><h2>Drill pipe pressure while pumping</h2><div class="note">Kill mud from surface to the bit, at the slow pump rate. After the bit, hold the final pressure until kill mud is back at surface.</div><div class="tbl-wrap"><table class="ref-tbl"><thead><tr><th>Strokes</th><th>Pressure</th></tr></thead><tbody>' + x.schedule.map((r) => '<tr><td>' + fmt(r[0], 0) + '</td><td>' + P(r[1]) + '</td></tr>').join('') + '</tbody></table></div></div>' : '');
+}
+function screen() {
+  const a = auto(), p = { q: 'pressure' }, f = (q, ph, b) => ({ q, a, ph, b });
+  return '<div class="col"><div class="card"><h2>Kill sheet</h2>' + safe + '<div class="note">Wait and Weight method, bit on bottom. SIDPP is the shut-in drill pipe pressure. SICP is the shut-in casing pressure. Read both after they settle.</div><div class="two">' +
+    inp('sidpp', 'SIDPP, ' + uL('pressure'), Object.assign({ ph: eg('pressure', 300) }, p)) + inp('sicp', 'SICP, ' + uL('pressure'), Object.assign({ ph: eg('pressure', 450) }, p)) + inp('scr', 'Slow pump, ' + uL('pressure'), Object.assign({ ph: eg('pressure', 500) }, p)) + inp('spm', 'At strokes/min', { ph: 'e.g. 30' }) + inp('gain', 'Pit gain, ' + uL('volume'), { q: 'volume', ph: 'optional' }) + inp('surf', 'Surface mud, ' + uL('volume'), f('volume', eg('volume', 400))) + '</div><div class="cap">Slow pump is the pressure measured before the kick, at the slow rate, with the current mud. Surface mud is the volume in the pits that will be weighted up.</div></div>' +
+    '<div class="card"><h2>From the other screens</h2><div class="note">Filled for you. Type a value only to change it here.</div><div class="two">' + inp('mw', 'Current MW, ' + uL('density'), f('density', eg('density', 12))) + inp('tvd', 'TVD, ' + uL('length'), f('length', eg('length', 10000))) + inp('stvd', 'Shoe TVD, ' + uL('length'), f('length', eg('length', 8000))) + inp('fg', 'Shoe FG, ' + uL('density'), f('density', eg('density', 14.5), 'USER')) + inp('sg', 'Barite SG', { b: 'TYPICAL' }) + '</div><div class="cap">FG is the fracture gradient, written as a mud weight. Volumes, depths and pump output come from Well and volumes. Use the pump that will do the kill.</div></div></div><div class="col" id="ksOut">' + result() + '</div>';
+}
+const NAME = { sidpp: ['Shut-in drill pipe pressure', 'pressure', 0], sicp: ['Shut-in casing pressure', 'pressure', 0], scr: ['Slow pump pressure', 'pressure', 0], spm: ['Slow pump rate, strokes per minute', null, 0], gain: ['Pit gain', 'volume', 1], surf: ['Surface mud volume', 'volume', 1], mw: ['Current mud weight', 'density', 2], tvd: ['TVD', 'length', 0], stvd: ['Casing shoe TVD', 'length', 0], fg: ['Shoe fracture gradient', 'density', 2], sg: ['Barite SG', null, 2] };
+function save() {
+  const i = input(), q = DF.killSheet(i); if (!q.ok) return; const x = q.r, a = auto(), inputs = {};
+  const add = (k, name, text, label) => { inputs['ks.' + k] = { id: 'ks.' + k, name, q: 'text', v: null, u: '', text, label, rev: 0 }; };
+  Object.keys(NAME).forEach((k) => { const f = NAME[k], v = pick(k, a); if (Number.isFinite(v)) add(k, f[0], f[1] ? U(f[1], v, f[2]) : fmt(v, f[2]), k === 'sg' ? 'TYPICAL' : k === 'fg' ? 'USER' : 'F'); });
+  add('string', 'Drill string volume', U('volume', x.stringCap, 1), 'C'); add('ann', 'Annular volume', U('volume', x.annVol, 1), 'C'); add('pump', 'Pump output', U('pumpout', x.vstk, 4), 'C');
+  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'kill', title: 'Kill sheet', type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'Wait and Weight' }, flaggedRows: [], results: x, display: { head: { big: U('density', x.KMW, 1), note: 'Kill mud weight' }, rows: rows(x).concat(x.schedule.map((r) => ['Drill pipe pressure at ' + fmt(r[0], 0) + ' stk', P(r[1])])) }, warnings: q.warnings.concat(source().warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, killSnapshot: JSON.parse(JSON.stringify(i)) });
+  const id = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = id; touch(); S.notice = { screen: 'kill', text: 'Saved to results as ' + id + '.' };
+}
+document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ks === undefined) return; S.job.kill = Object.assign(D(), { [t.dataset.ks]: store(t.dataset.q, t.value) }); S.notice = null; touch(); const e = document.getElementById('ksOut'); if (e) e.innerHTML = result(); });
+document.addEventListener('click', (ev) => { const t = ev.target.closest ? ev.target.closest('[data-ksact]') : null; if (!t) return; if (t.dataset.ksact === 'work') S.showWorking = !S.showWorking; else { save(); A.persist(); } A.render(); });
+/* STALE when any number that goes into the sheet has changed, also on another screen */
+A.killStale = (rec) => JSON.stringify(rec.killSnapshot) !== JSON.stringify(input());
+A.killScreen = screen; A.killInput = input; A.savers.kill = save;
+})();
+
 /* Drilling Fluids App: UI part 6 (Quick Reference tables & Oilfield Unit Converter). */
 (function () {
 'use strict';
@@ -5139,8 +5273,8 @@ const { S, FIELDS, store, esc, fmt, pad, entry, val, setValue, onInput, commit, 
 const C = DF.C, UN = A.U, { U, uL } = A.U;
 
 const NAV = [['job', 'Job setup', 'Job'], ['sample', 'Mud Test', 'Mud Test'], ['well', 'Well and volumes', 'Well'], ['hyd', 'Hydraulics and ECD', 'ECD'], ['solids', 'Solids analysis', 'Solids'], ['results', 'Results and export', 'Results']];
-const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes'], ['learn', 'Learning', 'Lessons with pictures, graphs, calculations and a quiz']];
-const TITLES = { tools: 'Other tools', learn: 'Learning', hole: 'Stuck pipe', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
+const TOOLS = [['mud', 'Mud math', 'Weight-up, dilution, mixing, brine, slug, OWR, pilot test, contamination'], ['hole', 'Stuck pipe', 'Likely cause, free point, pull needed, soak pill'], ['loss', 'Lost circulation', 'Loss rate, zone strength, LCM pill, plugs, squeeze limit'], ['kill', 'Kill sheet', 'Kill mud weight, pump pressures, strokes, barite'], ['ref', 'Reference & units', 'Unit converter, salt tables, pipe and casing sizes'], ['learn', 'Learning', 'Lessons with pictures, graphs, calculations and a quiz']];
+const TITLES = { tools: 'Other tools', learn: 'Learning', hole: 'Stuck pipe', kill: 'Kill sheet', loss: 'Lost circulation', job: 'Job setup', sample: 'Mud Test', well: 'Well and volumes', hyd: 'Hydraulics and ECD', mud: 'Mud math', solids: 'Solids analysis', ref: 'Reference & units', results: 'Results and export' };
 A.titles = TITLES;
 function applyTheme() {
   const pref = (S.prefs && S.prefs.theme) || 'light';
@@ -5160,7 +5294,7 @@ function backupChip() {
   return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
 }
 /* one line drawing per screen, 24 x 24 */
-const ICONS = { learn: 'M12 6C10 4 7 4 3 4.500V19c4-.5 7 0 9 2 2-2 5-2.500 9-2V4.500C17 4 14 4 12 6zM12 6v15', job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
+const ICONS = { kill: 'M4 9h16v6H4zM7 5v14M17 5v14M12 9V4M9 4h6M12 15v5', learn: 'M12 6C10 4 7 4 3 4.500V19c4-.5 7 0 9 2 2-2 5-2.500 9-2V4.500C17 4 14 4 12 6zM12 6v15', job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
   moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19' };
 const icon = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
 function shell(body) {
@@ -5393,7 +5527,7 @@ function resultsScreen() {
   const stale = calcs.filter((c) => A.isStale(c));
   const sel = calcs.find((c) => c.id === S.selCalc) || calcs[calcs.length - 1];
   const list = calcs.length ? '<div class="lst">' + calcs.slice().reverse().map((c) => { const st = A.isStale(c); return '<div class="li' + (sel && sel.id === c.id ? ' sel' : '') + '" data-act="selcalc" data-id="' + c.id + '" role="button" tabindex="0"><span><b>' + esc(c.title) + '</b><br><span class="cap">' + esc(new Date(c.t).toLocaleTimeString()) + (c.warnings && c.warnings.length ? ', ' + c.warnings.length + ' warning' + (c.warnings.length > 1 ? 's' : '') : '') + '</span></span><span class="st ' + (st ? 'st-old' : 'st-cur') + '">' + (st ? 'STALE' : 'CURRENT') + '</span></div>'; }).join('') + '</div>' : '<div class="note">No saved calculations yet. Use Save to results on any calculation.</div>';
-  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot && !c.hcSnapshot && !c.stuckSnapshot && !c.lossSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
+  let left = card('Calculations in this job', (stale.length ? warnBox(stale.length + ' calculation' + (stale.length > 1 ? 's' : '') + ' changed after being calculated. The result shown is a snapshot. Recompute to use the new values, or keep the snapshot.') + '<div class="btns">' + stale.filter((c) => !c.wellSnapshot && !c.hydSnapshot && !c.swabSnapshot && !c.hcSnapshot && !c.stuckSnapshot && !c.lossSnapshot && !c.killSnapshot).map((c) => '<button class="btn" data-act="recompute" data-id="' + c.id + '">Recompute ' + esc(c.title) + '</button>').join('') + '</div>' : '') + list) + diffCard();
   if (sel) {
     const st = A.isStale(sel);
     left += '<div class="card"' + (st ? ' style="opacity:.9"' : '') + '><h2>' + esc(sel.title) + (st ? ', snapshot ' + esc(new Date(sel.t).toLocaleTimeString()) : '') + '</h2><div>' +
@@ -5416,7 +5550,7 @@ function resultsScreen() {
 let shown = null;
 function render() {
   const keepScroll = S.screen === shown ? window.scrollY : 0; shown = S.screen; /* another screen starts at its top */
-  const body = { tools: toolsScreen, job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, learn: A.learnScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
+  const body = { tools: toolsScreen, job: jobScreen, sample: sampleScreen, well: A.wellScreen, hyd: A.hydScreen, hole: A.holeScreen, loss: A.lossScreen, kill: A.killScreen, learn: A.learnScreen, mud: mudScreen, solids: solidsScreen, ref: A.refScreen, results: resultsScreen }[S.screen]();
   $('#root').innerHTML = shell(body); window.scrollTo(0, keepScroll); { const on = $('.body > .pills .pill.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; } if (S.screen === 'well' && A.wellRefresh) A.wellRefresh(); if (S.screen === 'hyd' && A.hydRefresh) A.hydRefresh(); if (S.screen === 'learn') A.learnAfter();
 }
 function $(s) { return document.querySelector(s); }

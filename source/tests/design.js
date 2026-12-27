@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), path = require('path');
 const URL_ = 'file://' + path.resolve(__dirname, '../../index.html');
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('FAIL', n, x === undefined ? '' : String(x).slice(0, 500)); } };
-const SCREENS = ['job', 'sample', 'well', 'hyd', 'solids', 'results', 'tools', 'mud', 'hole', 'loss', 'ref', 'learn'];
+const SCREENS = ['job', 'sample', 'well', 'hyd', 'solids', 'results', 'tools', 'mud', 'hole', 'loss', 'kill', 'ref', 'learn'];
 /* smallest contrast of any text against the nearest filled background */
 const { CONTRAST } = require('./helper.js');
 (async () => {

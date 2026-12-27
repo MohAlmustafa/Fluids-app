@@ -310,6 +310,7 @@ function isStale(rec) {
     if ((rec.stuckSnapshot || rec.lossSnapshot) && 'mw' in L && !('toolMw' in L)) L = /force|soakPill|squeeze/.test(rec.type) ? { toolMw: L.mw } : rec.type === 'loss.zone' ? Object.assign({ toolMw: L.mw }, L) : {}; /* saved by 0.9.0 to 0.10.0: keep only what the tool uses */
     if (JSON.stringify(L) !== JSON.stringify(window.DFA.linked(L))) return true;
   } /* values taken from the Mud Test and Well (0.9.0) */
+  if (rec.killSnapshot) return window.DFA.killStale(rec);
   if (rec.lossSnapshot) return window.DFA.lossStale(rec);
   if (rec.stuckSnapshot) return window.DFA.stuckStale(rec);
   if (rec.hcSnapshot) return window.DFA.hcStale(rec);
