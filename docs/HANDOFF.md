@@ -1,13 +1,18 @@
-# Drilling Fluids App — Handoff (v0.17.0)
+# Drilling Fluids App — Handoff (v0.17.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.17.0** (0.16.0 is published; `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.17.1** (0.17.0 is published; `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.17.1 Crystallization point warning
+
+- `TCT_OTHER`, `tctOther()` and `tctWarn()` in `core.js`: published values from the user's corrected workbook, used for a warning only. The result still shows the salt table value. Used in `brineSalt` and `weightUpSalt`; the salt table in Reference marks the rows with a star.
+- Only KCl and NH4Cl: for NaCl and CaCl2 the table is within 2 deg F of the workbook or warmer on every row, so it is on the safe side.
 
 ## v0.17.0 Kill sheet, duplex pump, round tanks
 - The user saw the inputs, formulas and a worked example and agreed (27 Dec 2026). Those numbers are the first check in `tests/kill.js`. Do not change the method without the user.
@@ -139,7 +144,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.17.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.17.1 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   _headers, .nojekyll
@@ -158,7 +163,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.17.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.17.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.17.0
+DRILLING FLUIDS APP, version 0.17.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.17.1 (crystallization point warning)
+- KCl from about 19 to 23 % and NH4Cl from 13 to 24 %: a warning tells when another published table gives a warmer crystallization point, or when the salt table has no value. It shows in the Brine tool and in weighting up with salt.
+- The salt table in Reference marks these rows with a star.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.17.0 (kill sheet, duplex pump, round tanks)
 - New tool under Other tools: Kill sheet, Wait and Weight method. Kill mud weight (rounded up to 0.1 ppg), initial and final circulating pressure, highest casing pressure, strokes, a pressure table for every 100 strokes, and the barite needed.

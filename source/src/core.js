@@ -186,6 +186,20 @@ function supplementWarn(info, pct, tct, limit, w) {
   if (tct == null) w.push('No crystallization point is available for ' + info.name.toLowerCase() + '. Get it from the supplier certificate or a lab test.');
   else w.push('The crystallization point is a TYPICAL value' + (limit ? ' and an upper limit' : '') + '. ' + (info.tctRange ? 'At ' + UF('density', info.tctRange[0], 1) + ' published values run from about ' + UF('temp', info.tctRange[1], 0) + ' to ' + UF('temp', info.tctRange[2], 0) + '. ' : '') + 'Confirm it with the supplier certificate or a lab test (API RP 13J) before any cold exposure.');
 }
+/* Published crystallization points that are warmer than the built-in table, or that fill its empty rows: [% w/w, deg F]. Used for a warning only, never for a result. */
+const TCT_OTHER = { KCl: [[19, 13.5], [20, 24.8], [21, 32], [22, 39.2], [23, 46.4], [24, 55.4]],
+  NH4Cl: [[13, 14.5], [14, 12.9], [15, 11.3], [16, 10.4], [17, 9.5], [18, 8.6], [19, 7.6], [20, 9.3], [21, 17.2], [22, 25], [23, 33], [24, 42.8]] };
+/* The other value, when it is more than 2 deg F warmer than the table or the table has none; otherwise null. */
+function tctOther(salt, pct, tct) {
+  const t = TCT_OTHER[salt]; if (!t || pct < t[0][0] || pct > t[t.length - 1][0] + 1e-9) return null;
+  let k = 0; while (k < t.length - 2 && pct > t[k + 1][0]) k++;
+  const F = t[k][1] + (pct - t[k][0]) / (t[k + 1][0] - t[k][0]) * (t[k + 1][1] - t[k][1]);
+  return tct == null || F - tct > 2 ? F : null;
+}
+function tctWarn(salt, pct, tct, w) {
+  const F = tctOther(salt, pct, tct); if (F == null) return;
+  w.push('Crystallization point: ' + (tct == null ? 'the salt table has no value at this strength. Another published table gives about ' + UF('temp', F, 0) + '. Plan with this value' : 'published values differ at this strength. The salt table gives ' + UF('temp', tct, 0) + ', another published table gives about ' + UF('temp', F, 0) + '. Plan with the warmer value') + ' and confirm it with a lab test (API RP 13J) before any cold exposure.');
+}
 function saltCheck(salt, e) {
   const info = saltInfo(salt);
   if (!info) e.push('Unknown salt.');
@@ -219,6 +233,7 @@ function brineSalt(i) {
   if (i.temp_F != null && Math.abs(i.temp_F - 68) > 5) w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
   supplementWarn(info, r[0], r[7], r[9] > 0, w);
+  tctWarn(salt, r[0], r[7], w);
   w.push('Density is not additive in volume: quantities come from the table, not from adding salt and water volumes.');
   return result(e, w, { type: 'brine.' + salt, salt, interpolated: hit.interpolated, safety: SAFETY, r: {
     weightPct: r[0], density_kgL: r[1], density_ppg_table: r[2], anion_mgL: r[3], cation_mgL: r[4], chloride_mgL: anionName(salt) === 'Chloride' ? r[3] : null,
@@ -257,6 +272,7 @@ function weightUpSalt(i) {
   w.push('The table is at 20 °C (68 °F). Density changes with temperature.');
   if (info.note) w.push(info.note);
   supplementWarn(info, b[0], b[7], b[9] > 0, w);
+  tctWarn(salt, b[0], b[7], w);
   return result(e, w, { type: 'weightUp.salt.' + salt, salt, interpolated: p1.interpolated || p2.interpolated, safety: SAFETY, r: {
     initialWeightPct: a[0], finalWeightPct: b[0], finalDensity_kgL: b[1], finalCrystallization_F: b[7], crystallizationLimit: b[9] > 0,
     totalSalt_lb: saltLb, totalSalt_kg: saltKg, totalSalt_MT: saltKg / 1000, saltPerBblInitial_lb: saltLb / i.V1,
@@ -1521,7 +1537,7 @@ function makePdf(doc) {
   const u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u;
 }
 
-root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
+root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, tctOther, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
   killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;

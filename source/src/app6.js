@@ -195,15 +195,16 @@ function pipeCard() {
 function saltTableHTML() {
   const info = DF.saltInfo(R.salt), rows = DF.TABLES[R.salt] || [];
   const q = String(R.saltQ || '').trim().toLowerCase();
-  const anion = DF.anionName(R.salt);
+  const anion = DF.anionName(R.salt), other = (r) => DF.tctOther(R.salt, r[0], r[7]), diff = rows.filter((r) => other(r) != null);
   const body = rows.map((r) => {
     const txt = r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[5] + ' ' + raw('density', r[2]) + ' ' + raw('conc', r[5]);
     if (q && txt.toLowerCase().indexOf(q) < 0) return null;
-    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : (r[9] > 0 ? '≤ ' : '') + N('temp', r[7], 1)) + '</td></tr>';
+    return '<tr><td>' + fmt(r[0], 1) + '</td><td>' + fmt(r[1], 3) + '</td><td>' + N('density', r[2], 2) + '</td><td>' + fmt(r[3], 0) + '</td><td>' + N('conc', r[5], 1) + '</td><td>' + fmt(r[6], 3) + '</td><td>' + (r[7] == null ? '—' : (r[9] > 0 ? '≤ ' : '') + N('temp', r[7], 1)) + (other(r) == null ? '' : ' *') + '</td></tr>';
   }).filter(Boolean);
   if (!body.length) return '<div class="note">No matching rows for "' + esc(R.saltQ) + '".</div>';
   return '<div class="cap">' + (info.supplement ? '<span class="b b-TYPICAL">TYPICAL</span> ' + esc(info.name + ' (' + info.formula + '). ' + info.source.replace(', not from the M-I manual', '')) : esc(info.name + ' (' + info.formula + ')') + ' — 20 °C, 100% purity') + ' (' + body.length + ' rows).</div>' +
     '<div class="tbl-wrap" style="max-height:360px"><table class="ref-tbl"><thead><tr><th>wt%</th><th>kg/L</th><th>' + uL('density') + '</th><th>' + esc(anion) + ' mg/L</th><th>Salt ' + uL('conc') + '</th><th>Water ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³/m³') + '</th><th>TCT ' + uL('temp') + '</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>' +
+    (diff.length ? '<div class="note" id="tctOther">* Another published table gives a warmer crystallization point, or a value where this table has none: ' + diff.map((r) => fmt(r[0], 0) + ' % = ' + N('temp', other(r), 0)).join(', ') + ' ' + uL('temp') + '. Plan with the warmer value and confirm it with a lab test.</div>' : '') +
     (info.note ? '<div class="note">' + esc(info.note) + '</div>' : '');
 }
 
