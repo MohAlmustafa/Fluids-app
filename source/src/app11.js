@@ -72,7 +72,7 @@ quiz: [
   { q: 'What is the main danger in fractured dolomite?', o: ['Swelling', 'The mud gets thick', 'High pH', 'Lost circulation'], a: 3, w: 'Fractures and vugs can take a lot of mud quickly. Formation fluid can also come in.' },
   { q: 'What makes sandstone different from loose sand?', o: ['It has clay instead of quartz', 'Cement holds the grains together', 'It has no pores', 'It is always deeper'], a: 1, w: 'More cement means a stronger rock with less open space.' },
   { q: 'Why is fluorescence difficult in oil-based mud?', o: ['The lamp does not work in oil', 'The cuttings are too small', 'The oil in the mud can also glow', 'Oil-based mud is black'], a: 2, w: 'You see light from the mud, not only from the formation oil.' }],
-videos: [] };
+videos: [{ name: 'The rock decides the mud', file: 'lesson2', time: '3 min 52 s', mb: 7 }] };
 
 /* ================= lesson 3: chemistry ================= */
 const atom = (x, y, sym, outer, r) => O('p-ring', x, y, r) + ION(x, y, sym, 14) + seq(outer, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(outer, 1); return O('l1f', (x + r * Math.cos(a)).toFixed(1), (y + r * Math.sin(a)).toFixed(1), 4); });
