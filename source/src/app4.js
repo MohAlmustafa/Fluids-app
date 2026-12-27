@@ -91,7 +91,7 @@ function compute(opts) {
     if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
-    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
+    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the ' + (p.shape === 'horiz' ? 'tank diameter' : p.shape ? 'tank height' : 'pit height') + '.'); });
     if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);

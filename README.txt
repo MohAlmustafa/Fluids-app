@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.18.0
+DRILLING FLUIDS APP, version 0.18.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,13 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.18.1 (fifth independent review)
+- Mud Test, Graphs: n in the pipe shows from the 600 and 300 readings, also when only one of the 100 and 3 readings is entered.
+- Kill sheet: a note tells when the pit gain is not used (deviated well or bit off bottom).
+- Kill sheet: when the final pressure is higher than the initial one, the line says rise, not a negative drop, and a note tells why.
+- Well and volumes: the level warning of a round tank says tank diameter or tank height.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.18.0 (first lesson video)
 - Learning, lesson 1 has a Video tab: The twelve jobs of the mud, 4 min 32 s, with voice and text. It needs internet (about 12 MB) and loads only when you press play.

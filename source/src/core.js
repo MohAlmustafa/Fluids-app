@@ -533,6 +533,8 @@ function killSheet(i) {
   if (shoe && i.SICP >= maasp) w.push('STOP. The shut-in casing pressure (' + UF('pressure', i.SICP, 0) + ') is at or above the highest casing pressure (' + UF('pressure', Math.max(0, maasp), 0) + '). The shoe can break down. Get the responsible well-control person now.');
   if (!onBottom) w.push('The bit is not on bottom. This sheet is for a kill with the bit on bottom, so the pressure table is not shown.');
   if (!vertical) w.push('Deviated well: the pressure table is not shown, because the straight-line pressure drop is right only for a vertical well. Use the approved deviated-well kill sheet.');
+  if (pos(i.gain) && !(vertical && onBottom)) w.push('The pit gain is not used here: the kick height and type are estimated only for a vertical well with the bit on bottom.');
+  if (FCP - ICP > 1e-6) w.push('The final circulating pressure is higher than the initial one, so the pressure goes up while kill mud goes down to the bit. This can happen with a small drill pipe pressure, a high slow pump pressure or a shallow well.');
   if (!shoe) w.push('Highest casing pressure is not shown: enter the shoe TVD and the shoe fracture gradient.');
   if (i.SIDPP === 0) w.push('With no drill pipe pressure the current mud already balances the zone. If there is a float in the string, the gauge can read zero: find the true pressure first.');
   if (i.SICP < i.SIDPP) w.push('The casing pressure is lower than the drill pipe pressure. That is unusual: check the gauges and read them again after the pressures settle.');

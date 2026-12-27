@@ -1,7 +1,7 @@
-# Drilling Fluids App — Handoff (v0.18.0)
+# Drilling Fluids App — Handoff (v0.18.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.18.0** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.18.1** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
@@ -9,14 +9,14 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
 
-## For Antigravity: please check 0.16.0 to 0.18.0 (27 Dec 2026)
-Check and report only. Do not change code, do not commit. The user brings your report to Claude.
-1. 0.16.0: Mud Test graphs, Share, Learn why. 0.17.0: kill sheet, duplex pump, round tanks. 0.17.1: crystallization warning for KCl and NH4Cl. 0.18.0: the first lesson video. What each one does is in the sections below.
-2. Kill sheet: recalculate by hand at least one vertical, one deviated and one off-bottom case. Decisions of the user, not faults: Wait and Weight, rounded up to 0.1 ppg with no margin, no pressure table for deviated wells or with the bit off bottom.
-3. Mud maths and saved jobs: open an older job file; the numbers must be the same as before.
-4. Video: Learning, lesson 1, tab Video. Look for any wrong statement or picture (mud goes down inside the pipe and up the annulus), and try it without internet: a message must show and the lesson must still work.
-5. Your point about `TCT & Temp Correction!B26` in the workbook was checked against every salt and not accepted; see the fourth review.
-6. For every finding give: the screen, the numbers you typed, what you got, what you expected, and why. Say which findings are errors and which are ideas. Already decided, do not report: see "Phase 2 plan" and the list under section 0.
+## Fifth review by Antigravity (0.16.0 to 0.18.0, 27 Dec 2026) and what 0.18.1 changed
+
+One error and three ideas, all four accepted and fixed:
+1. Mud Test, Graphs: `n in the pipe` was empty when only one of the 100 and 3 rpm readings was entered (also when 100 was not above 3). The pipe value now needs only 600 and 300 (`pl()` in `app15.js`).
+2. Kill sheet: a typed pit gain in a deviated or off-bottom well now gives a note that it is not used.
+3. Kill sheet: with FCP above ICP the line says "Pressure rise" with a positive number, and a note tells why. `drop100` in the record keeps its sign.
+4. Round tanks: the level warning says "tank diameter" (lying) or "tank height" (standing).
+Everything else in the check passed: three kill sheets by hand, duplex pump, round tanks, crystallization warning, old jobs, the video. The browser checks that could not be run on that PC (older jobs, no internet) are covered here by `upgrade.js` and `video.js`.
 
 ## v0.18.0 First lesson video
 
@@ -159,7 +159,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.18.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.18.1 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   videos/                 # lesson videos and their pictures
@@ -179,7 +179,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.18.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.18.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

@@ -807,6 +807,8 @@ function killSheet(i) {
   if (shoe && i.SICP >= maasp) w.push('STOP. The shut-in casing pressure (' + UF('pressure', i.SICP, 0) + ') is at or above the highest casing pressure (' + UF('pressure', Math.max(0, maasp), 0) + '). The shoe can break down. Get the responsible well-control person now.');
   if (!onBottom) w.push('The bit is not on bottom. This sheet is for a kill with the bit on bottom, so the pressure table is not shown.');
   if (!vertical) w.push('Deviated well: the pressure table is not shown, because the straight-line pressure drop is right only for a vertical well. Use the approved deviated-well kill sheet.');
+  if (pos(i.gain) && !(vertical && onBottom)) w.push('The pit gain is not used here: the kick height and type are estimated only for a vertical well with the bit on bottom.');
+  if (FCP - ICP > 1e-6) w.push('The final circulating pressure is higher than the initial one, so the pressure goes up while kill mud goes down to the bit. This can happen with a small drill pipe pressure, a high slow pump pressure or a shallow well.');
   if (!shoe) w.push('Highest casing pressure is not shown: enter the shoe TVD and the shoe fracture gradient.');
   if (i.SIDPP === 0) w.push('With no drill pipe pressure the current mud already balances the zone. If there is a float in the string, the gauge can read zero: find the true pressure first.');
   if (i.SICP < i.SIDPP) w.push('The casing pressure is lower than the drill pipe pressure. That is unusual: check the gauges and read them again after the pressures settle.');
@@ -1821,7 +1823,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.18.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2613,7 +2615,7 @@ function compute(opts) {
     if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
-    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the pit height.'); });
+    if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the ' + (p.shape === 'horiz' ? 'tank diameter' : p.shape ? 'tank height' : 'pit height') + '.'); });
     if (w.pump.mode === 'direct') res.warnings.push('Pump output ' + show('pumpout', w.pump.output || '') + ' ' + uL('pumpout') + ' is used as entered. The ' + raw('pumpout', 0.1194) + ' reference is taken at 96.5 % efficiency: confirm it for this pump.');
     if (!Number.isFinite(num(w.spm))) res.warnings.push('No pump rate entered: times and annular velocities are not shown.');
     const tvd = num(w.tvd);
@@ -4842,7 +4844,8 @@ function curveCard() {
   const line = (s, c) => { const p = RPM.filter((q) => has(s, q[0])).map((q) => [X(q[1]), Y(get(s, q[0])), q]); return P(c, 'M' + p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')) + p.map((q) => '<g><title>Mud Test ' + s.n + ', ' + q[2][1] + ' rpm: ' + fmt(get(s, q[2][0]), 1) + '</title><circle class="hit" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="13"/>' + O(c + ' dot', q[0].toFixed(1), q[1].toFixed(1), 4.5) + '</g>').join(''); };
   const pic = '<svg class="pic" viewBox="0 0 320 206" role="img" aria-label="Dial reading against speed">' + ax.map((v) => P('p-grid', 'M40 ' + Y(v).toFixed(1) + 'H302') + T(34, (Y(v) + 4).toFixed(1), v, 'end')).join('') + RPM.filter((q) => q[1] !== 200).map((q) => T(X(q[1]).toFixed(1), 180, q[1], 'middle')).join('') + (b ? line(b, 'l2') : '') + line(a, 'l1') + T(4, 13, 'Dial reading') + T(171, 198, 'Speed, rpm', 'middle') + '</svg>';
   const opt = (s, on) => '<option value="' + s.id + '"' + (on ? ' selected' : '') + '>Mud Test ' + s.n + ', ' + esc(when(s.time)) + '</option>';
-  const pl = (s) => { const g = (k) => get(s, k) || undefined, r = has(s, 'r600') && has(s, 'r300') ? DF.powerLawParams({ R600: g('r600'), R300: g('r300'), R100: g('r100'), R3: g('r3') }) : null; return r && r.ok ? r.r : null; };
+  const pl = (s) => { const g = (k) => get(s, k) || undefined, fit = (o) => { const r = DF.powerLawParams(Object.assign({ R600: g('r600'), R300: g('r300') }, o)); return r.ok ? r.r : null; }; if (!has(s, 'r600') || !has(s, 'r300')) return null;
+    const pipe = fit({}), ann = g('r100') && g('r3') ? fit({ R100: g('r100'), R3: g('r3') }) : null; return pipe && { np: pipe.np, na: ann && ann.na }; }; /* the pipe value needs only 600 and 300 */
   const two = [a].concat(b || []), num = (v, q, dp) => (v == null ? '—' : q ? N(q, v, dp) : fmt(v, dp)), P2 = two.map(pl);
   const row = (t, f) => '<tr><td>' + t + '</td>' + two.map((s, i) => '<td>' + f(s, P2[i]) + '</td>').join('') + '</tr>';
   return card('Viscometer curve', '<div class="fld"><label class="lab" for="curA">Mud Test</label><select class="sel-lg" id="curA" data-cur="a">' + L.slice().reverse().map((s) => opt(s, s === a)).join('') + '</select></div>' +
@@ -4850,7 +4853,7 @@ function curveCard() {
     '<div class="fig">' + pic + '</div>' + (b ? '<div class="leg"><span><i class="k1"></i>Mud Test ' + a.n + '</span><span><i class="k2"></i>Mud Test ' + b.n + '</span></div>' : '') +
     '<div class="note">The speed scale is stretched at the low end, so that 3 and 6 rpm can be read.</div>' +
     '<div class="tblw"><table class="ref-tbl"><thead><tr><th>Reading</th>' + two.map((s) => '<th>Mud Test ' + s.n + '</th>').join('') + '</tr></thead><tbody>' + RPM.slice().reverse().filter((q) => two.some((s) => has(s, q[0]))).map((q) => row(q[1] + ' rpm', (s) => num(get(s, q[0]), null, 1))).join('') +
-    row('PV, cP', (s) => num(pvOf(s), null, 1)) + row('YP, ' + uL('yp'), (s) => num(ypOf(s), 'yp', 1)) + row('n in the pipe', (s, p) => (p ? fmt(p.np, 3) : '—')) + row('n in the annulus', (s, p) => (p && has(s, 'r100') && has(s, 'r3') ? fmt(p.na, 3) : '—')) + '</tbody></table></div>', 'curveCard');
+    row('PV, cP', (s) => num(pvOf(s), null, 1)) + row('YP, ' + uL('yp'), (s) => num(ypOf(s), 'yp', 1)) + row('n in the pipe', (s, p) => (p ? fmt(p.np, 3) : '—')) + row('n in the annulus', (s, p) => (p && p.na != null ? fmt(p.na, 3) : '—')) + '</tbody></table></div>', 'curveCard');
 }
 
 /* ---------- trends ---------- */
@@ -4981,6 +4984,7 @@ function input() {
   return { MW: pick('mw', a), TVD: pick('tvd', a), shoeTVD: pick('stvd', a), shoeFG: pick('fg', a), surface: pick('surf', a), SIDPP: num(d.sidpp), SICP: num(d.sicp), gain: num(d.gain), SCR: num(d.scr), spm: num(d.spm), sg: num(d.sg),
     TD: w ? w.TD : undefined, bit: w ? w.bitDepth : undefined, stringCap: w ? w.stringCapacity : undefined, annVol: w ? w.annularVolume : undefined, below: w ? w.belowBitVolume : undefined, vstk: w && !w.noPump ? w.vstk : undefined, segments: w ? w.segments.map((s) => ({ from: s.from, to: s.to, annCap: s.annCap })) : [] };
 }
+const up = (x) => x.drop100 < -1e-6; /* the final pressure is the higher one */
 const active = () => ['sidpp', 'sicp', 'scr', 'gain'].some((k) => String(D()[k]).trim() !== '');
 function inp(k, label, o) {
   const a = o.a; return '<div class="fld"><label class="lab">' + label + ' ' + badge(o.b || 'F') + '</label><input class="inp" data-ks="' + k + '"' + (o.q ? ' data-q="' + o.q + '"' : '') + ' value="' + esc(show(o.q, D()[k])) + '" inputmode="decimal" aria-label="' + esc(label) + '" placeholder="' + esc(a && a[k] !== undefined ? 'auto: ' + raw(o.q, parseFloat(a[k].toPrecision(6))) : o.ph || '') + '"></div>';
@@ -4992,13 +4996,13 @@ function rows(x) {
   if (x.MAASP != null) o.push(['Highest casing pressure now (MAASP)', x.MAASP > 0 ? P(x.MAASP) : 'none, the mud is at the fracture gradient']);
   if (x.MAASP_kill != null && x.KMW > x.MW) o.push(['MAASP with kill mud in the hole', x.MAASP_kill > 0 ? P(x.MAASP_kill) : 'none']);
   o.push(['Strokes, surface to bit', stk(x.bitStrokes, x.bitMin)], ['Strokes, bit to surface', stk(x.annStrokes, x.annMin)], ['Strokes, total', stk(x.totalStrokes, x.bitMin == null ? null : x.bitMin + x.annMin)]);
-  if (x.drop100 != null) o.push(['Pressure drop for every 100 strokes', U('pressure', x.drop100, 1)]);
+  if (x.drop100 != null) o.push(['Pressure ' + (up(x) ? 'rise' : 'drop') + ' for every 100 strokes', U('pressure', Math.abs(x.drop100), 1)]);
   o.push(['Mud to weight up', U('volume', x.volume, 1)], ['Barite', U('mass', x.barite_lb, 0) + ' (' + fmt(x.barite_lb * 0.45359237 / 1000, 1) + ' MT)'], ['Barite per volume of mud', U('conc', x.lbPerBbl, 1)]);
   if (x.kick) o.push(['Kick height, estimate', U('length', x.kick.height_ft, 0)], ['Kick gradient, estimate', U('gradient', x.kick.gradient, 3) + ' (' + KIND[x.kick.kind] + ')']);
   return o;
 }
 const work = (x) => 'Kill mud = ' + fmt(x.MW, 2) + ' + ' + fmt(x.SIDPP, 0) + ' ÷ (0.052 × ' + fmt(x.TVD, 0) + ') = ' + fmt(x.KMW_exact, 3) + ', used: ' + fmt(x.KMW, 2) + ' ppg\nInitial pressure = ' + fmt(x.SCR, 0) + ' + ' + fmt(x.SIDPP, 0) + ' = ' + fmt(x.ICP, 0) + ' psi\nFinal pressure = ' + fmt(x.SCR, 0) + ' × ' + fmt(x.KMW, 2) + ' ÷ ' + fmt(x.MW, 2) + ' = ' + fmt(x.FCP, 0) + ' psi' +
-  (x.MAASP == null ? '' : '\nHighest casing pressure = (' + fmt(x.shoeFG, 2) + ' − ' + fmt(x.MW, 2) + ') × 0.052 × ' + fmt(x.shoeTVD, 0) + ' = ' + fmt(x.MAASP, 0) + ' psi') + '\nStrokes to bit = ' + fmt(x.stringCap, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.bitStrokes, 0) + '\nStrokes bit to surface = ' + fmt(x.annVol, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.annStrokes, 0) + (x.drop100 == null ? '' : '\nDrop per 100 strokes = (' + fmt(x.ICP, 0) + ' − ' + fmt(x.FCP, 0) + ') ÷ ' + fmt(x.bitStrokes / 100, 2) + ' = ' + fmt(x.drop100, 1) + ' psi') +
+  (x.MAASP == null ? '' : '\nHighest casing pressure = (' + fmt(x.shoeFG, 2) + ' − ' + fmt(x.MW, 2) + ') × 0.052 × ' + fmt(x.shoeTVD, 0) + ' = ' + fmt(x.MAASP, 0) + ' psi') + '\nStrokes to bit = ' + fmt(x.stringCap, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.bitStrokes, 0) + '\nStrokes bit to surface = ' + fmt(x.annVol, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.annStrokes, 0) + (x.drop100 == null ? '' : '\n' + (up(x) ? 'Rise' : 'Drop') + ' per 100 strokes = (' + fmt(up(x) ? x.FCP : x.ICP, 0) + ' − ' + fmt(up(x) ? x.ICP : x.FCP, 0) + ') ÷ ' + fmt(x.bitStrokes / 100, 2) + ' = ' + fmt(Math.abs(x.drop100), 1) + ' psi') +
   '\nBarite = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl × ' + fmt(x.volume, 1) + ' bbl = ' + fmt(x.barite_lb, 0) + ' lb';
 const source = () => A.mwSource(num(D().mw), 'this card');
 const box = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>';

@@ -19,6 +19,7 @@ function input() {
   return { MW: pick('mw', a), TVD: pick('tvd', a), shoeTVD: pick('stvd', a), shoeFG: pick('fg', a), surface: pick('surf', a), SIDPP: num(d.sidpp), SICP: num(d.sicp), gain: num(d.gain), SCR: num(d.scr), spm: num(d.spm), sg: num(d.sg),
     TD: w ? w.TD : undefined, bit: w ? w.bitDepth : undefined, stringCap: w ? w.stringCapacity : undefined, annVol: w ? w.annularVolume : undefined, below: w ? w.belowBitVolume : undefined, vstk: w && !w.noPump ? w.vstk : undefined, segments: w ? w.segments.map((s) => ({ from: s.from, to: s.to, annCap: s.annCap })) : [] };
 }
+const up = (x) => x.drop100 < -1e-6; /* the final pressure is the higher one */
 const active = () => ['sidpp', 'sicp', 'scr', 'gain'].some((k) => String(D()[k]).trim() !== '');
 function inp(k, label, o) {
   const a = o.a; return '<div class="fld"><label class="lab">' + label + ' ' + badge(o.b || 'F') + '</label><input class="inp" data-ks="' + k + '"' + (o.q ? ' data-q="' + o.q + '"' : '') + ' value="' + esc(show(o.q, D()[k])) + '" inputmode="decimal" aria-label="' + esc(label) + '" placeholder="' + esc(a && a[k] !== undefined ? 'auto: ' + raw(o.q, parseFloat(a[k].toPrecision(6))) : o.ph || '') + '"></div>';
@@ -30,13 +31,13 @@ function rows(x) {
   if (x.MAASP != null) o.push(['Highest casing pressure now (MAASP)', x.MAASP > 0 ? P(x.MAASP) : 'none, the mud is at the fracture gradient']);
   if (x.MAASP_kill != null && x.KMW > x.MW) o.push(['MAASP with kill mud in the hole', x.MAASP_kill > 0 ? P(x.MAASP_kill) : 'none']);
   o.push(['Strokes, surface to bit', stk(x.bitStrokes, x.bitMin)], ['Strokes, bit to surface', stk(x.annStrokes, x.annMin)], ['Strokes, total', stk(x.totalStrokes, x.bitMin == null ? null : x.bitMin + x.annMin)]);
-  if (x.drop100 != null) o.push(['Pressure drop for every 100 strokes', U('pressure', x.drop100, 1)]);
+  if (x.drop100 != null) o.push(['Pressure ' + (up(x) ? 'rise' : 'drop') + ' for every 100 strokes', U('pressure', Math.abs(x.drop100), 1)]);
   o.push(['Mud to weight up', U('volume', x.volume, 1)], ['Barite', U('mass', x.barite_lb, 0) + ' (' + fmt(x.barite_lb * 0.45359237 / 1000, 1) + ' MT)'], ['Barite per volume of mud', U('conc', x.lbPerBbl, 1)]);
   if (x.kick) o.push(['Kick height, estimate', U('length', x.kick.height_ft, 0)], ['Kick gradient, estimate', U('gradient', x.kick.gradient, 3) + ' (' + KIND[x.kick.kind] + ')']);
   return o;
 }
 const work = (x) => 'Kill mud = ' + fmt(x.MW, 2) + ' + ' + fmt(x.SIDPP, 0) + ' ÷ (0.052 × ' + fmt(x.TVD, 0) + ') = ' + fmt(x.KMW_exact, 3) + ', used: ' + fmt(x.KMW, 2) + ' ppg\nInitial pressure = ' + fmt(x.SCR, 0) + ' + ' + fmt(x.SIDPP, 0) + ' = ' + fmt(x.ICP, 0) + ' psi\nFinal pressure = ' + fmt(x.SCR, 0) + ' × ' + fmt(x.KMW, 2) + ' ÷ ' + fmt(x.MW, 2) + ' = ' + fmt(x.FCP, 0) + ' psi' +
-  (x.MAASP == null ? '' : '\nHighest casing pressure = (' + fmt(x.shoeFG, 2) + ' − ' + fmt(x.MW, 2) + ') × 0.052 × ' + fmt(x.shoeTVD, 0) + ' = ' + fmt(x.MAASP, 0) + ' psi') + '\nStrokes to bit = ' + fmt(x.stringCap, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.bitStrokes, 0) + '\nStrokes bit to surface = ' + fmt(x.annVol, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.annStrokes, 0) + (x.drop100 == null ? '' : '\nDrop per 100 strokes = (' + fmt(x.ICP, 0) + ' − ' + fmt(x.FCP, 0) + ') ÷ ' + fmt(x.bitStrokes / 100, 2) + ' = ' + fmt(x.drop100, 1) + ' psi') +
+  (x.MAASP == null ? '' : '\nHighest casing pressure = (' + fmt(x.shoeFG, 2) + ' − ' + fmt(x.MW, 2) + ') × 0.052 × ' + fmt(x.shoeTVD, 0) + ' = ' + fmt(x.MAASP, 0) + ' psi') + '\nStrokes to bit = ' + fmt(x.stringCap, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.bitStrokes, 0) + '\nStrokes bit to surface = ' + fmt(x.annVol, 1) + ' ÷ ' + fmt(x.vstk, 4) + ' = ' + fmt(x.annStrokes, 0) + (x.drop100 == null ? '' : '\n' + (up(x) ? 'Rise' : 'Drop') + ' per 100 strokes = (' + fmt(up(x) ? x.FCP : x.ICP, 0) + ' − ' + fmt(up(x) ? x.ICP : x.FCP, 0) + ') ÷ ' + fmt(x.bitStrokes / 100, 2) + ' = ' + fmt(Math.abs(x.drop100), 1) + ' psi') +
   '\nBarite = ' + fmt(x.lbPerBbl, 2) + ' lb/bbl × ' + fmt(x.volume, 1) + ' bbl = ' + fmt(x.barite_lb, 0) + ' lb';
 const source = () => A.mwSource(num(D().mw), 'this card');
 const box = (t) => '<div class="' + (/^STOP/.test(t) ? 'stop' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>';

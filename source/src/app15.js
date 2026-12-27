@@ -26,7 +26,8 @@ function curveCard() {
   const line = (s, c) => { const p = RPM.filter((q) => has(s, q[0])).map((q) => [X(q[1]), Y(get(s, q[0])), q]); return P(c, 'M' + p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')) + p.map((q) => '<g><title>Mud Test ' + s.n + ', ' + q[2][1] + ' rpm: ' + fmt(get(s, q[2][0]), 1) + '</title><circle class="hit" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="13"/>' + O(c + ' dot', q[0].toFixed(1), q[1].toFixed(1), 4.5) + '</g>').join(''); };
   const pic = '<svg class="pic" viewBox="0 0 320 206" role="img" aria-label="Dial reading against speed">' + ax.map((v) => P('p-grid', 'M40 ' + Y(v).toFixed(1) + 'H302') + T(34, (Y(v) + 4).toFixed(1), v, 'end')).join('') + RPM.filter((q) => q[1] !== 200).map((q) => T(X(q[1]).toFixed(1), 180, q[1], 'middle')).join('') + (b ? line(b, 'l2') : '') + line(a, 'l1') + T(4, 13, 'Dial reading') + T(171, 198, 'Speed, rpm', 'middle') + '</svg>';
   const opt = (s, on) => '<option value="' + s.id + '"' + (on ? ' selected' : '') + '>Mud Test ' + s.n + ', ' + esc(when(s.time)) + '</option>';
-  const pl = (s) => { const g = (k) => get(s, k) || undefined, r = has(s, 'r600') && has(s, 'r300') ? DF.powerLawParams({ R600: g('r600'), R300: g('r300'), R100: g('r100'), R3: g('r3') }) : null; return r && r.ok ? r.r : null; };
+  const pl = (s) => { const g = (k) => get(s, k) || undefined, fit = (o) => { const r = DF.powerLawParams(Object.assign({ R600: g('r600'), R300: g('r300') }, o)); return r.ok ? r.r : null; }; if (!has(s, 'r600') || !has(s, 'r300')) return null;
+    const pipe = fit({}), ann = g('r100') && g('r3') ? fit({ R100: g('r100'), R3: g('r3') }) : null; return pipe && { np: pipe.np, na: ann && ann.na }; }; /* the pipe value needs only 600 and 300 */
   const two = [a].concat(b || []), num = (v, q, dp) => (v == null ? '—' : q ? N(q, v, dp) : fmt(v, dp)), P2 = two.map(pl);
   const row = (t, f) => '<tr><td>' + t + '</td>' + two.map((s, i) => '<td>' + f(s, P2[i]) + '</td>').join('') + '</tr>';
   return card('Viscometer curve', '<div class="fld"><label class="lab" for="curA">Mud Test</label><select class="sel-lg" id="curA" data-cur="a">' + L.slice().reverse().map((s) => opt(s, s === a)).join('') + '</select></div>' +
@@ -34,7 +35,7 @@ function curveCard() {
     '<div class="fig">' + pic + '</div>' + (b ? '<div class="leg"><span><i class="k1"></i>Mud Test ' + a.n + '</span><span><i class="k2"></i>Mud Test ' + b.n + '</span></div>' : '') +
     '<div class="note">The speed scale is stretched at the low end, so that 3 and 6 rpm can be read.</div>' +
     '<div class="tblw"><table class="ref-tbl"><thead><tr><th>Reading</th>' + two.map((s) => '<th>Mud Test ' + s.n + '</th>').join('') + '</tr></thead><tbody>' + RPM.slice().reverse().filter((q) => two.some((s) => has(s, q[0]))).map((q) => row(q[1] + ' rpm', (s) => num(get(s, q[0]), null, 1))).join('') +
-    row('PV, cP', (s) => num(pvOf(s), null, 1)) + row('YP, ' + uL('yp'), (s) => num(ypOf(s), 'yp', 1)) + row('n in the pipe', (s, p) => (p ? fmt(p.np, 3) : '—')) + row('n in the annulus', (s, p) => (p && has(s, 'r100') && has(s, 'r3') ? fmt(p.na, 3) : '—')) + '</tbody></table></div>', 'curveCard');
+    row('PV, cP', (s) => num(pvOf(s), null, 1)) + row('YP, ' + uL('yp'), (s) => num(ypOf(s), 'yp', 1)) + row('n in the pipe', (s, p) => (p ? fmt(p.np, 3) : '—')) + row('n in the annulus', (s, p) => (p && p.na != null ? fmt(p.na, 3) : '—')) + '</tbody></table></div>', 'curveCard');
 }
 
 /* ---------- trends ---------- */
