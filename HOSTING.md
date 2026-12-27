@@ -13,6 +13,7 @@ Upload the contents of this folder (not the folder itself):
     sw.js                 offline cache
     manifest.webmanifest  install information
     icon-192.png, icon-512.png
+    videos                the lesson videos (folder)
     _headers              security headers (Cloudflare Pages and Netlify read it; GitHub Pages ignores it)
     .nojekyll             tells GitHub Pages to serve the files as they are
 
@@ -55,7 +56,7 @@ Use the installed icon from then on. Opening the installed app and a browser tab
 - Clearing the browser's site data deletes the jobs. Import the latest job file to restore them.
 
 ## Updating the app
-1. Replace the files on the host with the new version (same names). In `sw.js` the version in the first line (now `dfapp-v0.17.1`) changes with each release.
+1. Replace the files on the host with the new version (same names). In `sw.js` the version in the first line (now `dfapp-v0.18.0`) changes with each release.
 2. Open the app on the phone with internet on, close it fully and open it again. The first open fetches the new version in the background; the second open uses it.
 3. Your jobs are kept: an update changes the app files only.
 

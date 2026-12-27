@@ -128,6 +128,7 @@ select.unit{font-family:inherit;-webkit-appearance:menulist;appearance:auto;padd
 .lrn{max-width:760px}
 @media (max-width:899px){.body>.lrn{display:flex}}
 .lhead{display:flex;justify-content:space-between;align-items:center;gap:12px}.lhead .link{flex:none;min-height:44px}.lname{font-size:18px;font-weight:800}
+.vid{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--line)}
 .fig{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
 svg.pic{display:block;width:100%;height:auto;max-height:420px}
 .pic text{font-size:11px;font-weight:600;fill:var(--lab)}

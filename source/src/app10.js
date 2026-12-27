@@ -65,7 +65,7 @@ quiz: [
   { q: 'What is the reason to raise the mud weight?', o: ['To get more buoyancy', 'To cool the bit', 'To control the formation pressure', 'To drill faster'], a: 2, w: 'Pressure control decides the mud weight. More weight than needed usually slows the drilling.' },
   { q: 'In which mud is corrosion of the drill pipe usually lowest?', o: ['Oil-based mud', 'Salt water mud', 'Fresh water mud with oxygen', 'Polymer mud with CO₂'], a: 0, w: 'Oil does not conduct electricity, and it keeps the steel wet with oil.' },
   { q: 'What happens when mud solids block the pores of the reservoir?', o: ['The ECD goes down', 'The well produces less', 'The mud gets lighter', 'Nothing important'], a: 1, w: 'This is formation damage. It costs production, or it needs an extra treatment.' }],
-videos: [] /* { name, url }: shown only when there is one. The links open outside the app because the app blocks outside content. */ };
+videos: [{ name: 'The twelve jobs of the mud', file: 'lesson1', time: '4 min 32 s', mb: 12 }] /* files: videos/<file>.mp4 and .jpg beside index.html. The Video tab shows only when there is one. */ };
 const LESSONS = [FN];
 const CALCS = () => LESSONS.reduce((a, l) => a.concat(l.calcs), []);
 
@@ -90,8 +90,8 @@ const res = (k, v) => '<div class="res"><span>' + k + '</span><b>' + v + '</b></
 /* ---------- screens ---------- */
 function list() {
   return '<div class="col lrn">' + card('Lessons', '<div class="lst">' + LESSONS.map((l, i) => { const p = prog(l.id), done = p.seen.length;
-    return '<button type="button" class="li les" data-lrn="open" data-id="' + l.id + '"><span class="tb">Lesson ' + (i + 1) + ': ' + l.name + '</span><span class="note">' + l.about + '</span><span class="bar" role="img" aria-label="Read ' + done + ' of ' + l.pages.length + ' pages"><i style="width:' + Math.round(100 * done / l.pages.length) + '%"></i></span><span class="note">Read ' + done + ' of ' + l.pages.length + ' pages. ' + (p.best === null ? 'Quiz not done yet.' : 'Best quiz result: ' + p.best + ' of ' + l.quiz.length + '.') + '</span></button>'; }).join('') + '</div>') +
-    '<div class="note">Lessons work without internet. They never change your jobs.</div></div>';
+    return '<button type="button" class="li les" data-lrn="open" data-id="' + l.id + '"><span class="tb">Lesson ' + (i + 1) + ': ' + l.name + '</span><span class="note">' + l.about + (l.videos.length ? ' With video.' : '') + '</span><span class="bar" role="img" aria-label="Read ' + done + ' of ' + l.pages.length + ' pages"><i style="width:' + Math.round(100 * done / l.pages.length) + '%"></i></span><span class="note">Read ' + done + ' of ' + l.pages.length + ' pages. ' + (p.best === null ? 'Quiz not done yet.' : 'Best quiz result: ' + p.best + ' of ' + l.quiz.length + '.') + '</span></button>'; }).join('') + '</div>') +
+    '<div class="note">Lessons work without internet. Videos need internet. They never change your jobs.</div></div>';
 }
 const table = (t) => '<div class="tbl-wrap"><table class="ref-tbl txt"><tr>' + t[0].map((h) => '<th>' + h + '</th>').join('') + '</tr>' + t.slice(1).map((q) => '<tr>' + q.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
 function read(l) {
@@ -100,9 +100,14 @@ function read(l) {
     '<ul class="pts">' + p.b.map((x) => '<li>' + x + '</li>').join('') + '</ul>' + (p.tbl ? table(p.tbl) : '') + (p.x ? box('warn', p.x) : '') +
     (p.go ? '<button type="button" class="link go" data-act="nav" data-screen="' + p.go.s + '"' + (p.go.tab ? ' data-tab="' + p.go.tab + '"' : '') + '>Open ' + p.go.t + '</button>' : '') +
     '<div class="pager">' + btn('page', 'Back', ' data-d="-1"' + (V.page ? '' : ' disabled'), 'btn-2') + '<span class="note">' + (V.page + 1) + ' of ' + l.pages.length + '</span>' + (last ? btn('part', 'Go to the graphs', ' data-p="graph"') : btn('page', 'Next', ' data-d="1"')) + '</div>') +
-    card('All pages', '<div class="lst">' + l.pages.map((q, i) => '<button type="button" class="li pg' + (i === V.page ? ' sel' : '') + '" data-lrn="goto" data-i="' + i + '"><span>' + q.t + '</span><span class="note">' + (prog(l.id).seen.includes(i) ? 'read' : '') + '</span></button>').join('') + '</div>') +
-    (l.videos.length ? card('Videos', '<div class="note">Videos need internet and open outside the app.</div>' + l.videos.map((v) => '<a class="link" target="_blank" rel="noopener" href="' + esc(v.url) + '">' + esc(v.name) + '</a>').join('')) : '');
+    card('All pages', '<div class="lst">' + l.pages.map((q, i) => '<button type="button" class="li pg' + (i === V.page ? ' sel' : '') + '" data-lrn="goto" data-i="' + i + '"><span>' + q.t + '</span><span class="note">' + (prog(l.id).seen.includes(i) ? 'read' : '') + '</span></button>').join('') + '</div>');
 }
+/* The file loads only when the user presses play. */
+const video = (l) => l.videos.map((v) => card(v.name, '<video class="vid" controls playsinline preload="none" poster="videos/' + v.file + '.jpg" aria-label="' + v.name + '"><source src="videos/' + v.file + '.mp4" type="video/mp4"></video>' +
+  '<div class="vfail" hidden>' + box('warn', 'The video could not be loaded. Check the internet, then open this page again. The lesson itself works without internet.') + '</div>' +
+  '<div class="note">Length: ' + v.time + '. With voice and text on the picture. It needs internet and uses about ' + v.mb + ' MB of data.</div>')).join('') + '<div class="btns">' + btn('part', 'Go to the lesson', ' data-p="read"') + '</div>';
+document.addEventListener('error', (e) => { const v = e.target && e.target.closest && e.target.closest('video.vid'); if (v) v.parentNode.querySelector('.vfail').hidden = false; }, true); /* error does not bubble */
+document.addEventListener('playing', (e) => { if (e.target.matches && e.target.matches('video.vid')) e.target.parentNode.querySelector('.vfail').hidden = true; }, true);
 /* A graph: { id, t title, note, ctl controls, st start values, out(state) -> html, end }. A control is a slider { k, l, min, max, step, u } or a choice { k, l, o: [[value, name]] }. */
 /* graph 1: speed of mud and cuttings against flow rate */
 const PIPE = 5, DEPTH = 10000, AV = (q, h) => VK * q / (h * h - PIPE * PIPE);
@@ -163,8 +168,8 @@ const unitNote = () => (A.U.QS.some((q) => A.U.unitOf(q[0]) !== DF.UNITS[q[0]].c
 function screen() {
   const l = lesson(); if (!l) return list().replace('<div class="col lrn">', '<div class="col lrn">' + unitNote());
   if (V.part === 'read' && !prog(l.id).seen.includes(V.page)) { prog(l.id).seen.push(V.page); saveProg(); }
-  const tabs = [['read', 'Lesson'], ['graph', 'Graphs'], ['calc', 'Calculations'], ['quiz', 'Quiz']].map((t) => '<button type="button" class="pill' + (V.part === t[0] ? ' on' : '') + '" data-lrn="part" data-p="' + t[0] + '"' + (V.part === t[0] ? ' aria-current="true"' : '') + '>' + t[1] + '</button>').join('');
-  return '<div class="col lrn">' + (V.from ? '<div class="btns">' + btn('back', 'Back to ' + A.titles[V.from.s], '', 'btn-2') + '</div>' : '') + '<div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : read(l)) + '</div>';
+  const tabs = [['read', 'Lesson']].concat(l.videos.length ? [['video', 'Video']] : [], [['graph', 'Graphs'], ['calc', 'Calculations'], ['quiz', 'Quiz']]).map((t) => '<button type="button" class="pill' + (V.part === t[0] ? ' on' : '') + '" data-lrn="part" data-p="' + t[0] + '"' + (V.part === t[0] ? ' aria-current="true"' : '') + '>' + t[1] + '</button>').join('');
+  return '<div class="col lrn">' + (V.from ? '<div class="btns">' + btn('back', 'Back to ' + A.titles[V.from.s], '', 'btn-2') + '</div>' : '') + '<div class="lhead"><div class="lname">' + l.name + '</div><button type="button" class="link" data-lrn="list">All lessons</button></div><div class="pills">' + tabs + '</div>' + unitNote() + (V.part === 'graph' ? graph(l) : V.part === 'calc' ? calc(l) : V.part === 'quiz' ? quiz(l) : V.part === 'video' && l.videos.length ? video(l) : read(l)) + '</div>';
 }
 const $ = (s) => document.querySelector(s);
 const top = () => window.scrollTo(0, 0);

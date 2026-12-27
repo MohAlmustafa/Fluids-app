@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.17.1
+DRILLING FLUIDS APP, version 0.18.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.18.0 (first lesson video)
+- Learning, lesson 1 has a Video tab: The twelve jobs of the mud, 4 min 32 s, with voice and text. It needs internet (about 12 MB) and loads only when you press play.
+- From the PC folder the video plays without internet. The files are in the folder videos.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.17.1 (crystallization point warning)
 - KCl from about 19 to 23 % and NH4Cl from 13 to 24 %: a warning tells when another published table gives a warmer crystallization point, or when the salt table has no value. It shows in the Brine tool and in weighting up with salt.
