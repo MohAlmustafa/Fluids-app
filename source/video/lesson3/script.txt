@@ -1,0 +1,25 @@
+Mud is chemistry that moves. When you know a few simple rules, you can see why the mud changes, and which chemical repairs it. Let us look at eleven things, one by one.
+
+[long pause] Part one. Atoms and molecules. An element has only one kind of atom, like sodium or chlorine. A compound joins different elements, and it is not like them. Salt is made of sodium and chlorine, but it is only salt. The molecular weight is the sum of the atoms. For water, it is one, plus one, plus sixteen: eighteen. We use it to know how much chemical removes a contaminant.
+
+[long pause] Part two. Ions and valency. An atom that gives or takes electrons is an ion. Positive ions are cations, and negative ions are anions. Valency is the number of electrons that are given, taken or shared. Sodium has one. Calcium and magnesium have two. With two charges, they pull clay and polymers together, so they hurt the mud more than sodium.
+
+[long pause] Part three. Two kinds of bond. In an ionic bond, one atom gives electrons to the other. Salt is the example: it dissolves in water, and the salt water carries electricity. In a covalent bond, the atoms share electrons. Methane and oil are examples, and they do not dissolve well in water.
+
+[long pause] Part four. Water is polar. In water, the oxygen side is a little negative, and the hydrogen side is a little positive. So water can pull salt apart, and dissolve it. Oil is not polar, so oil and water do not mix. Before cement, or a water-based mud, clean the oil-based mud from the pipe with a solvent and a surfactant.
+
+[long pause] Part five. Surfactants and emulsions. A surfactant has two ends. One end likes water, and the other end likes oil. It sits between them, and keeps small drops of one liquid inside the other. This is an emulsion. In oil-based mud, the drops are water, and the outside is oil. When the electrical stability falls, the emulsion is getting weaker.
+
+[long pause] Part six. What dissolves in water. Most solids dissolve better in hot water. Gases are different: they dissolve better with high pressure and low temperature. Salts of sodium and potassium usually dissolve. When both ions have two charges, many salts do not. We use this rule. Soda ash gives carbonate, the carbonate catches the calcium, and calcium carbonate falls out as a solid.
+
+[long pause] Part seven. How strong is the solution? Milligrams per litre tells how much salt is in one litre of the solution. Parts per million compares the salt with the weight of the solution. In fresh water, the two numbers are almost the same. In heavy brine, they are not. So divide the milligrams per litre by the density. In saturated salt water, three hundred and eighteen thousand becomes two hundred and sixty-five thousand.
+
+[long pause] Part eight. The pH. The pH shows how acid or basic the water is. Seven is neutral. Each step is ten times. A basic mud protects the steel, and helps the clay and the thinners to work. Lignite needs a pH above about eight point five. Be careful with caustic soda: it burns the skin and the eyes, and it gets hot in water. Add it slowly, with full protection.
+
+[long pause] Part nine. Carbonate and bicarbonate. Carbon dioxide dissolves in the mud, and makes a weak acid. Hydroxide changes it to bicarbonate, and more hydroxide changes that to carbonate. Too much of them gives high gels and a high yield point. A thinner does not cure this. Lime or gypsum, with the right pH, does.
+
+[long pause] Part ten. P F and M F. P F is the acid needed to bring the filtrate to pH eight point three. M F is all the acid needed to reach about four point three. Together, they tell which ions are in the filtrate. When P F is zero, there is only bicarbonate. When two times P F is equal to M F, there is only carbonate. When P F is equal to M F, there is only hydroxide. Be careful with a dark filtrate: lignite also uses acid, so M F can read too high.
+
+[long pause] Part eleven. Test the waste water. Oil can float on the water, stay as fine drops, or be held in an emulsion. Simple separators remove only the floating oil and the large drops. Two tests show the organic matter. C O D shows all of it, and B O D shows the part that bacteria can eat. When the two numbers are close, the water breaks down easily in nature. Know the local limits before you send any water out.
+
+[long pause] Remember three things. Calcium and magnesium are the strong ions. Carbonate catches calcium. And check the pH first, because it changes almost everything in the mud.

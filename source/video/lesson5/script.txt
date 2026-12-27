@@ -1,0 +1,21 @@
+A small amount of polymer can change the whole mud. Often, half a pound to five pounds per barrel is enough. But heat, salt, calcium and bacteria can destroy it. Let us look at nine things about polymers.
+
+[long pause] Part one. What is a polymer? A polymer is a very long molecule, made of small units that repeat. The units are called monomers. When there are two or more kinds of unit, it is a copolymer. In the mud, polymers give viscosity, control the fluid loss, thin the mud, protect the shale, and reduce the friction.
+
+[long pause] Part two. Three families. Natural polymers are xanthan gum, guar gum and starch. Bacteria eat them, so use a biocide. Changed natural polymers, like CMC and PAC, are made from cellulose. Synthetic polymers, like P H P A, are made in a plant. They are the strongest at high temperature.
+
+[long pause] Part three. The shape of the chain. A linear chain is one long line, like PAC. A branched chain has side arms, like xanthan gum. In a crosslinked polymer, the chains are tied together, and make a very thick pill. No product has chains of one length only. There is always a mix.
+
+[long pause] Part four. Charge opens the chain. Many mud polymers have negative groups along the chain. The groups push each other away. So the chain opens, holds water, and gives viscosity. The best pH is usually eight to nine point five. Add the polymer slowly through the hopper. Too fast gives lumps, called fish eyes, and they block the screens.
+
+[long pause] Part five. Salt and calcium close the chain. Salt covers the charges, so the chain closes, and the viscosity falls. Calcium and magnesium are worse. They tie two groups together, and the polymer can fall out. PAC works better in salt than CMC. Starch and xanthan also work in salt. Before you add a polymer with negative charge, treat the calcium with soda ash.
+
+[long pause] Part six. Long or short? Long chains give viscosity. They can also tie solids together, so the solids are easier to remove. Short chains cover the clay edges, and thin the mud. If a thinner is too long, it does the opposite. Be careful with names: low-viscosity PAC is for fluid loss, but regular PAC also gives viscosity.
+
+[long pause] Part seven. The polymers you meet on the rig. Xanthan gum gives viscosity at low shear, and holds the cuttings. Starch controls the fluid loss, but it can ferment. CMC and PAC control the fluid loss, and PAC also coats the shale. H E C gives viscosity in brine, but it does not hold solids at rest. P H P A coats the shale and the cuttings. Polyacrylate is a thinner, and it controls the fluid loss in hot mud. Always read the product sheet for the right amount.
+
+[long pause] Part eight. Heat. Heat breaks the chain. Then the viscosity falls, and the fluid loss goes up. Oxygen, acid and a very high pH make it faster. Guar and starch are the weakest, and synthetic polymers are the strongest. An oxygen scavenger and the right pH help the polymer to live longer. Check the H T H P fluid loss after a trip, because the mud at the bottom was hot for hours.
+
+[long pause] Part nine. Good and bad sides. The good side: a polymer mud is thin at the bit, and it carries the cuttings. It has fewer solids, so drilling is faster, and the E C D is lower. The bad side: temperature, bacteria, calcium and magnesium can damage it. And drilled solids use up the polymer. So with poor solids control, a polymer mud gets expensive quickly.
+
+[long pause] Remember three things. An open chain gives viscosity. Treat the calcium before you add the polymer. And keep the mud clean.

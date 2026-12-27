@@ -1,0 +1,21 @@
+Clay can be your best friend, or your biggest problem. Bentonite makes the mud thick, and controls the fluid loss. But clay from the rock also gets into the mud, makes it too thick, and makes the hole unstable. Let us look at nine things about clay.
+
+[long pause] Part one. How clay is built. Clay is made of very thin sheets of silica and alumina. The way they are stacked makes the kind of clay. The plates are very small, so their surface is very large. The surface does the work. Attapulgite is different: it has needles, not plates.
+
+[long pause] Part two. The kinds of clay. The cation exchange capacity shows how reactive a clay is. We measure it with the methylene blue test. Montmorillonite is the clay in bentonite, and it swells the most. Illite and chlorite are much less reactive, and kaolinite is the least. Attapulgite makes salt water thick, because its needles tangle, but it does not control the fluid loss.
+
+[long pause] Part three. Clay has a charge. The face of the plate is always negative. The broken edge changes with the pH. In acid it is positive, and in a basic mud it is negative. When the edge and the face are both negative, the plates push each other away, and the mud stays thin. When the pH is low, the edges stick to the faces, and the mud gets thick.
+
+[long pause] Part four. Cation exchange. Positive ions stay near the negative face, and they can change places with ions from the water. Calcium is stronger than potassium, and potassium is stronger than sodium. But a lot of a weak ion can push out a strong one. So a lot of potassium chloride can replace calcium. Potassium holds little water around it, so it keeps the shale from swelling.
+
+[long pause] Part five. Swelling. Montmorillonite takes water between its plates. Sodium holds the plates weakly, so a lot of water comes in, and the plates can separate completely. Calcium holds the plates with two charges, so the swelling stops early. Salt in the water also makes the clay swell less.
+
+[long pause] Part six. Four states of clay. Aggregated: the plates are still in packs. Dispersed: the packs are broken into single plates. Flocculated: the plates stick edge to face, like a loose house of cards. The mud gets thick, and the filter cake leaks. Deflocculated: all the plates have the same charge, and stay apart. So the mud gets thinner. Remember: shear disperses, but chemistry deflocculates.
+
+[long pause] Part seven. Make the mud thicker or thinner. First find the reason for the change, then choose the treatment. To make it thicker, add clay or a long-chain polymer. To make it thinner, add water or a thinner, raise the pH, or remove the calcium with soda ash. But a thinner does not cure drilled solids. Remove the solids, or dilute.
+
+[long pause] Part eight. Mix bentonite. Use fresh water, with chloride below two thousand, and hardness below one hundred milligrams per litre. Remove the hardness with soda ash, and bring the pH to nine or ten with caustic soda. Then add thirty to thirty-five pounds per barrel of A P I bentonite. Wait eight hours, so the clay can take its water. For a salt water mud, let the bentonite take fresh water first, and mix it with the salt water after that.
+
+[long pause] Part nine. Bentonite mud in use. Spud mud for the top hole is about seventy percent bentonite mud and thirty percent sea or drill water. Its funnel viscosity is above one hundred seconds. A normal bentonite mud has fifteen to twenty pounds per barrel. When calcium gets in, the mud gets thick: use soda ash or bicarbonate. When salt gets in, add more PAC. When the solids are too high, use the solids control, and dilute. And treat the mud with a little bicarbonate, before you drill cement.
+
+[long pause] Remember three things. The surface of the clay does the work. Calcium pulls the plates together. And find the reason first, then choose the treatment.
