@@ -1,0 +1,21 @@
+The mud changes all the time. Heat, solids, salt and formation fluid change it. A test tells you before the well does. So take the sample at the same place, write the time and the temperature, and look at the trend. Let us look at nine tests.
+
+[long pause] Part one. Mud weight. Fill the cup, put on the lid, and let some mud come out of the hole. Clean it, balance it, and read. Check the balance every day with fresh water: eight point three three pounds per gallon. Gas in the mud makes the reading too low, and a pressurized balance solves this. Measure at the suction pit and at the flowline, usually every thirty minutes. If the mud at the flowline is lighter, look for gas or formation fluid.
+
+[long pause] Part two. Is the mud weight right? The mud weight is the pore pressure plus a safety margin. The E C D must stay below the fracture pressure. When it is too low, you see more gas, more drag, a pit gain, or a flow. When it is too high, you see losses, differential sticking and slow drilling. Ballooning takes mud with the pumps on, and gives it back with the pumps off. It looks like a kick. So treat it as a kick, until you know better.
+
+[long pause] Part three. Funnel viscosity. The funnel is quick, and you can do it every thirty minutes. It shows that something changed, but it does not tell what. Cold mud reads higher than hot mud, so compare at the same temperature. Check the funnel with fresh water: it must read twenty-six seconds. If not, clean it first.
+
+[long pause] Part four. Viscometer and gels. Heat the mud to the test temperature, usually one hundred and twenty degrees Fahrenheit. Read at six hundred, three hundred, two hundred, one hundred, six and three. For the gels, stir at six hundred, wait ten seconds, and read the highest value at three. Do the same with ten and thirty minutes. Too thick gives high pump pressure and losses. Too thin gives poor hole cleaning and barite sag.
+
+[long pause] Part five. Fluid loss. The A P I test uses one hundred p s i, room temperature, and thirty minutes. The H T H P test uses five hundred p s i of difference, and usually three hundred degrees. Its cell is half as large, so multiply the reading by two. Look at the cake too. Thin, tough and slippery is good. Thick and soft is bad. Be careful: cool the hot cell below one hundred degrees, and release the pressure before you open it.
+
+[long pause] Part six. The retort. First remove the air from the sample. The heat boils off the water and the oil, and you read both in the glass tube. The solids are not measured. They are one hundred, minus the oil and the water. Salt stays with the solids, so a salt mud needs a correction. The app makes it.
+
+[long pause] Part seven. Sand and M B T. For sand, wash the mud through a fine screen, and read the percent in the tube. Sand wears out the pumps and the tools. The M B T shows how much reactive clay is in the mud. Peroxide and acid come first, then add the blue, one millilitre at a time. The end is a blue ring that stays after two minutes. When Y P and M B T both go up, clay is getting in. When only Y P goes up, look for calcium or salt.
+
+[long pause] Part eight. pH and alkalinity. A pH meter is better than paper, but calibrate it. For P F and M F, use the filtrate. For P M, use the mud itself, so it also counts the solid lime. Add acid drop by drop, until the colour changes. P F and P M go from pink to clear, at pH eight point three. M F goes from yellow to pink, at pH four point three. If P M is much higher than P F, there is solid lime or cement in the mud.
+
+[long pause] Part nine. Chloride and hardness. Both tests use the filtrate. For chloride, add silver nitrate until the yellow turns orange red. For hardness, add E D T A until the red turns blue. More chloride means salt, seawater, or a salt water flow. More calcium means cement, anhydrite, or hard water. A sudden change in chloride can be the first sign of a flow.
+
+[long pause] Remember three things. Clean and calibrate the equipment. Look at the trend, not at one number. And a wrong test is worse than no test.

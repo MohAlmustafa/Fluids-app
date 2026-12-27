@@ -1,0 +1,17 @@
+How do you choose a mud? First, look at the formation: shale, salt, losses, pressure and temperature. Then look at the environment rules, safety, cost and supply. And ask what worked in wells like this before. The cheapest mud can give the most expensive well. Let us look at seven things.
+
+[long pause] Part one. The common systems. Here they are, from simple to strongly inhibitive. Spud mud is for the top hole. Dispersed mud is for less reactive rock and high weight, but it breaks up shale cuttings. Lime and gyp mud can live with cement and anhydrite. Salt mud is for salt sections. Potassium chloride polymer mud is for reactive shale. With glycol, it can drill difficult shale at high angle. And silicate mud is for the most reactive or fractured shale.
+
+[long pause] Part two. Potassium chloride polymer mud. Potassium replaces sodium and calcium in the clay, so the shale swells less. P H P A and PAC coat the cuttings and the wall. You get less washout, less bit balling, and a better hole. It works up to about three hundred degrees Fahrenheit. The shale uses up the potassium, so test it, and add more all the time.
+
+[long pause] Part three. Mix the system. Mix it new. Do not convert an old mud that is full of drilled solids. Treat the hardness with soda ash, to below three hundred milligrams per litre. Then add the polymers. Mix the potassium chloride in a separate pit, and add it slowly. Use caustic potash for the pH, because it adds potassium, not sodium. Look at the cuttings. Soft and mushy means: add potassium chloride. Hard and whole is good.
+
+[long pause] Part four. P H P A. P H P A is a very long polymer. It wraps around the cuttings and the clay. We call this encapsulation. In clear water, it collects the fine solids, so they settle. Keep about one to two pounds per barrel active, and keep the clay solids below six percent. A new system can get very thick at first. This hump goes away when there is enough polymer.
+
+[long pause] Part five. Glycol and the cloud point. Some glycols dissolve in cold water, but not in hot water. The temperature where they come out is the cloud point. In the warm shale, they make small drops. The drops close the pores, and coat the wall. The cake gets thinner and slippery, so there is less torque, drag and sticking. At surface the mud is cool, so the glycol dissolves again.
+
+[long pause] Part six. Work with glycol. More salt or more glycol gives a lower cloud point. So choose the glycol for the salt and for the temperature. Keep the M B T below twenty-five pounds per barrel, and keep the solids low. In the retort, the glycol comes over with the water, so the water reads too high. Measure the glycol with a refractometer, and correct it.
+
+[long pause] Part seven. Silicate. When dissolved silicate meets the shale, it turns into a hard film at once. The film stops water, ions and pressure, and closes small fractures. Use five to eight percent silicate, with potassium chloride, xanthan and PAC. Never let the pH fall below about eleven, or the silicate gels in the pits. The bad sides are high friction, and trouble with calcium and magnesium. Do not use it in an open hole reservoir.
+
+[long pause] Remember three things. Choose the mud for the formation. Test the potassium, and keep adding it. And keep the solids low in every inhibitive mud.

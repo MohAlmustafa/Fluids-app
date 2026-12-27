@@ -100,7 +100,7 @@ const I={
  skull:(x,y,s)=>at(x,y,s,()=>{g.fillStyle='#f3f3ee';g.beginPath();g.arc(0,-8,30,0,7);g.fill();g.fillRect(-15,14,30,20);g.fillStyle='#1b2126';g.beginPath();g.arc(-11,-7,8,0,7);g.arc(11,-7,8,0,7);g.fill();g.fillRect(-2,6,4,8);[-7,0,7].forEach(v=>g.fillRect(v-1,20,2.5,14))}),
  flask:(c='#e86fb0')=>(x,y,s,t)=>at(x,y,s,()=>{g.fillStyle=c;g.beginPath();g.moveTo(-19,4);g.lineTo(19,4);g.lineTo(36,38);g.lineTo(-36,38);g.fill();g.strokeStyle='#e4f7fb';g.lineWidth=5;g.lineJoin='round';g.beginPath();g.moveTo(-10,-44);g.lineTo(-10,-14);g.lineTo(-38,40);g.lineTo(38,40);g.lineTo(10,-14);g.lineTo(10,-44);g.stroke()}),
  up:(c=RED)=>(x,y,s)=>arrow(x,y,86*s,-Math.PI/2,c,34*s),down:(c=YEL)=>(x,y,s)=>arrow(x,y,86*s,Math.PI/2,c,34*s),
- mark:(m,c=CY)=>(x,y,s)=>fit(m,x,y+24*s,66*s,800,c,'center',400),
+ mark:(m,c=CY)=>(x,y,s)=>fit(m,x,y+24*s,66*s,800,c,'center',122*s),
  film:(c='#e9d26a')=>(x,y,s)=>at(x,y,s,()=>{g.fillStyle='#6b6763';g.fillRect(-42,-40,56,80);g.fillStyle=c;g.fillRect(14,-40,11,80)}),
  grains:(x,y,s)=>at(x,y,s,()=>{[[-20,-18,17],[16,-20,20],[-22,18,19],[18,20,16],[0,0,10]].forEach(p=>{g.fillStyle='#e3bd78';g.beginPath();g.arc(p[0],p[1],p[2],0,7);g.fill();g.strokeStyle='#6b451c';g.lineWidth=3;g.stroke()})}),
  flakes:(x,y,s)=>at(x,y,s,()=>{for(let i=0;i<5;i++){g.save();g.translate(CUT[i].x*60-30,-32+i*16);g.rotate(CUT[i].p-.5);g.fillStyle=i%2?'#cdd9e0':'#a9bcc7';rr(-26,-4,52,8,3);g.fill();g.restore()}}),

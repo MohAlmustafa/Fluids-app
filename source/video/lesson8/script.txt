@@ -1,0 +1,17 @@
+Mud has four parts. First, the liquid, usually water or brine. Second, solids that react with water, like bentonite and clay. Third, solids that do not react, like barite and sand. And fourth, chemicals that are dissolved in the water. Let us look at seven things in the mud.
+
+[long pause] Part one. The water. The water decides how the clay and the chemicals work, so test it before you mix. In fresh water, chemicals work best, but formation clay swells. Sea water is always there offshore, but it has salt and hardness. Saturated salt water does not dissolve the salt rock, but polymers work less. Brine protects the shale, but it costs more. Treat calcium with soda ash. Magnesium needs caustic soda.
+
+[long pause] Part two. Reactive solids. Bentonite gives viscosity and a good filter cake in fresh water. Attapulgite gives viscosity in salt water, but no fluid loss control. Clay from the rock is usually a mix. Montmorillonite swells. Illite, kaolinite and chlorite swell little, but they break into fine solids. Gumbo is young, sticky shale. It balls on the bit, and blocks the flowline. Bentonite and drilled solids together are called low gravity solids.
+
+[long pause] Part three. Weight material. A heavy material needs less volume for the same mud weight, so the mud stays thinner. Barite is the usual choice, up to about twenty-two pounds per gallon. Hematite is heavier, up to about twenty-five, but it wears the equipment. Calcium carbonate goes up to about fourteen. It dissolves in acid, so we use it in the reservoir. The highest weights are possible only with very few drilled solids.
+
+[long pause] Part four. L C M and formation solids. L C M is lost circulation material. It closes the openings where whole mud is lost. There are three types. Grains, like nut shells and calcium carbonate. Flakes, like mica. And fibres, like wood and cellulose. A mix of types and sizes works better than one. Check the limit of the downhole tools before you pump it. Sand and limestone from the rock only cost money, and wear the pumps.
+
+[long pause] Part five. pH and calcium chemicals. Caustic soda raises the pH, and removes magnesium. Caustic potash raises the pH in potassium chloride mud. Lime gives pH, and removes carbonate. Soda ash removes calcium. Bicarbonate treats cement contamination. Zinc oxide removes sulphide. Never mix caustic soda with other chemicals in the same barrel. And always add the caustic to the water, never the water to the caustic.
+
+[long pause] Part six. Thinners. Thinners are small negative molecules. They cover the positive edges of the clay, so the plates push each other away. Lignosulphonate and lignite are the classic ones. They are acids, so add caustic soda with them. Some have chrome, and many areas do not allow it. Thinners also help the cuttings to break up. So do not use them in an inhibitive mud without a reason.
+
+[long pause] Part seven. Polymers. In modern muds, polymers do much of the work that clay did before. Xanthan gum gives viscosity, and holds the cuttings. PAC, starch and CMC control the fluid loss. P H P A coats the shale. And synthetic polymers are for high temperature.
+
+[long pause] Remember three things. Test the water before you mix. We buy some solids, and the hole gives the others: remove those. And always add caustic to water.
