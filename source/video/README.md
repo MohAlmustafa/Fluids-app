@@ -6,5 +6,5 @@ Make the app copy small: `ffmpeg -i full.mp4 -c:v libx264 -preset fast -crf 34 -
 - `align.py script.txt voice.mp3 tim.json`: finds the start and end of every sentence. `tim.js` is `window.TIM=` + that file.
 - `node shots.js lesson1 out.png 3 10 20 30`: pictures at 10, 20 and 30 seconds, to check by eye.
 - `node render.js lesson1 0 4` ... `3 4`: four video parts. Join them with ffmpeg and add the voice.
-Lesson 2: script and scenes are ready, `tim.js` holds estimated times. Still to do: voice (3,199 credits), `align.py`, render.
+Lesson 2: video made (3 min 52 s) and sent to the user. It goes into the app only after the user approves it.
 Mud must always go down inside the pipe and up the annulus.
