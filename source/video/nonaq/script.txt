@@ -1,0 +1,19 @@
+A non-aqueous fluid is a mud with oil or a synthetic liquid on the outside, and not water. The usual type is an invert emulsion. This means small drops of salt water inside the oil. All the solids must be covered with oil. Let us look at eight things.
+
+[long pause] Good and bad sides. The shale stays stable, because the rock meets oil and not water. The mud is slippery, so the torque is low and the drilling is fast. It also works in hot wells. But it costs more, and losses are expensive. The rules for cuttings and waste are strict. And a gas kick is harder to see.
+
+[long pause] How an emulsifier works. Oil and water do not mix. Strong shear breaks the water into small drops. The emulsifier makes a skin around each drop. Its head likes water, and its tail likes oil. So the drops cannot join. With too little emulsifier the drops join, water separates, and the fluid loss goes up. Many emulsifiers need lime to work, so keep some extra lime in the mud.
+
+[long pause] Oil-wet solids. Barite and drilled solids like water by nature. The emulsifier and the wetting agent cover them with oil. On an oil-wet solid, water stays as a round bead. On a water-wet solid, water spreads out. Water-wet solids stick together, block the screens, and settle. The mud looks dull and grainy. Then add a wetting agent, but test it first, because too much makes the mud thin.
+
+[long pause] Salt in the water. Water goes to the side with more salt. We measure this with the water activity. Fresh water has one, and more salt gives a lower number. The mud must be equal to the shale, or a little lower. Then no water goes into the shale. Calcium chloride is the usual salt, often twenty-five to thirty percent by weight. Too much salt dries the shale, and it can crack.
+
+[long pause] How to mix it. The order is important. First the base oil, then the emulsifiers, then the lime. After this, add the brine slowly. Then add the organophilic clay, and shear the mud as long as you can. The wetting agent and the barite come last. Normal bentonite does not work in oil. New mud is still weak, and it gets better after the first trip through the bit.
+
+[long pause] The oil and water ratio. It compares only the liquids. Eighty twenty means eighty parts of oil and twenty parts of water. The solids do not count. Base oil makes the ratio higher and the mud thinner. Brine makes the ratio lower and the mud thicker. Heavy mud has many solids, so it needs a higher ratio.
+
+[long pause] Contamination and sag. Salt water makes the mud thick, and the electrical stability goes down. Check the well first, then add base oil, emulsifier and lime. C O two and H two S use up the lime. If you think of H two S, people come first. Sag means that the barite slides down, most of all in hot wells at an angle. After a trip you see light mud first, and then heavy mud. Give the mud more viscosity at three and six R P M.
+
+[long pause] A gas kick in oil mud. Gas dissolves in oil. So the first pit gain looks small. Near the surface the gas comes out, and the flow grows very fast. A small pit gain can be a large kick. Check for flow early, and follow the well control procedure of the rig.
+
+[long pause] Remember three things. Keep the emulsion strong, with emulsifier and lime. Keep the solids oil-wet. And take every pit gain seriously.

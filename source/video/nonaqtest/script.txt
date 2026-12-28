@@ -1,0 +1,19 @@
+Oil mud needs its own tests. Weight and viscosity are the same as for water-based mud. But the chemistry is done on the whole mud, because you do not get normal filtrate. Always write the temperature, because oil mud changes a lot with it. The solvents and the oil can burn, so ventilate, and wear gloves and glasses. Let us look at eight things.
+
+[long pause] Mud weight. Air and gas stay in oil mud, so the normal balance reads too low. Use the pressurized balance. Fill the cup, close the lid, and push more mud in with the hand pump. The bubbles get very small, and you read the true weight. Put the balance on its stand, and move the rider until the bubble is in the middle. Clean it with base oil, not with water.
+
+[long pause] The viscometer. Heat the mud in the hot cup, and stir it at three hundred R P M while it heats. Test always at the same temperature, for example one hundred and fifty degrees Fahrenheit. Read the six speeds, from six hundred down to three. Then measure the gels after ten seconds, ten minutes and thirty minutes. The low speeds show hole cleaning and sag. At the end, feel the bottom of the cup. Barite there means that the mud does not hold it.
+
+[long pause] H T H P fluid loss. A steel cell stands in a heater. There are six hundred p s i on top and one hundred below, so five hundred push the liquid through the paper. After thirty minutes, read the filtrate, and multiply it by two. The filtrate must be only oil. Water in it means that the emulsion is weak. In a new mud, it can be only too little shear. Cool the cell and release the pressure before you open it.
+
+[long pause] The retort. It gives oil, water and solids. The oven makes vapour, the condenser cools it, and it drops into the glass. Oil is on top, and water is below. Fill the cup without air, because air is counted as solids. Sixty percent oil and fifteen percent water give a ratio of eighty twenty. If the water goes up, think of a water flow.
+
+[long pause] Lime and salt. First add solvent, to break the emulsion. For the lime, the jar is pink, and you add acid until the pink goes. One point three times the millilitres of acid, for each millilitre of mud, gives the excess lime in pounds per barrel. For the chloride, the jar is yellow, and you add silver nitrate until it turns orange. With the water from the retort, you get the salt in the water. If the lime falls without a reason, think of C O two or H two S.
+
+[long pause] Electrical stability. Two small plates stand in the mud. Oil does not carry current, so the voltage goes up until the water drops make a bridge. This voltage is the E S. Heat the mud to one hundred and twenty degrees Fahrenheit, clean the probe, stir, and read it twice. There is no fixed good number, so look at the trend. It goes down with more water, less emulsifier, or water-wet solids. A new mud has a low E S until it goes through the bit.
+
+[long pause] Water activity and cuttings. Put the mud in a closed glass, with the probe in the air above it. Wait until the number stands still. Seventy-eight percent humidity means an activity of zero point seven eight. Do the same with clean shale. The mud must be equal to the shale, or a little lower. Look at the cuttings too. Firm pieces with tooth marks are good, and soft, round pieces took water.
+
+[long pause] Read the tests together. One test does not give the reason. More water, a lower E S and a thicker mud point to a water flow. Less lime and a lower E S point to C O two or H two S. A higher P V and more solids point to drilled solids. Dull mud and blocked screens point to water-wet solids. Uneven weight after a trip points to sag.
+
+[long pause] Remember three things. Look for water in the filtrate. Follow the trend, and not one number. And if nobody added the water, check the well first.

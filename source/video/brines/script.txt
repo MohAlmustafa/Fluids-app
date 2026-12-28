@@ -1,0 +1,19 @@
+After drilling, the reservoir still meets many fluids. A completion fluid must hold the pressure, have no solids, and fit the rock and its water. Usually it is a clear brine. This is water with a lot of dissolved salt. Let us look at eight things.
+
+[long pause] Why clear brine? The weight comes from dissolved salt, so nothing closes the pores. The salt also keeps the clay quiet. And you can filter the brine and use it again. But brine makes almost no filter cake, so much of it can go into the rock. Keep the overbalance low, or use a pill with sized solids.
+
+[long pause] Which brine? First look at the weight that you need. Potassium chloride and sodium chloride go to about ten pounds per gallon. Calcium chloride goes to about eleven point six. Calcium bromide goes to about fifteen. Zinc bromide and caesium formate go to about nineteen. The price goes up very fast, so use the simplest brine that does the job. Calcium brine makes scale if the formation water has carbonate or sulphate.
+
+[long pause] The crystal point. If a heavy brine gets too cold, salt comes out as crystals. The weight falls, and lines and pumps can plug. The curve looks like the letter V. On the left side, more salt helps against ice. On the right side, more salt raises the crystal point very fast. Calcium chloride at eleven point three has its crystal point at about twenty-eight degrees Fahrenheit. At eleven point six, it is about fifty-two. Order the brine for the coldest place.
+
+[long pause] Heat and pressure. Heat makes the brine lighter. A ten pound sodium chloride brine loses about zero point three pounds per gallon for each hundred degrees. So plan with the average temperature of the well. Pressure raises the crystal point of a strong brine. In deep water, the brine is cold and under pressure at the same time. Then it can become solid inside the pipe, and you cannot pump. Ask the lab for the crystal point under pressure.
+
+[long pause] How to mix it. Take the salt and the water from the table, because the volumes do not simply add up. Water goes in first, and then the salt, slowly. Calcium salts get very hot. Check the purity on the sack. Less pure salt means more sacks and less water. Keep the sacks closed, because the salt takes water from the air.
+
+[long pause] Keep it clean. Small solids close the pores, so filter the brine. First comes the filter press, and then the cartridges. The N T U shows how cloudy the brine is. A low number is clean. Clean the pits and the lines first. Heavy brine burns the skin and the eyes, so wear full protection. If it touches you, rinse at once with much fresh water.
+
+[long pause] The packer fluid. It stays behind the tubing, above the packer, for years. It must not settle, and it must not corrode the steel. Clear brine is good, because nothing can settle. Add an inhibitor, an oxygen scavenger and a biocide. Test them first with the brine, the steel and the rubber of the packer.
+
+[long pause] Clean the well first. After oil mud, the steel is covered with oil. First, a spacer pushes the mud out. Then the solvent dissolves the oil. Then the surfactant makes the steel water-wet. Pump fast, and give each pill about ten minutes of contact. Scrapers and brushes help, most of all in a well at an angle. Then circulate brine until it is clean. Before you change to a lighter fluid, the casing must pass the pressure test.
+
+[long pause] Remember three things. Choose the weight at the temperature of the well. Know the crystal point. And keep everything clean.
