@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.20.0
+DRILLING FLUIDS APP, version 0.21.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,15 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.21.0 (three new lessons)
+- Learning has 20 lessons now. New: 13 Non-aqueous fluids, 14 Testing non-aqueous mud, 20 Brines and completion fluids.
+- The old lessons 13 to 17 are now 15 to 19. What you have read and your quiz results stay.
+- The new lessons have pages with pictures, graphs, calculations and a quiz. They have no video yet.
+- The test equipment, the colours in the jars, the cuttings and the brine charts have their own pages, step by step.
+- Video of lesson 12: one sentence with an old lesson number is out.
+- Learn why: warnings about emulsifier and crystals open the new lessons.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.20.0 (videos of all 17 lessons)
 - Learning: every lesson has a Video tab, 3 and a half to 5 minutes each, with voice and text. Lessons 1 and 2 have new videos too.

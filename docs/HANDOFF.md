@@ -1,13 +1,23 @@
-# Drilling Fluids App — Handoff (v0.20.0)
+# Drilling Fluids App — Handoff (v0.21.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.20.0** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.21.0** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.21.0 Three new lessons
+
+- `source/src/app17.js` (data and drawings only, built after `app14.js`): `nonaq` is put after `contam` as lesson 13, `nonaqtest` is 14, `complet` is the last one, 20. The old lessons 13 to 17 are 15 to 19. Progress is stored by lesson id, so nothing is lost.
+- The files keep their names: `videos/lesson13` to `lesson17` belong to lessons 15 to 19 (lost circulation, corrosion, solids control, hole cleaning, formation damage).
+- Video of lesson 12: "Lesson fifteen shows how" is cut from the voice and the picture, because the number changed. No new voice was bought.
+- The user asked for more detail where the slides had only pictures: balance, viscometer, HTHP, retort, colours, ES meter, activity meter, cuttings, price, crystal charts, depth charts, surfactant, scraper and brush each have a page in our own drawings.
+- Different from the slides on purpose: (1) 1,200 bbl of 11.4 ppg CaCl2: the slide multiplies the lb/bbl by 840 bbl of water; it must be 1,200 bbl of brine. The lesson uses the app table: about 279,000 lb of 77 % product, not 186,480 lb. (2) Adding brine lowers the oil/water ratio; the slide says it raises it. (3) Water activity of CaCl2: the lesson uses the app salt table (0.90 at 15 %, 0.85 at 19 %); the slide table shows less salt (10.4 and 14.8 %). (4) Spacer weight: the slide and its notes do not agree; the lesson says between the two muds. (5) ES numbers in the slides are not given as limits.
+- `app15.js`, Learn why: emulsifier warnings open `nonaq`, crystallization warnings open `complet`.
+- No calculation changed.
 
 ## v0.20.0 Videos of all 17 lessons
 
@@ -158,7 +168,7 @@ All 11 points were confirmed in the code and fixed. `tests/review.js` repeats th
 - v0.9.0 Learning: the switch and practice screens have no entry point. The code, the `practice` stores and the import guard stay so that no stored job is lost. The user wants a new Learning section (short videos, notes, lectures, maths, graphs): agree the content first. After that, the design change comes last.
 - v0.9.1 (user request): `fillPV()` in `app3.js` writes PV and YP from the 600 and 300 readings while they are typed, and only fills empty boxes when a form is opened. The flow rate box on Well (`data-wflow`) is only another way to type `well.spm`; the flow rate itself is never stored. ECD shows the Well flow rate unless `job.hyd.q` is typed.
 - **v0.10.0 design (approved by the user from pictures).** All colours are variables at the top of `style.css` (light and dark); never write a colour in a rule. `A.hero()` in `app2.js` draws the amber result card; its values come from the same rows as the list below. On a phone `.body>.col` uses `display:contents` so the card can come first. `ICONS` and `icon()` are in `app3.js`. `tests/design.js` checks the numbers, contrast (at least 4.5) and fit on every screen. `style.base.css` is not used by the build.
-- All 17 lessons are in. Every lesson has its video in the app (0.20.0). Sources: `source/video/`.
+- All 20 lessons are in (0.21.0). Lessons 13, 14 and 20 have no video yet; the other 17 have one. Sources: `source/video/`.
 - Daily mud report: CANCELLED by the user (22 Dec). Inventory and cost: on hold. The app is for calculations and engineering problem solving. The user chose 1.498 for SAPP on cement, with the manual's 1.150 shown beside it.
 Local workspace: `C:\Users\DELL\.gemini\antigravity\scratch\Fluids-app\DrillingFluidsApp`
 Companion doc: `docs/V3_TEST_CASES.md` (verbatim V3-1 to V3-5 test cases & M-I Ch. 5 formulas).
@@ -172,7 +182,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.20.0 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.21.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   videos/                 # lesson videos and their pictures
@@ -192,7 +202,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.20.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.21.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)
@@ -203,6 +213,7 @@ DrillingFluidsApp/
       app10.js            # Learning screen and lesson 1; app11 lessons 2-6, app12 7-11, app13 12-14, app14 15-17
       app15.js            # Mud Test graphs, share a summary, Learn why
       app16.js            # Kill sheet
+      app17.js            # Lessons 13, 14 and 20: non-aqueous fluids, testing them, brines and completion fluids
       app6.js             # V4.1 Quick Reference (M-I + [API] pipe/salt tables) & Oilfield Unit Converter screen
     tests/
       run.js              # engine tests (V1 + V2 + V3 + Table 7a + API + BHA; cross-platform os.tmpdir())

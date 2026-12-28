@@ -137,9 +137,9 @@ const WHY = [
   [/R100\/R3|Low-shear yield/i, 'rheology', 'Gels and low shear'],
   [/turbulent|Reynolds|Re = 2,100/i, 'rheology', 'Kinds of flow'],
   [/Dilution also/i, 'solctl', 'Dilution'],
-  [/emulsion|emulsifier/i, 'chemistry', 'Surfactants'],
+  [/emulsion|emulsifier/i, 'nonaq', 'How an emulsifier works'],
   [/weighting agent adds solids/i, 'composition', 'Weight material'],
-  [/crystallization/i, 'damage', 'Completion fluid']];
+  [/crystallization/i, 'complet', 'The crystal point']];
 function whyPage(t) { const m = /^(Method|Quick estimate|Pipe end|Constants)\b/.test(t) ? null : WHY.find((q) => q[0].test(t)); if (!m) return null; const l = A.learnData.LESSONS.find((q) => q.id === m[1]), i = l.pages.findIndex((g) => g.t.includes(m[2])); return i < 0 ? null : { id: l.id, i, t: l.pages[i].t }; }
 A.why = (t) => { const p = whyPage(String(t)); return p ? ' <button type="button" class="link lw" data-lrn="why" data-id="' + p.id + '" data-i="' + p.i + '" aria-label="Learn why: ' + esc(p.t) + '">Learn why</button>' : ''; };
 A.whyData = { WHY, whyPage };

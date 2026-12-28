@@ -12,6 +12,6 @@ Anything that harms the mud is a contaminant: a solid, a liquid or a gas. Drille
 
 [long pause] Hydrogen sulphide. H two S is a deadly gas, and it breaks steel. People first, then the mud. Do not trust your nose, because at about one hundred parts per million you stop smelling it. Follow the H two S plan of the rig. The signs in the mud are a lower pH, a higher viscosity, and a dark colour. Raise the pH above eleven, add lime to hold it, and use a scavenger. At low pH, the sulphide is a gas. At high pH, it stays dissolved.
 
-[long pause] Drilled solids. Small solids do more harm than large ones, because they have much more surface. For the same volume, three micron particles have more than three hundred times the surface of one thousand micron particles. They give higher weight, slow drilling, a thick cake, stuck pipe and wear. The solids control equipment must take them out. Lesson fifteen shows how.
+[long pause] Drilled solids. Small solids do more harm than large ones, because they have much more surface. For the same volume, three micron particles have more than three hundred times the surface of one thousand micron particles. They give higher weight, slow drilling, a thick cake, stuck pipe and wear. The solids control equipment must take them out.
 
 [long pause] Remember three things. Find the reason before you treat. Add the treatment in small steps. And with H two S, people come first.
