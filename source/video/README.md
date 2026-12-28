@@ -1,5 +1,5 @@
 # Lesson videos
-Lessons 1 and 2 are in the app. To add one: put `videos/<file>.mp4` and `videos/<file>.jpg` beside `index.html`, fill `videos` of the lesson (`name`, `file`, `time`, `mb`), and add the picture to `FILES` in `sw.js`.
+All 17 lessons are in the app. To change one: put `videos/<file>.mp4` and `videos/<file>.jpg` beside `index.html`, fill `videos` of the lesson (`name`, `file`, `time`, `mb`), and add the picture to `FILES` in `sw.js`.
 Make the app copy small: `ffmpeg -i full.mp4 -c:v libx264 -preset fast -crf 34 -pix_fmt yuv420p -g 240 -c:a aac -b:a 56k -ac 1 -movflags +faststart videos/lesson1.mp4`.
 - `engine.js`: the drawing parts used by every lesson (well, rock, labels, captions, side strip).
 - `kit.js`: ready pictures for lessons 3 to 17 (cards, tables, charts, hole, rock, icons). A lesson file holds only its own scenes, and its times follow the sentences: `r(t, part, sentence)`.

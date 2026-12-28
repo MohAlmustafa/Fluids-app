@@ -50,7 +50,7 @@ quiz: [
   { q: 'The mud weight at the flowline is lower than at the suction pit. What can it be?', o: ['Too much barite', 'High pH', 'Gas or formation fluid in the mud', 'Cold mud'], a: 2, w: 'Check for flow and look at the gas readings.' },
   { q: 'The retort sample has air in it. What is wrong in the result?', o: ['Too few solids', 'Nothing', 'Too much oil', 'Too many solids'], a: 3, w: 'Less liquid is collected, so the calculated solids are too high.' },
   { q: 'Which is the best filter cake?', o: ['Thin, tough and slippery', 'Thick and soft', 'Thick and hard', 'Sticky'], a: 0, w: 'It keeps the liquid out and does not hold the pipe.' }],
-videos: [] };
+videos: [{ name: 'What each mud test tells you', file: 'lesson7', time: '4 min 39 s', mb: 5 }] };
 
 /* ================= lesson 8: composition ================= */
 const inside = () => svg('Mud is made of a liquid, reactive solids, inert solids and dissolved chemicals', R('p-mud', 14, 14, 128, 162, 6) + [[40, 44], [96, 70], [54, 104], [110, 130], [36, 150]].map((q, i) => plate(q[0], q[1], 36, i * 25)).join('') + [[74, 34], [118, 46], [30, 76], [78, 134], [122, 98], [66, 160]].map((q) => R('p-cut', q[0], q[1], 9, 8, 2)).join('') + seq(16, (i) => O('l3f', 26 + (i * 37) % 108, 26 + (i * 53) % 140, 2.2)) + [['Liquid', 'water, brine or oil', 'p-mud'], ['Reactive solids', 'clay', 'p-steel'], ['Inert solids', 'barite, sand, LCM', 'p-cut'], ['Dissolved chemicals', 'salt, soda, thinner', 'l3f']].map((q, i) => R(q[2], 160, 20 + i * 42, 14, 14, 3) + TB(184, 28 + i * 42, q[0]) + T(184, 43 + i * 42, q[1])).join(''));
@@ -90,7 +90,7 @@ quiz: [
   { q: 'What do low gravity solids include?', o: ['Barite and hematite', 'Bentonite and drilled solids', 'Only salt', 'Only LCM'], a: 1, w: 'They have SG of about 2.6.' },
   { q: 'Why do we add caustic soda with lignosulphonate?', o: ['To add colour', 'To add weight', 'It is acidic and lowers the pH', 'To kill bacteria'], a: 2, w: 'Thinners like this need a basic mud to work.' },
   { q: 'Which clay gives viscosity in salt water?', o: ['Kaolinite', 'Attapulgite', 'Illite', 'Dry bentonite'], a: 1, w: 'Its needles tangle also in salt water.' }],
-videos: [] };
+videos: [{ name: 'The four parts of mud', file: 'lesson8', time: '3 min 41 s', mb: 5 }] };
 
 /* ================= lesson 9: water-based systems ================= */
 const choose = () => svg('The choice of the mud starts from the formation, then temperature, environment, cost and supply', B(110, 74, 100, 40, ['Choose the mud']) + [[6, 14, 'Formation'], [116, 14, 'Temperature'], [226, 14, 'Mud weight'], [6, 134, 'Environment'], [116, 134, 'Cost'], [226, 134, 'Supply, storage']].map((q) => B(q[0], q[1], 88, 34, [q[2]])).join('') + arrow(66, 50, 118, 72) + arrow(160, 50, 160, 72) + arrow(254, 50, 202, 72) + arrow(66, 132, 118, 116) + arrow(160, 132, 160, 116) + arrow(254, 132, 202, 116));
@@ -133,7 +133,7 @@ quiz: [
   { q: 'Why do we use KOH in a KCl mud, not caustic soda?', o: ['It is safer to touch', 'It lowers the pH', 'It adds weight', 'It adds potassium, not sodium'], a: 3, w: 'Sodium works against the potassium.' },
   { q: 'Which system should not touch an open hole reservoir?', o: ['Calcium carbonate drill-in fluid', 'Silicate', 'Clean brine', 'Starch and brine'], a: 1, w: 'The silicate film can close the pores for good.' },
   { q: 'Why should you not convert an old clay mud into a KCl mud?', o: ['It has too many clay solids', 'It is too cold', 'It has too much water', 'It is too light'], a: 0, w: 'The salt flocculates the old clay, and the polymer is lost on it.' }],
-videos: [] };
+videos: [{ name: 'How to choose a mud system', file: 'lesson9', time: '3 min 41 s', mb: 5 }] };
 
 /* ================= lesson 10: inhibition ================= */
 const twoWays = () => svg('A cutting can stay whole, swell, or break into small pieces', R('p-cut', 134, 14, 44, 34, 4) + arrow(130, 52, 66, 84) + arrow(156, 54, 156, 80) + arrow(182, 52, 250, 84) + R('p-cut', 34, 98, 44, 34, 4) + R('p-cut', 124, 90, 64, 50, 10) + seq(12, (i) => R('p-cut', 232 + (i % 4) * 14, 96 + Math.floor(i / 4) * 14, 8, 7, 1)) + [['Inhibited', 'stays whole', 56], ['Hydration', 'it swells', 156], ['Dispersion', 'it breaks up', 258]].map((q) => TB(q[2], 160, q[0], 'middle') + T(q[2], 177, q[1], 'middle')).join(''));
@@ -170,7 +170,7 @@ quiz: [
   { q: 'What helps when the shale has small fractures?', o: ['More shear', 'A thinner', 'Glycol, asphalt or fine carbonate to close them', 'Fresh water'], a: 2, w: 'Then water and pressure cannot go deep into the rock.' },
   { q: 'Why does oil-based mud protect shale so well?', o: ['It is lighter', 'It has more clay', 'The shale touches oil, not water', 'It is cold'], a: 2, w: 'The water is inside the oil as small salty drops.' },
   { q: 'Which machine is most important to keep drilled clay out of the mud?', o: ['Shale shaker', 'Degasser', 'Mud gun', 'Centrifuge'], a: 0, w: 'It takes the cuttings out the first time, while they are still large.' }],
-videos: [] };
+videos: [{ name: 'How to keep shale stable', file: 'lesson10', time: '3 min 30 s', mb: 5 }] };
 
 /* ================= lesson 11: filtration ================= */
 const statDyn = () => svg('With the pumps on, the flow keeps the cake thin. With the pumps off, it grows', [[0, 8], [166, 22]].map((q) => { const x = q[0], c = q[1]; return R('p-mud', x, 14, 84, 120) + rock('sand', x + 84, 14, 70, 120) + R('p-cake', x + 84 - c, 14, c, 120) + (c < 10 ? [22, 46].map((d) => arrow(x + d, 120, x + d, 34, 'p-ar a1')).join('') : ''); }).join('') + TB(77, 156, 'Dynamic: pumps on', 'middle') + T(77, 173, 'thin cake, steady loss', 'middle') + TB(243, 156, 'Static: pumps off', 'middle') + T(243, 173, 'cake grows, loss slows', 'middle'));
@@ -209,7 +209,7 @@ quiz: [
   { q: 'What do you do first for a thick cake from drilled solids?', o: ['Add more bentonite', 'Raise the mud weight', 'Remove the solids or dilute', 'Stop the pumps'], a: 2, w: 'Polymer cannot repair a mud full of drilled solids.' },
   { q: 'Which product gives fluid loss control in salt mud?', o: ['Dry bentonite', 'Starch or PAC', 'Barite', 'Soda ash'], a: 1, w: 'Both work in salt. Starch needs a biocide.' },
   { q: 'You use a relaxed fluid loss in the upper part of a section. When do you lower it?', o: ['After the sand is drilled', 'When the pipe is stuck', 'Never', 'Well before the permeable zone'], a: 3, w: 'The treatment needs time to go through the whole system.' }],
-videos: [] };
+videos: [{ name: 'A thin, tight filter cake', file: 'lesson11', time: '4 min 13 s', mb: 6 }] };
 
 LESSONS.push(TST, COM, SYST, INH, FIL);
 })();

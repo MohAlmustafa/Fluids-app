@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.19.0
+DRILLING FLUIDS APP, version 0.20.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,13 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.20.0 (videos of all 17 lessons)
+- Learning: every lesson has a Video tab, 3 and a half to 5 minutes each, with voice and text. Lessons 1 and 2 have new videos too.
+- The voice says only the title of each part. The number of the part shows on the picture.
+- A video needs internet (4 to 11 MB) and loads only when you press play. From the PC folder all videos play without internet.
+- The folder is now about 100 MB, because of the videos.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.19.0 (video of lesson 2)
 - Learning, lesson 2 has a Video tab: The rock decides the mud, 3 min 52 s, with voice and text. It needs internet (about 7 MB) and loads only when you press play.

@@ -41,7 +41,7 @@ quiz: [
   { q: 'The equipment removes 80 % of the solids. What happens with the rest?', o: ['It disappears', 'It stays in the mud and must be diluted', 'It becomes barite', 'It goes to the flare'], a: 1, w: 'So better equipment means less new mud.' },
   { q: 'Why not bypass the shakers for only a few minutes?', o: ['It wakes the driller', 'The mud gets cold', 'The pH falls', 'Cuttings get into the pits and block the cones'], a: 3, w: 'And the pumps grind them to fine solids.' },
   { q: 'Which screen on the mud cleaner is safe for barite?', o: ['200 mesh or coarser', '325 mesh', 'Any', 'No screen'], a: 0, w: 'A finer screen takes out the coarse barite.' }],
-videos: [] };
+videos: [{ name: 'Take the drilled solids out', file: 'lesson15', time: '4 min 13 s', mb: 6 }] };
 
 /* ================= lesson 16: hole cleaning ================= */
 const forces = () => svg('Forces on a cutting: weight down, buoyancy and drag up', R('p-rock', 40, 0, 20, 190) + R('p-rock', 170, 0, 20, 190) + R('p-mud', 60, 0, 110, 190) + R('p-cut', 98, 78, 34, 28, 4) + arrow(108, 74, 108, 26, 'p-ar a1') + arrow(124, 74, 124, 44, 'p-ar a1') + arrow(115, 110, 115, 160, 'p-ar a2') + TB(204, 34, 'Up') + T(204, 51, 'drag of the mud') + T(204, 66, 'buoyancy') + TB(204, 134, 'Down') + T(204, 151, 'weight of the cutting'));
@@ -77,7 +77,7 @@ quiz: [
   { q: 'Which sweep is poor in a horizontal hole?', o: ['Heavy with rotation', 'Only a thick one, without rotation', 'Thin and then heavy', 'All are good'], a: 1, w: 'It goes over the top of the bed.' },
   { q: 'Should you raise the mud weight only to clean the hole?', o: ['Yes, always', 'Only at night', 'No', 'Yes, by 5 ppg'], a: 2, w: 'It raises ECD, losses and sticking. Use flow and rotation.' },
   { q: 'What must you do before you pull out of a deviated hole?', o: ['Circulate and rotate until the shaker is clean', 'Stop the pumps early', 'Add salt', 'Lower the pH'], a: 0, w: 'It often takes more than one bottoms up.' }],
-videos: [] };
+videos: [{ name: 'Bring the cuttings to surface', file: 'lesson16', time: '4 min 20 s', mb: 6 }] };
 
 /* ================= lesson 17: formation damage and drill-in fluids ================= */
 const skinPic = () => svg('Around the well there is a damaged zone where the oil flows badly', O('p-rock', 100, 94, 90) + O('p-wet', 100, 94, 46) + O('p-mud', 100, 94, 18) + [0, 1, 2, 3, 4, 5].map((i) => { const a = i * Math.PI / 3 + 0.3; return arrow(+(100 + 84 * Math.cos(a)).toFixed(1), +(94 + 84 * Math.sin(a)).toFixed(1), +(100 + 50 * Math.cos(a)).toFixed(1), +(94 + 50 * Math.sin(a)).toFixed(1), 'p-ar a2'); }).join('') + T(100, 98, 'Well', 'middle') + TB(204, 40, 'Reservoir') + T(204, 57, 'oil comes to the well') + TB(204, 100, 'Damaged zone') + T(204, 117, 'the last inches') + T(204, 132, 'before the well') + P('p-line', 'M200 96L146 96'));
@@ -113,7 +113,7 @@ quiz: [
   { q: 'What is the most important property of a drill-in cake?', o: ['Thick and hard', 'Red', 'Thin and easy to remove', 'Full of clay'], a: 2, w: 'It must come off when the well starts to flow.' },
   { q: 'How do you clean a sized salt cake?', o: ['With barite', 'With fresh or weak salt water', 'With diesel', 'It is not possible'], a: 1, w: 'The salt grains dissolve.' },
   { q: 'What must be true for a completion brine?', o: ['It is filtered and fits the formation water', 'It has much bentonite', 'It is always 8.33 ppg', 'It has PHPA'], a: 0, w: 'Solids and scale would close the pores.' }],
-videos: [] };
+videos: [{ name: 'Protect the reservoir', file: 'lesson17', time: '4 min 19 s', mb: 5 }] };
 
 LESSONS.push(SOL, HOL, DMG);
 })();

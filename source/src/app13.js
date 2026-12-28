@@ -48,7 +48,7 @@ quiz: [
   { q: 'The chloride and the pit volume both go up. What do you do first?', o: ['Add soda ash', 'Add starch', 'Check the well for flow', 'Clean the pits'], a: 2, w: 'It can be a salt water flow. Well control comes first.' },
   { q: 'Why is smell not a safe test for H₂S?', o: ['At about 100 ppm you stop smelling it', 'It smells like oil', 'It has no smell', 'It smells only in cold air'], a: 0, w: 'Use gas detectors.' },
   { q: 'Why keep the pH high if H₂S is possible?', o: ['To make the mud thin', 'To dissolve salt', 'So the sulphide stays dissolved and not gas', 'To save barite'], a: 2, w: 'But if the pH falls the gas comes back, so a scavenger is also needed.' }],
-videos: [] };
+videos: [{ name: 'Find the contaminant, then treat', file: 'lesson12', time: '3 min 49 s', mb: 5 }] };
 
 /* ================= lesson 13: lost circulation ================= */
 const zones = () => svg('Four kinds of loss zone: loose sand, natural fractures, induced fracture and caves', [0, 1, 2, 3].map((i) => { const x = 4 + i * 79; return (i === 0 ? rock('sand', x, 14, 73, 104) : R('p-rock', x, 14, 73, 104)) + R('p-mud', x + 28, 14, 17, 104) + (i === 1 ? P('p-chan', 'M' + (x + 4) + ' 40L' + (x + 28) + ' 46M' + (x + 45) + ' 44L' + (x + 70) + ' 36M' + (x + 4) + ' 92L' + (x + 28) + ' 86M' + (x + 45) + ' 88L' + (x + 70) + ' 96') : '') + (i === 2 ? P('p-mud', 'M' + (x + 28) + ' 28L' + (x + 14) + ' 76L' + (x + 28) + ' 112ZM' + (x + 45) + ' 28L' + (x + 59) + ' 76L' + (x + 45) + ' 112Z') : '') + (i === 3 ? O('p-mud', x + 20, 64, 17) + O('p-mud', x + 56, 72, 16) : ''); }).join('') + [['Loose', 'sand, gravel'], ['Natural', 'fractures'], ['Induced', 'we made it'], ['Caves', 'limestone']].map((q, i) => TB(40 + i * 79, 138, q[0], 'middle') + T(40 + i * 79, 155, q[1], 'middle')).join(''));
@@ -84,7 +84,7 @@ quiz: [
   { q: 'Losses in the reservoir. Which LCM?', o: ['One that dissolves in acid or water', 'Nut shells', 'Mica', 'Cement'], a: 0, w: 'It must be possible to clean it out later.' },
   { q: 'What starts an induced fracture?', o: ['Low gels', 'A clean hole', 'Running casing too fast', 'Low pump rate'], a: 2, w: 'The surge pressure adds to the mud weight.' },
   { q: 'What is special about a balanced pill?', o: ['It weighs 8.33 ppg', 'It has the same height in the pipe and in the annulus', 'It has no solids', 'It is always 100 bbl'], a: 1, w: 'So it stays in place when you pull the pipe.' }],
-videos: [] };
+videos: [{ name: 'How to prevent and stop losses', file: 'lesson13', time: '3 min 30 s', mb: 4 }] };
 
 /* ================= lesson 14: corrosion ================= */
 const cell = () => svg('Corrosion cell: iron leaves the steel at the anode, electrons go through the steel to the cathode', R('p-mud', 0, 0, 320, 92) + R('p-steel', 0, 92, 320, 44) + P('p-mud', 'M56 92Q82 122 108 92Z') + ION(82, 54, 'Fe²⁺', 13) + arrow(82, 98, 82, 72, 'p-ar a2') + R('p-tag', 128, 103, 74, 22, 6) + T(165, 118, 'electrons', 'middle') + arrow(204, 114, 244, 114) + ION(222, 44, 'O₂', 13) + ION(262, 44, 'H⁺', 13) + arrow(242, 62, 242, 86, 'p-ar a1') + TB(82, 156, 'Anode', 'middle') + T(82, 173, 'steel is lost here', 'middle') + TB(242, 156, 'Cathode', 'middle') + T(242, 173, 'oxygen or acid reacts', 'middle') + T(14, 18, 'Mud (carries the current)'));
@@ -119,7 +119,7 @@ quiz: [
   { q: 'What does sodium sulphite do?', o: ['It kills bacteria', 'It takes out oxygen', 'It removes H₂S', 'It coats the pipe'], a: 1, w: 'Sulphite becomes sulphate.' },
   { q: 'Which mud is least corrosive?', o: ['Fresh water mud', 'KCl mud', 'Oil-based mud', 'Seawater mud'], a: 2, w: 'Oil does not carry the current.' },
   { q: 'What does a film forming amine do?', o: ['It raises the pH a lot', 'It covers the steel with an oily film', 'It removes sand', 'It adds weight'], a: 1, w: 'Then the water does not touch the steel.' }],
-videos: [] };
+videos: [{ name: 'How to slow corrosion down', file: 'lesson14', time: '3 min 33 s', mb: 4 }] };
 
 LESSONS.push(CON, LOS, COR);
 })();

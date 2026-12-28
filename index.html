@@ -1823,7 +1823,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.20.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -3923,7 +3923,7 @@ quiz: [
   { q: 'What is the reason to raise the mud weight?', o: ['To get more buoyancy', 'To cool the bit', 'To control the formation pressure', 'To drill faster'], a: 2, w: 'Pressure control decides the mud weight. More weight than needed usually slows the drilling.' },
   { q: 'In which mud is corrosion of the drill pipe usually lowest?', o: ['Oil-based mud', 'Salt water mud', 'Fresh water mud with oxygen', 'Polymer mud with CO₂'], a: 0, w: 'Oil does not conduct electricity, and it keeps the steel wet with oil.' },
   { q: 'What happens when mud solids block the pores of the reservoir?', o: ['The ECD goes down', 'The well produces less', 'The mud gets lighter', 'Nothing important'], a: 1, w: 'This is formation damage. It costs production, or it needs an extra treatment.' }],
-videos: [{ name: 'The twelve jobs of the mud', file: 'lesson1', time: '4 min 32 s', mb: 12 }] /* files: videos/<file>.mp4 and .jpg beside index.html. The Video tab shows only when there is one. */ };
+videos: [{ name: 'The twelve jobs of the mud', file: 'lesson1', time: '4 min 4 s', mb: 11 }] /* files: videos/<file>.mp4 and .jpg beside index.html. The Video tab shows only when there is one. */ };
 const LESSONS = [FN];
 const CALCS = () => LESSONS.reduce((a, l) => a.concat(l.calcs), []);
 
@@ -4144,7 +4144,7 @@ quiz: [
   { q: 'What is the main danger in fractured dolomite?', o: ['Swelling', 'The mud gets thick', 'High pH', 'Lost circulation'], a: 3, w: 'Fractures and vugs can take a lot of mud quickly. Formation fluid can also come in.' },
   { q: 'What makes sandstone different from loose sand?', o: ['It has clay instead of quartz', 'Cement holds the grains together', 'It has no pores', 'It is always deeper'], a: 1, w: 'More cement means a stronger rock with less open space.' },
   { q: 'Why is fluorescence difficult in oil-based mud?', o: ['The lamp does not work in oil', 'The cuttings are too small', 'The oil in the mud can also glow', 'Oil-based mud is black'], a: 2, w: 'You see light from the mud, not only from the formation oil.' }],
-videos: [{ name: 'The rock decides the mud', file: 'lesson2', time: '3 min 52 s', mb: 7 }] };
+videos: [{ name: 'The rock decides the mud', file: 'lesson2', time: '3 min 37 s', mb: 7 }] };
 
 /* ================= lesson 3: chemistry ================= */
 const atom = (x, y, sym, outer, r) => O('p-ring', x, y, r) + ION(x, y, sym, 14) + seq(outer, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(outer, 1); return O('l1f', (x + r * Math.cos(a)).toFixed(1), (y + r * Math.sin(a)).toFixed(1), 4); });
@@ -4205,7 +4205,7 @@ quiz: [
   { q: 'A brine has 200,000 mg/l of salt and SG 1.13. Is the ppm the same?', o: ['Yes, always', 'No, the ppm is lower', 'No, the ppm is higher', 'It depends on the temperature only'], a: 1, w: 'ppm = mg/l ÷ SG = about 177,000. One litre of brine weighs more than 1 kg.' },
   { q: 'Which one is a source of carbonate in the mud?', o: ['Too much soda ash', 'Barite', 'Shale shaker screens', 'More mud weight'], a: 0, w: 'Also carbon dioxide from the formation or the air, and the make-up water.' },
   { q: 'What does a COD much higher than the BOD mean?', o: ['The water is clean', 'The test is wrong', 'The waste breaks down slowly in nature', 'The water has salt'], a: 2, w: 'Bacteria can eat only a small part of it.' }],
-videos: [] };
+videos: [{ name: 'The chemistry a mud engineer needs', file: 'lesson3', time: '5 min 6 s', mb: 7 }] };
 
 /* ================= lesson 4: clay ================= */
 const TS = (x, y, w, up) => { const d = []; for (let i = 0; i + 16 <= w; i += 16) d.push('M' + (x + i) + ' ' + (y + (up ? 0 : 12)) + 'l8 ' + (up ? 12 : -12) + 'l8 ' + (up ? -12 : 12) + 'z'); return P('p-tet', d.join('')); };
@@ -4250,7 +4250,7 @@ quiz: [
   { q: 'What do you do first when the mixing water is hard?', o: ['Add bentonite', 'Add barite', 'Treat it with soda ash', 'Add salt'], a: 2, w: 'Calcium and magnesium stop the bentonite from swelling.' },
   { q: 'High PV and high gels from drilled solids. What is the right treatment?', o: ['More bentonite', 'Remove solids or dilute', 'More salt', 'Lower the pH'], a: 1, w: 'A thinner does not take the solids out.' },
   { q: 'Which part of a clay plate is always negative?', o: ['The edge', 'No part', 'Only the corner', 'The face'], a: 3, w: 'The charge comes from inside the sheet, so the pH does not change it.' }],
-videos: [] };
+videos: [{ name: 'Clay: best friend or biggest problem', file: 'lesson4', time: '4 min 8 s', mb: 7 }] };
 
 /* ================= lesson 5: polymers ================= */
 const chain = (pts, c) => P('p-chain', 'M' + pts.map((q) => q.join(' ')).join('L')) + pts.map((q, i) => O(typeof c === 'function' ? c(i) : c || 'l1f', q[0], q[1], 5)).join('');
@@ -4294,7 +4294,7 @@ quiz: [
   { q: 'You see lumps (fish eyes) on the shaker. Why?', o: ['The mud is too hot', 'The pH is 9', 'The pump is too slow', 'The polymer was added too fast'], a: 3, w: 'The outside gets wet and closes the dry powder inside.' },
   { q: 'What happens to a polymer mud with poor solids control?', o: ['It gets lighter', 'Drilled solids use up the polymer and the cost goes up', 'The temperature limit goes up', 'Nothing'], a: 1, w: 'The polymer sticks to the solids and is lost.' },
   { q: 'Which polymer gives viscosity in brine but does not hold solids well at rest?', o: ['HEC', 'Xanthan gum', 'Starch', 'PHPA'], a: 0, w: 'HEC has no charge, so brine does not close it, but it makes almost no gels.' }],
-videos: [] };
+videos: [{ name: 'What polymers do in the mud', file: 'lesson5', time: '3 min 58 s', mb: 5 }] };
 
 /* ================= lesson 6: rheology ================= */
 const plates = () => svg('The top plate moves. Each layer of fluid moves a little slower than the one above', R('p-mud', 30, 34, 200, 100) + R('p-steel', 30, 24, 200, 10, 2) + R('p-steel', 30, 134, 200, 10, 2) + arrow(236, 29, 280, 29) + T(258, 18, 'Force', 'middle') + [0, 1, 2, 3].map((i) => arrow(60, 48 + i * 22, 60 + 130 - i * 34, 48 + i * 22, 'p-ar a1')).join('') + T(238, 142, 'does not move') + T(238, 60, 'moves fast') + T(30, 168, 'Shear stress = the force on the layer') + T(30, 184, 'Shear rate = how fast layers pass each other'));
@@ -4348,7 +4348,7 @@ quiz: [
   { q: 'The solids in the mud break into smaller pieces. What happens to the PV?', o: ['It goes down', 'It stays the same', 'It becomes zero', 'It goes up'], a: 3, w: 'Same volume, but much more surface and more friction.' },
   { q: 'Which flow do we usually want in the annulus?', o: ['Turbulent', 'Laminar', 'No flow', 'It does not matter'], a: 1, w: 'It lifts cuttings with less pressure and does not wash out soft rock.' },
   { q: 'Two muds have the same PV and YP, but R3 is 3 in mud A and 9 in mud B. Which holds barite better?', o: ['Mud B', 'Mud A', 'Both the same', 'Neither'], a: 0, w: 'The low readings show how the mud holds solids at rest.' }],
-videos: [] };
+videos: [{ name: 'How mud flows', file: 'lesson6', time: '4 min 46 s', mb: 7 }] };
 
 LESSONS.push(GEO, CHE, CLA, POL, RHE);
 Object.assign(window.DFA.learnKit, { TB, B, ION, seq, seq2, pic, plate, chain, rock }); /* also used by app12.js */
@@ -4406,7 +4406,7 @@ quiz: [
   { q: 'The mud weight at the flowline is lower than at the suction pit. What can it be?', o: ['Too much barite', 'High pH', 'Gas or formation fluid in the mud', 'Cold mud'], a: 2, w: 'Check for flow and look at the gas readings.' },
   { q: 'The retort sample has air in it. What is wrong in the result?', o: ['Too few solids', 'Nothing', 'Too much oil', 'Too many solids'], a: 3, w: 'Less liquid is collected, so the calculated solids are too high.' },
   { q: 'Which is the best filter cake?', o: ['Thin, tough and slippery', 'Thick and soft', 'Thick and hard', 'Sticky'], a: 0, w: 'It keeps the liquid out and does not hold the pipe.' }],
-videos: [] };
+videos: [{ name: 'What each mud test tells you', file: 'lesson7', time: '4 min 39 s', mb: 5 }] };
 
 /* ================= lesson 8: composition ================= */
 const inside = () => svg('Mud is made of a liquid, reactive solids, inert solids and dissolved chemicals', R('p-mud', 14, 14, 128, 162, 6) + [[40, 44], [96, 70], [54, 104], [110, 130], [36, 150]].map((q, i) => plate(q[0], q[1], 36, i * 25)).join('') + [[74, 34], [118, 46], [30, 76], [78, 134], [122, 98], [66, 160]].map((q) => R('p-cut', q[0], q[1], 9, 8, 2)).join('') + seq(16, (i) => O('l3f', 26 + (i * 37) % 108, 26 + (i * 53) % 140, 2.2)) + [['Liquid', 'water, brine or oil', 'p-mud'], ['Reactive solids', 'clay', 'p-steel'], ['Inert solids', 'barite, sand, LCM', 'p-cut'], ['Dissolved chemicals', 'salt, soda, thinner', 'l3f']].map((q, i) => R(q[2], 160, 20 + i * 42, 14, 14, 3) + TB(184, 28 + i * 42, q[0]) + T(184, 43 + i * 42, q[1])).join(''));
@@ -4446,7 +4446,7 @@ quiz: [
   { q: 'What do low gravity solids include?', o: ['Barite and hematite', 'Bentonite and drilled solids', 'Only salt', 'Only LCM'], a: 1, w: 'They have SG of about 2.6.' },
   { q: 'Why do we add caustic soda with lignosulphonate?', o: ['To add colour', 'To add weight', 'It is acidic and lowers the pH', 'To kill bacteria'], a: 2, w: 'Thinners like this need a basic mud to work.' },
   { q: 'Which clay gives viscosity in salt water?', o: ['Kaolinite', 'Attapulgite', 'Illite', 'Dry bentonite'], a: 1, w: 'Its needles tangle also in salt water.' }],
-videos: [] };
+videos: [{ name: 'The four parts of mud', file: 'lesson8', time: '3 min 41 s', mb: 5 }] };
 
 /* ================= lesson 9: water-based systems ================= */
 const choose = () => svg('The choice of the mud starts from the formation, then temperature, environment, cost and supply', B(110, 74, 100, 40, ['Choose the mud']) + [[6, 14, 'Formation'], [116, 14, 'Temperature'], [226, 14, 'Mud weight'], [6, 134, 'Environment'], [116, 134, 'Cost'], [226, 134, 'Supply, storage']].map((q) => B(q[0], q[1], 88, 34, [q[2]])).join('') + arrow(66, 50, 118, 72) + arrow(160, 50, 160, 72) + arrow(254, 50, 202, 72) + arrow(66, 132, 118, 116) + arrow(160, 132, 160, 116) + arrow(254, 132, 202, 116));
@@ -4489,7 +4489,7 @@ quiz: [
   { q: 'Why do we use KOH in a KCl mud, not caustic soda?', o: ['It is safer to touch', 'It lowers the pH', 'It adds weight', 'It adds potassium, not sodium'], a: 3, w: 'Sodium works against the potassium.' },
   { q: 'Which system should not touch an open hole reservoir?', o: ['Calcium carbonate drill-in fluid', 'Silicate', 'Clean brine', 'Starch and brine'], a: 1, w: 'The silicate film can close the pores for good.' },
   { q: 'Why should you not convert an old clay mud into a KCl mud?', o: ['It has too many clay solids', 'It is too cold', 'It has too much water', 'It is too light'], a: 0, w: 'The salt flocculates the old clay, and the polymer is lost on it.' }],
-videos: [] };
+videos: [{ name: 'How to choose a mud system', file: 'lesson9', time: '3 min 41 s', mb: 5 }] };
 
 /* ================= lesson 10: inhibition ================= */
 const twoWays = () => svg('A cutting can stay whole, swell, or break into small pieces', R('p-cut', 134, 14, 44, 34, 4) + arrow(130, 52, 66, 84) + arrow(156, 54, 156, 80) + arrow(182, 52, 250, 84) + R('p-cut', 34, 98, 44, 34, 4) + R('p-cut', 124, 90, 64, 50, 10) + seq(12, (i) => R('p-cut', 232 + (i % 4) * 14, 96 + Math.floor(i / 4) * 14, 8, 7, 1)) + [['Inhibited', 'stays whole', 56], ['Hydration', 'it swells', 156], ['Dispersion', 'it breaks up', 258]].map((q) => TB(q[2], 160, q[0], 'middle') + T(q[2], 177, q[1], 'middle')).join(''));
@@ -4526,7 +4526,7 @@ quiz: [
   { q: 'What helps when the shale has small fractures?', o: ['More shear', 'A thinner', 'Glycol, asphalt or fine carbonate to close them', 'Fresh water'], a: 2, w: 'Then water and pressure cannot go deep into the rock.' },
   { q: 'Why does oil-based mud protect shale so well?', o: ['It is lighter', 'It has more clay', 'The shale touches oil, not water', 'It is cold'], a: 2, w: 'The water is inside the oil as small salty drops.' },
   { q: 'Which machine is most important to keep drilled clay out of the mud?', o: ['Shale shaker', 'Degasser', 'Mud gun', 'Centrifuge'], a: 0, w: 'It takes the cuttings out the first time, while they are still large.' }],
-videos: [] };
+videos: [{ name: 'How to keep shale stable', file: 'lesson10', time: '3 min 30 s', mb: 5 }] };
 
 /* ================= lesson 11: filtration ================= */
 const statDyn = () => svg('With the pumps on, the flow keeps the cake thin. With the pumps off, it grows', [[0, 8], [166, 22]].map((q) => { const x = q[0], c = q[1]; return R('p-mud', x, 14, 84, 120) + rock('sand', x + 84, 14, 70, 120) + R('p-cake', x + 84 - c, 14, c, 120) + (c < 10 ? [22, 46].map((d) => arrow(x + d, 120, x + d, 34, 'p-ar a1')).join('') : ''); }).join('') + TB(77, 156, 'Dynamic: pumps on', 'middle') + T(77, 173, 'thin cake, steady loss', 'middle') + TB(243, 156, 'Static: pumps off', 'middle') + T(243, 173, 'cake grows, loss slows', 'middle'));
@@ -4565,7 +4565,7 @@ quiz: [
   { q: 'What do you do first for a thick cake from drilled solids?', o: ['Add more bentonite', 'Raise the mud weight', 'Remove the solids or dilute', 'Stop the pumps'], a: 2, w: 'Polymer cannot repair a mud full of drilled solids.' },
   { q: 'Which product gives fluid loss control in salt mud?', o: ['Dry bentonite', 'Starch or PAC', 'Barite', 'Soda ash'], a: 1, w: 'Both work in salt. Starch needs a biocide.' },
   { q: 'You use a relaxed fluid loss in the upper part of a section. When do you lower it?', o: ['After the sand is drilled', 'When the pipe is stuck', 'Never', 'Well before the permeable zone'], a: 3, w: 'The treatment needs time to go through the whole system.' }],
-videos: [] };
+videos: [{ name: 'A thin, tight filter cake', file: 'lesson11', time: '4 min 13 s', mb: 6 }] };
 
 LESSONS.push(TST, COM, SYST, INH, FIL);
 })();
@@ -4620,7 +4620,7 @@ quiz: [
   { q: 'The chloride and the pit volume both go up. What do you do first?', o: ['Add soda ash', 'Add starch', 'Check the well for flow', 'Clean the pits'], a: 2, w: 'It can be a salt water flow. Well control comes first.' },
   { q: 'Why is smell not a safe test for H₂S?', o: ['At about 100 ppm you stop smelling it', 'It smells like oil', 'It has no smell', 'It smells only in cold air'], a: 0, w: 'Use gas detectors.' },
   { q: 'Why keep the pH high if H₂S is possible?', o: ['To make the mud thin', 'To dissolve salt', 'So the sulphide stays dissolved and not gas', 'To save barite'], a: 2, w: 'But if the pH falls the gas comes back, so a scavenger is also needed.' }],
-videos: [] };
+videos: [{ name: 'Find the contaminant, then treat', file: 'lesson12', time: '3 min 49 s', mb: 5 }] };
 
 /* ================= lesson 13: lost circulation ================= */
 const zones = () => svg('Four kinds of loss zone: loose sand, natural fractures, induced fracture and caves', [0, 1, 2, 3].map((i) => { const x = 4 + i * 79; return (i === 0 ? rock('sand', x, 14, 73, 104) : R('p-rock', x, 14, 73, 104)) + R('p-mud', x + 28, 14, 17, 104) + (i === 1 ? P('p-chan', 'M' + (x + 4) + ' 40L' + (x + 28) + ' 46M' + (x + 45) + ' 44L' + (x + 70) + ' 36M' + (x + 4) + ' 92L' + (x + 28) + ' 86M' + (x + 45) + ' 88L' + (x + 70) + ' 96') : '') + (i === 2 ? P('p-mud', 'M' + (x + 28) + ' 28L' + (x + 14) + ' 76L' + (x + 28) + ' 112ZM' + (x + 45) + ' 28L' + (x + 59) + ' 76L' + (x + 45) + ' 112Z') : '') + (i === 3 ? O('p-mud', x + 20, 64, 17) + O('p-mud', x + 56, 72, 16) : ''); }).join('') + [['Loose', 'sand, gravel'], ['Natural', 'fractures'], ['Induced', 'we made it'], ['Caves', 'limestone']].map((q, i) => TB(40 + i * 79, 138, q[0], 'middle') + T(40 + i * 79, 155, q[1], 'middle')).join(''));
@@ -4656,7 +4656,7 @@ quiz: [
   { q: 'Losses in the reservoir. Which LCM?', o: ['One that dissolves in acid or water', 'Nut shells', 'Mica', 'Cement'], a: 0, w: 'It must be possible to clean it out later.' },
   { q: 'What starts an induced fracture?', o: ['Low gels', 'A clean hole', 'Running casing too fast', 'Low pump rate'], a: 2, w: 'The surge pressure adds to the mud weight.' },
   { q: 'What is special about a balanced pill?', o: ['It weighs 8.33 ppg', 'It has the same height in the pipe and in the annulus', 'It has no solids', 'It is always 100 bbl'], a: 1, w: 'So it stays in place when you pull the pipe.' }],
-videos: [] };
+videos: [{ name: 'How to prevent and stop losses', file: 'lesson13', time: '3 min 30 s', mb: 4 }] };
 
 /* ================= lesson 14: corrosion ================= */
 const cell = () => svg('Corrosion cell: iron leaves the steel at the anode, electrons go through the steel to the cathode', R('p-mud', 0, 0, 320, 92) + R('p-steel', 0, 92, 320, 44) + P('p-mud', 'M56 92Q82 122 108 92Z') + ION(82, 54, 'Fe²⁺', 13) + arrow(82, 98, 82, 72, 'p-ar a2') + R('p-tag', 128, 103, 74, 22, 6) + T(165, 118, 'electrons', 'middle') + arrow(204, 114, 244, 114) + ION(222, 44, 'O₂', 13) + ION(262, 44, 'H⁺', 13) + arrow(242, 62, 242, 86, 'p-ar a1') + TB(82, 156, 'Anode', 'middle') + T(82, 173, 'steel is lost here', 'middle') + TB(242, 156, 'Cathode', 'middle') + T(242, 173, 'oxygen or acid reacts', 'middle') + T(14, 18, 'Mud (carries the current)'));
@@ -4691,7 +4691,7 @@ quiz: [
   { q: 'What does sodium sulphite do?', o: ['It kills bacteria', 'It takes out oxygen', 'It removes H₂S', 'It coats the pipe'], a: 1, w: 'Sulphite becomes sulphate.' },
   { q: 'Which mud is least corrosive?', o: ['Fresh water mud', 'KCl mud', 'Oil-based mud', 'Seawater mud'], a: 2, w: 'Oil does not carry the current.' },
   { q: 'What does a film forming amine do?', o: ['It raises the pH a lot', 'It covers the steel with an oily film', 'It removes sand', 'It adds weight'], a: 1, w: 'Then the water does not touch the steel.' }],
-videos: [] };
+videos: [{ name: 'How to slow corrosion down', file: 'lesson14', time: '3 min 33 s', mb: 4 }] };
 
 LESSONS.push(CON, LOS, COR);
 })();
@@ -4739,7 +4739,7 @@ quiz: [
   { q: 'The equipment removes 80 % of the solids. What happens with the rest?', o: ['It disappears', 'It stays in the mud and must be diluted', 'It becomes barite', 'It goes to the flare'], a: 1, w: 'So better equipment means less new mud.' },
   { q: 'Why not bypass the shakers for only a few minutes?', o: ['It wakes the driller', 'The mud gets cold', 'The pH falls', 'Cuttings get into the pits and block the cones'], a: 3, w: 'And the pumps grind them to fine solids.' },
   { q: 'Which screen on the mud cleaner is safe for barite?', o: ['200 mesh or coarser', '325 mesh', 'Any', 'No screen'], a: 0, w: 'A finer screen takes out the coarse barite.' }],
-videos: [] };
+videos: [{ name: 'Take the drilled solids out', file: 'lesson15', time: '4 min 13 s', mb: 6 }] };
 
 /* ================= lesson 16: hole cleaning ================= */
 const forces = () => svg('Forces on a cutting: weight down, buoyancy and drag up', R('p-rock', 40, 0, 20, 190) + R('p-rock', 170, 0, 20, 190) + R('p-mud', 60, 0, 110, 190) + R('p-cut', 98, 78, 34, 28, 4) + arrow(108, 74, 108, 26, 'p-ar a1') + arrow(124, 74, 124, 44, 'p-ar a1') + arrow(115, 110, 115, 160, 'p-ar a2') + TB(204, 34, 'Up') + T(204, 51, 'drag of the mud') + T(204, 66, 'buoyancy') + TB(204, 134, 'Down') + T(204, 151, 'weight of the cutting'));
@@ -4775,7 +4775,7 @@ quiz: [
   { q: 'Which sweep is poor in a horizontal hole?', o: ['Heavy with rotation', 'Only a thick one, without rotation', 'Thin and then heavy', 'All are good'], a: 1, w: 'It goes over the top of the bed.' },
   { q: 'Should you raise the mud weight only to clean the hole?', o: ['Yes, always', 'Only at night', 'No', 'Yes, by 5 ppg'], a: 2, w: 'It raises ECD, losses and sticking. Use flow and rotation.' },
   { q: 'What must you do before you pull out of a deviated hole?', o: ['Circulate and rotate until the shaker is clean', 'Stop the pumps early', 'Add salt', 'Lower the pH'], a: 0, w: 'It often takes more than one bottoms up.' }],
-videos: [] };
+videos: [{ name: 'Bring the cuttings to surface', file: 'lesson16', time: '4 min 20 s', mb: 6 }] };
 
 /* ================= lesson 17: formation damage and drill-in fluids ================= */
 const skinPic = () => svg('Around the well there is a damaged zone where the oil flows badly', O('p-rock', 100, 94, 90) + O('p-wet', 100, 94, 46) + O('p-mud', 100, 94, 18) + [0, 1, 2, 3, 4, 5].map((i) => { const a = i * Math.PI / 3 + 0.3; return arrow(+(100 + 84 * Math.cos(a)).toFixed(1), +(94 + 84 * Math.sin(a)).toFixed(1), +(100 + 50 * Math.cos(a)).toFixed(1), +(94 + 50 * Math.sin(a)).toFixed(1), 'p-ar a2'); }).join('') + T(100, 98, 'Well', 'middle') + TB(204, 40, 'Reservoir') + T(204, 57, 'oil comes to the well') + TB(204, 100, 'Damaged zone') + T(204, 117, 'the last inches') + T(204, 132, 'before the well') + P('p-line', 'M200 96L146 96'));
@@ -4811,7 +4811,7 @@ quiz: [
   { q: 'What is the most important property of a drill-in cake?', o: ['Thick and hard', 'Red', 'Thin and easy to remove', 'Full of clay'], a: 2, w: 'It must come off when the well starts to flow.' },
   { q: 'How do you clean a sized salt cake?', o: ['With barite', 'With fresh or weak salt water', 'With diesel', 'It is not possible'], a: 1, w: 'The salt grains dissolve.' },
   { q: 'What must be true for a completion brine?', o: ['It is filtered and fits the formation water', 'It has much bentonite', 'It is always 8.33 ppg', 'It has PHPA'], a: 0, w: 'Solids and scale would close the pores.' }],
-videos: [] };
+videos: [{ name: 'Protect the reservoir', file: 'lesson17', time: '4 min 19 s', mb: 5 }] };
 
 LESSONS.push(SOL, HOL, DMG);
 })();

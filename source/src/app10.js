@@ -65,7 +65,7 @@ quiz: [
   { q: 'What is the reason to raise the mud weight?', o: ['To get more buoyancy', 'To cool the bit', 'To control the formation pressure', 'To drill faster'], a: 2, w: 'Pressure control decides the mud weight. More weight than needed usually slows the drilling.' },
   { q: 'In which mud is corrosion of the drill pipe usually lowest?', o: ['Oil-based mud', 'Salt water mud', 'Fresh water mud with oxygen', 'Polymer mud with CO₂'], a: 0, w: 'Oil does not conduct electricity, and it keeps the steel wet with oil.' },
   { q: 'What happens when mud solids block the pores of the reservoir?', o: ['The ECD goes down', 'The well produces less', 'The mud gets lighter', 'Nothing important'], a: 1, w: 'This is formation damage. It costs production, or it needs an extra treatment.' }],
-videos: [{ name: 'The twelve jobs of the mud', file: 'lesson1', time: '4 min 32 s', mb: 12 }] /* files: videos/<file>.mp4 and .jpg beside index.html. The Video tab shows only when there is one. */ };
+videos: [{ name: 'The twelve jobs of the mud', file: 'lesson1', time: '4 min 4 s', mb: 11 }] /* files: videos/<file>.mp4 and .jpg beside index.html. The Video tab shows only when there is one. */ };
 const LESSONS = [FN];
 const CALCS = () => LESSONS.reduce((a, l) => a.concat(l.calcs), []);
 

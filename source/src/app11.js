@@ -72,7 +72,7 @@ quiz: [
   { q: 'What is the main danger in fractured dolomite?', o: ['Swelling', 'The mud gets thick', 'High pH', 'Lost circulation'], a: 3, w: 'Fractures and vugs can take a lot of mud quickly. Formation fluid can also come in.' },
   { q: 'What makes sandstone different from loose sand?', o: ['It has clay instead of quartz', 'Cement holds the grains together', 'It has no pores', 'It is always deeper'], a: 1, w: 'More cement means a stronger rock with less open space.' },
   { q: 'Why is fluorescence difficult in oil-based mud?', o: ['The lamp does not work in oil', 'The cuttings are too small', 'The oil in the mud can also glow', 'Oil-based mud is black'], a: 2, w: 'You see light from the mud, not only from the formation oil.' }],
-videos: [{ name: 'The rock decides the mud', file: 'lesson2', time: '3 min 52 s', mb: 7 }] };
+videos: [{ name: 'The rock decides the mud', file: 'lesson2', time: '3 min 37 s', mb: 7 }] };
 
 /* ================= lesson 3: chemistry ================= */
 const atom = (x, y, sym, outer, r) => O('p-ring', x, y, r) + ION(x, y, sym, 14) + seq(outer, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(outer, 1); return O('l1f', (x + r * Math.cos(a)).toFixed(1), (y + r * Math.sin(a)).toFixed(1), 4); });
@@ -133,7 +133,7 @@ quiz: [
   { q: 'A brine has 200,000 mg/l of salt and SG 1.13. Is the ppm the same?', o: ['Yes, always', 'No, the ppm is lower', 'No, the ppm is higher', 'It depends on the temperature only'], a: 1, w: 'ppm = mg/l ÷ SG = about 177,000. One litre of brine weighs more than 1 kg.' },
   { q: 'Which one is a source of carbonate in the mud?', o: ['Too much soda ash', 'Barite', 'Shale shaker screens', 'More mud weight'], a: 0, w: 'Also carbon dioxide from the formation or the air, and the make-up water.' },
   { q: 'What does a COD much higher than the BOD mean?', o: ['The water is clean', 'The test is wrong', 'The waste breaks down slowly in nature', 'The water has salt'], a: 2, w: 'Bacteria can eat only a small part of it.' }],
-videos: [] };
+videos: [{ name: 'The chemistry a mud engineer needs', file: 'lesson3', time: '5 min 6 s', mb: 7 }] };
 
 /* ================= lesson 4: clay ================= */
 const TS = (x, y, w, up) => { const d = []; for (let i = 0; i + 16 <= w; i += 16) d.push('M' + (x + i) + ' ' + (y + (up ? 0 : 12)) + 'l8 ' + (up ? 12 : -12) + 'l8 ' + (up ? -12 : 12) + 'z'); return P('p-tet', d.join('')); };
@@ -178,7 +178,7 @@ quiz: [
   { q: 'What do you do first when the mixing water is hard?', o: ['Add bentonite', 'Add barite', 'Treat it with soda ash', 'Add salt'], a: 2, w: 'Calcium and magnesium stop the bentonite from swelling.' },
   { q: 'High PV and high gels from drilled solids. What is the right treatment?', o: ['More bentonite', 'Remove solids or dilute', 'More salt', 'Lower the pH'], a: 1, w: 'A thinner does not take the solids out.' },
   { q: 'Which part of a clay plate is always negative?', o: ['The edge', 'No part', 'Only the corner', 'The face'], a: 3, w: 'The charge comes from inside the sheet, so the pH does not change it.' }],
-videos: [] };
+videos: [{ name: 'Clay: best friend or biggest problem', file: 'lesson4', time: '4 min 8 s', mb: 7 }] };
 
 /* ================= lesson 5: polymers ================= */
 const chain = (pts, c) => P('p-chain', 'M' + pts.map((q) => q.join(' ')).join('L')) + pts.map((q, i) => O(typeof c === 'function' ? c(i) : c || 'l1f', q[0], q[1], 5)).join('');
@@ -222,7 +222,7 @@ quiz: [
   { q: 'You see lumps (fish eyes) on the shaker. Why?', o: ['The mud is too hot', 'The pH is 9', 'The pump is too slow', 'The polymer was added too fast'], a: 3, w: 'The outside gets wet and closes the dry powder inside.' },
   { q: 'What happens to a polymer mud with poor solids control?', o: ['It gets lighter', 'Drilled solids use up the polymer and the cost goes up', 'The temperature limit goes up', 'Nothing'], a: 1, w: 'The polymer sticks to the solids and is lost.' },
   { q: 'Which polymer gives viscosity in brine but does not hold solids well at rest?', o: ['HEC', 'Xanthan gum', 'Starch', 'PHPA'], a: 0, w: 'HEC has no charge, so brine does not close it, but it makes almost no gels.' }],
-videos: [] };
+videos: [{ name: 'What polymers do in the mud', file: 'lesson5', time: '3 min 58 s', mb: 5 }] };
 
 /* ================= lesson 6: rheology ================= */
 const plates = () => svg('The top plate moves. Each layer of fluid moves a little slower than the one above', R('p-mud', 30, 34, 200, 100) + R('p-steel', 30, 24, 200, 10, 2) + R('p-steel', 30, 134, 200, 10, 2) + arrow(236, 29, 280, 29) + T(258, 18, 'Force', 'middle') + [0, 1, 2, 3].map((i) => arrow(60, 48 + i * 22, 60 + 130 - i * 34, 48 + i * 22, 'p-ar a1')).join('') + T(238, 142, 'does not move') + T(238, 60, 'moves fast') + T(30, 168, 'Shear stress = the force on the layer') + T(30, 184, 'Shear rate = how fast layers pass each other'));
@@ -276,7 +276,7 @@ quiz: [
   { q: 'The solids in the mud break into smaller pieces. What happens to the PV?', o: ['It goes down', 'It stays the same', 'It becomes zero', 'It goes up'], a: 3, w: 'Same volume, but much more surface and more friction.' },
   { q: 'Which flow do we usually want in the annulus?', o: ['Turbulent', 'Laminar', 'No flow', 'It does not matter'], a: 1, w: 'It lifts cuttings with less pressure and does not wash out soft rock.' },
   { q: 'Two muds have the same PV and YP, but R3 is 3 in mud A and 9 in mud B. Which holds barite better?', o: ['Mud B', 'Mud A', 'Both the same', 'Neither'], a: 0, w: 'The low readings show how the mud holds solids at rest.' }],
-videos: [] };
+videos: [{ name: 'How mud flows', file: 'lesson6', time: '4 min 46 s', mb: 7 }] };
 
 LESSONS.push(GEO, CHE, CLA, POL, RHE);
 Object.assign(window.DFA.learnKit, { TB, B, ION, seq, seq2, pic, plate, chain, rock }); /* also used by app12.js */
