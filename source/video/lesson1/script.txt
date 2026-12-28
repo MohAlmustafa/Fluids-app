@@ -1,27 +1,27 @@
 Drilling mud is the blood of the well. It goes around all the time. It goes down inside the pipe, out of the bit, and back up the annulus. At surface it is cleaned, and pumped down again. On this trip it does twelve jobs. Let us look at them, one by one.
 
-[long pause] Job one. Clean the hole. The mud must carry the cuttings to surface as fast as the bit makes them. The most important thing is annular velocity: the speed of the mud going up. At the same time, every cutting falls slowly through the mud. This is the slip velocity. The cutting moves up only when the mud is faster than the slip. A usual guide is one hundred feet per minute or more. In a deviated hole, the cuttings fall to the low side and make a bed. Pipe rotation helps to move it.
+[long pause] Clean the hole. The mud must carry the cuttings to surface as fast as the bit makes them. The most important thing is annular velocity: the speed of the mud going up. At the same time, every cutting falls slowly through the mud. This is the slip velocity. The cutting moves up only when the mud is faster than the slip. A usual guide is one hundred feet per minute or more. In a deviated hole, the cuttings fall to the low side and make a bed. Pipe rotation helps to move it.
 
-[long pause] Job two. Control the pressure. The weight of the mud column holds back the fluids in the rock. Mud weight too low: the rock fluids come into the well. This is a kick. Mud weight too high: the rock breaks, and the mud is lost. When the pumps run, friction in the annulus adds pressure. This total is called the ECD. Keep the mud weight and the ECD inside the safe window.
+[long pause] Control the pressure. The weight of the mud column holds back the fluids in the rock. Mud weight too low: the rock fluids come into the well. This is a kick. Mud weight too high: the rock breaks, and the mud is lost. When the pumps run, friction in the annulus adds pressure. This total is called the E C D. Keep the mud weight and the E C D inside the safe window.
 
-[long pause] Job three. Hold the solids, and release them. When the pumps stop, the mud becomes a gel, and holds the cuttings and the barite in place. When the pumps start, the gel must break easily. If the gels are weak, the cuttings fall, and the pipe can get stuck. If the gels are too strong, the pressure is very high when the pumps start, and this can break the rock.
+[long pause] Hold the solids, and release them. When the pumps stop, the mud becomes a gel, and holds the cuttings and the barite in place. When the pumps start, the gel must break easily. If the gels are weak, the cuttings fall, and the pipe can get stuck. If the gels are too strong, the pressure is very high when the pumps start, and this can break the rock.
 
-[long pause] Job four. Protect the formation. Some shales take water from the mud, and swell. Then the hole gets tight. Salt can dissolve, and then the hole gets too wide. In the reservoir, solids and swelling clay can block the pores, and the well produces less. Salt or polymer in the mud keeps the clay quiet.
+[long pause] Protect the formation. Some shales take water from the mud, and swell. Then the hole gets tight. Salt can dissolve, and then the hole gets too wide. In the reservoir, solids and swelling clay can block the pores, and the well produces less. Salt or polymer in the mud keeps the clay quiet.
 
-[long pause] Job five. Seal the wall. The mud pressure is higher than the pressure in the sand, so liquid goes into the rock. The solids stay on the wall, and build a filter cake. A good cake is thin, tough, and lets very little liquid through. A thick cake makes the hole smaller, and the pipe can stick.
+[long pause] Seal the wall. The mud pressure is higher than the pressure in the sand, so liquid goes into the rock. The solids stay on the wall, and build a filter cake. A good cake is thin, tough, and lets very little liquid through. A thick cake makes the hole smaller, and the pipe can stick.
 
-[long pause] Job six. Cool and lubricate. The bit and the pipe make heat. The mud takes it away, and carries it to surface. It also makes a slippery film between the pipe and the wall. This lowers torque and drag, above all in horizontal wells.
+[long pause] Cool and lubricate. The bit and the pipe make heat. The mud takes it away, and carries it to surface. It also makes a slippery film between the pipe and the wall. This lowers torque and drag, above all in horizontal wells.
 
-[long pause] Job seven. Power the tools, and send data. The flow turns the mud motor, and the motor turns the bit. The MWD tool sends its data to surface as pressure pulses in the mud. Too much sand or LCM can plug or wear these tools.
+[long pause] Power the tools, and send data. The flow turns the mud motor, and the motor turns the bit. The M W D tool sends its data to surface as pressure pulses in the mud. Too much sand or L C M can plug or wear these tools.
 
-[long pause] Job eight. Protect people and nature. The mud must be safe for the crew, for the land, and for the sea. Read the safety data sheet. Use the mud again where you can, and send the waste to approved disposal.
+[long pause] Protect people and nature. The mud must be safe for the crew, for the land, and for the sea. Read the safety data sheet. Use the mud again where you can, and send the waste to approved disposal.
 
-[long pause] Job nine. Give information. The cuttings show which rock we are drilling. Gas in the mud is an early warning. Logging tools also need the right mud.
+[long pause] Give information. The cuttings show which rock we are drilling. Gas in the mud is an early warning. Logging tools also need the right mud.
 
-[long pause] Job ten. Limit corrosion. Oxygen, carbon dioxide and hydrogen sulphide dissolve in the mud, and attack the steel. We keep the pH high, and we add scavengers and inhibitors.
+[long pause] Limit corrosion. Oxygen, carbon dioxide and hydrogen sulphide dissolve in the mud, and attack the steel. We keep the pH high, and we add scavengers and inhibitors.
 
-[long pause] Job eleven. Carry part of the string. The mud pushes up on the pipe, so the hook carries less weight. This is buoyancy.
+[long pause] Carry part of the string. The mud pushes up on the pipe, so the hook carries less weight. This is buoyancy.
 
-[long pause] Job twelve. Drill fast, and save money. Mud is only about five to ten percent of the well cost, but it controls much of the time. The best mud is not the cheapest one. It is the one that gives a well without problems.
+[long pause] Drill fast, and save money. Mud is only about five to ten percent of the well cost, but it controls much of the time. The best mud is not the cheapest one. It is the one that gives a well without problems.
 
-[long pause] Remember: the jobs are connected. More viscosity carries the cuttings better, but it also raises the ECD. So good mud is always a balance. Keep the mud healthy, and you keep the well healthy.
+[long pause] Remember: the jobs are connected. More viscosity carries the cuttings better, but it also raises the E C D. So good mud is always a balance. Keep the mud healthy, and you keep the well healthy.

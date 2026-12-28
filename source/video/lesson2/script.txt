@@ -1,21 +1,21 @@
 The rock decides the mud. One well goes through many rocks: shale, sandstone, limestone and salt. Each one brings its own problem. When you know the rock, you can treat the mud before the problem grows. Let us look at nine things, one by one.
 
-[long pause] Part one. Clay and shale. Shale has many pores, but almost no permeability. Reactive shale takes water from the mud, and swells. Then pieces break away, and the hole gets too wide. In the wide part, the mud slows down, and the cuttings stay there. The clay also goes into the mud, and makes it thick. More inhibition helps.
+[long pause] Clay and shale. Shale has many pores, but almost no permeability. Reactive shale takes water from the mud, and swells. Then pieces break away, and the hole gets too wide. In the wide part, the mud slows down, and the cuttings stay there. The clay also goes into the mud, and makes it thick. More inhibition helps.
 
-[long pause] Part two. Read the cavings. Cavings are pieces that fall from the wall. The bit did not cut them. Rounded pieces have turned in the hole for a long time: the hole cleaning is poor. Long, thin pieces mean high pressure or stress in the shale: the mud weight may be too low. Sticky pieces mean that the shale takes up water: use more inhibition.
+[long pause] Read the cavings. Cavings are pieces that fall from the wall. The bit did not cut them. Rounded pieces have turned in the hole for a long time: the hole cleaning is poor. Long, thin pieces mean high pressure or stress in the shale: the mud weight may be too low. Sticky pieces mean that the shale takes up water: use more inhibition.
 
-[long pause] Part three. Sand and sandstone. Both are made of quartz grains. In loose sand, nothing holds the grains, so the sand can fall in. In sandstone, cement holds them together. Sandstone is often permeable. So mud can be lost, formation fluid can come in, and the pipe can stick to the wall. A thin, tight filter cake protects the hole.
+[long pause] Sand and sandstone. Both are made of quartz grains. In loose sand, nothing holds the grains, so the sand can fall in. In sandstone, cement holds them together. Sandstone is often permeable. So mud can be lost, formation fluid can come in, and the pipe can stick to the wall. A thin, tight filter cake protects the hole.
 
-[long pause] Part four. Limestone and dolomite. In these rocks, the hole is usually stable. The danger is in the fractures. When water changes limestone into dolomite, small holes can open. We call them vugs. Fractures and vugs can take all the mud in a short time. Watch the pit level, and have lost circulation material ready.
+[long pause] Limestone and dolomite. In these rocks, the hole is usually stable. The danger is in the fractures. When water changes limestone into dolomite, small holes can open. We call them vugs. Fractures and vugs can take all the mud in a short time. Watch the pit level, and have lost circulation material ready.
 
-[long pause] Part five. Evaporites. When sea water dries, it leaves minerals behind. The least soluble comes first, and the most soluble comes last. The order is dolomite, gypsum, rock salt, and then potash. Deep in the ground, gypsum loses its water, and becomes anhydrite.
+[long pause] Evaporites. When sea water dries, it leaves minerals behind. The least soluble comes first, and the most soluble comes last. The order is dolomite, gypsum, rock salt, and then potash. Deep in the ground, gypsum loses its water, and becomes anhydrite.
 
-[long pause] Part six. Drill salt and anhydrite. Fresh mud dissolves salt, and the hole gets too wide. Use salt-saturated mud, or oil-based mud. Deep, hot salt also moves slowly into the hole, and can hold the pipe. More mud weight slows it down. Anhydrite gives calcium to the mud. The calcium makes a clay mud thick. Soda ash removes it.
+[long pause] Drill salt and anhydrite. Fresh mud dissolves salt, and the hole gets too wide. Use salt-saturated mud, or oil-based mud. Deep, hot salt also moves slowly into the hole, and can hold the pipe. More mud weight slows it down. Anhydrite gives calcium to the mud. The calcium makes a clay mud thick. Soda ash removes it.
 
-[long pause] Part seven. Porosity and permeability. Porosity is the open space in the rock. Permeability tells how well the pores are connected. When they are not connected, the fluid stays inside. When they are connected, the fluid can move. This rock can give a kick, losses, or stuck pipe.
+[long pause] Porosity and permeability. Porosity is the open space in the rock. Permeability tells how well the pores are connected. When they are not connected, the fluid stays inside. When they are connected, the fluid can move. This rock can give a kick, losses, or stuck pipe.
 
-[long pause] Part eight. Where oil and gas collect. Oil and gas are lighter than water, so they move up. They stop under tight rock. This place is called a trap. Gas is on top, oil is in the middle, and water is at the bottom. A trap can be a dome, a fault, or the side of a salt dome.
+[long pause] Where oil and gas collect. Oil and gas are lighter than water, so they move up. They stop under tight rock. This place is called a trap. Gas is on top, oil is in the middle, and water is at the bottom. A trap can be a dome, a fault, or the side of a salt dome.
 
-[long pause] Part nine. See oil on the cuttings. Crude oil shines under ultraviolet light. Some minerals shine too, so the geologist must confirm it. Oil in the mud can also shine. So tell the geologist before you add any oil to the mud.
+[long pause] See oil on the cuttings. Crude oil shines under ultraviolet light. Some minerals shine too, so the geologist must confirm it. Oil in the mud can also shine. So tell the geologist before you add any oil to the mud.
 
 [long pause] Remember: first know the rock, then choose the mud. Look at the cuttings on every shift. They tell you what is happening in the well.
