@@ -1,5 +1,5 @@
 # Lesson videos
-17 of the 20 lessons have a video in the app; lessons 13 (non-aqueous fluids), 14 (testing it) and 20 (brines) have none yet. The folders and files keep their old numbers: `lesson13` to `lesson17` belong to lessons 15 to 19 of the app. To change one: put `videos/<file>.mp4` and `videos/<file>.jpg` beside `index.html`, fill `videos` of the lesson (`name`, `file`, `time`, `mb`), and add the picture to `FILES` in `sw.js`.
+All 20 lessons have a video in the app. `nonaq`, `nonaqtest` and `brines` belong to lessons 13, 14 and 20. The other folders and files keep their old numbers: `lesson13` to `lesson17` belong to lessons 15 to 19 of the app. To change one: put `videos/<file>.mp4` and `videos/<file>.jpg` beside `index.html`, fill `videos` of the lesson (`name`, `file`, `time`, `mb`), and add the picture to `FILES` in `sw.js`.
 Make the app copy small: `ffmpeg -i full.mp4 -c:v libx264 -preset fast -crf 34 -pix_fmt yuv420p -g 240 -c:a aac -b:a 56k -ac 1 -movflags +faststart videos/lesson1.mp4`.
 - `engine.js`: the drawing parts used by every lesson (well, rock, labels, captions, side strip).
 - `kit.js`: ready pictures for lessons 3 to 17 (cards, tables, charts, hole, rock, icons). A lesson file holds only its own scenes, and its times follow the sentences: `r(t, part, sentence)`.

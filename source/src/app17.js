@@ -62,7 +62,7 @@ quiz: [
   { q: 'Why is a gas kick harder to see in oil mud?', o: ['Oil mud is dark', 'The pumps are louder', 'The gas dissolves in the oil', 'There is no gas in oil mud wells'], a: 2, w: 'The pit gain is small first, and then it grows very fast near the surface.' },
   { q: 'What do you do to stop barite sag?', o: ['Add wetting agent only', 'Add base oil', 'Stop the pumps', 'Raise the viscosity at 3 and 6 rpm'], a: 3, w: 'Organophilic clay helps the mud to hold the barite.' },
   { q: 'Which clay gives viscosity in oil?', o: ['Normal bentonite', 'Clay treated with an amine', 'Drilled shale', 'Any clay with salt'], a: 1, w: 'It is called organophilic clay. Normal bentonite needs water.' }],
-videos: [] };
+videos: [{ name: 'How oil mud works', file: 'nonaq', time: '3 min 42 s', mb: 6 }] };
 
 /* ================= testing non-aqueous mud ================= */
 const balPic = () => svg('Pressurized mud balance: cup, lid with valve, screw cap, arm with rider, and the hand pump', R('p-steel', 20, 58, 52, 62, 5) + R('p-mud', 26, 70, 40, 44, 3) + R('p-cake', 16, 48, 60, 11, 3) + R('p-steel', 41, 34, 10, 15, 2) + R('p-steel', 72, 72, 230, 12, 2) + seq(12, (i) => P('p-line', 'M' + (146 + i * 12) + ' 72V78')) + R('p-cut', 206, 66, 16, 24, 3) + P('p-line', 'M104 84L94 104H114Z') + O('p-box', 122, 78, 4.5) + R('p-steel', 176, 134, 104, 12, 4) + R('p-cake', 166, 135, 11, 10, 2) + O('p-cut', 288, 140, 10) + TB(60, 26, 'Valve') + T(46, 138, 'Cup with mud', 'middle') + T(104, 119, 'Knife edge', 'middle') + T(122, 62, 'Bubble', 'middle') + TB(214, 58, 'Rider', 'middle') + T(228, 166, 'Hand pump: pushes more mud', 'middle') + T(228, 180, 'in through the valve', 'middle'));
@@ -119,7 +119,7 @@ quiz: [
   { q: 'You find barite at the bottom of the hot cup after the viscometer test. What does it mean?', o: ['The cup is dirty', 'The mud is too thick', 'The mud does not hold the barite', 'It is normal'], a: 2, w: 'Think of sag. Check the 6 and 3 rpm readings.' },
   { q: 'With what do you clean shale cuttings before the activity test?', o: ['Fresh water', 'Base oil', 'Acid', 'Seawater'], a: 1, w: 'Water would change the activity of the shale.' },
   { q: 'Water in the retort goes up, the ES goes down, and nobody added water. What do you do first?', o: ['Check the well for flow', 'Add barite', 'Add lime', 'Clean the retort'], a: 0, w: 'It can be a salt water flow. Well control comes first.' }],
-videos: [] };
+videos: [{ name: 'What each oil mud test tells you', file: 'nonaqtest', time: '4 min 22 s', mb: 6 }] };
 
 /* ================= brines and completion fluids ================= */
 const BRN = [['KCl', 9.7, 'cheap, good for clay'], ['NaCl', 10, 'cheap, easy to get'], ['Sodium formate', 11.1, 'mild for steel'], ['CaCl₂', 11.6, 'cheap, gets hot when mixed'], ['NaBr', 12.7, 'no calcium, so less scale'], ['Potassium formate', 13.1, 'good for shale and polymers'], ['CaBr₂', 15.1, 'costs more'], ['CaBr₂ with ZnBr₂', 19.2, 'acid, very dangerous, strict rules'], ['Caesium formate', 19.2, 'very high price']];
@@ -174,7 +174,7 @@ quiz: [
   { q: 'Why is brine the best packer fluid?', o: ['It is cheap', 'It has no solids that can settle', 'It is thick', 'It is black'], a: 1, w: 'It also needs an inhibitor, a scavenger and a biocide.' },
   { q: 'What does the surfactant do in the clean-up?', o: ['It adds weight', 'It makes a cake', 'It makes the steel water-wet', 'It removes chloride'], a: 2, w: 'Oil mud leaves the steel oil-wet.' },
   { q: 'Heavy brine is on your skin. What do you do?', o: ['Rinse at once with much fresh water', 'Wait until the end of the shift', 'Wipe it with diesel', 'Nothing'], a: 0, w: 'It takes water out of the skin and burns it.' }],
-videos: [] };
+videos: [{ name: 'How to choose and use a brine', file: 'brines', time: '3 min 46 s', mb: 5 }] };
 
 LESSONS.splice(LESSONS.findIndex((l) => l.id === 'contam') + 1, 0, NAF, NAT); LESSONS.push(CMP);
 })();

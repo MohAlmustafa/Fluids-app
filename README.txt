@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.21.0
+DRILLING FLUIDS APP, version 0.22.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,11 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.22.0 (videos of the three new lessons)
+- Learning: lessons 13 (Non-aqueous fluids), 14 (Testing non-aqueous mud) and 20 (Brines and completion fluids) have a Video tab. All 20 lessons have a video now.
+- A video needs internet (5 to 6 MB) and loads only when you press play. From the PC folder all videos play without internet.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.21.0 (three new lessons)
 - Learning has 20 lessons now. New: 13 Non-aqueous fluids, 14 Testing non-aqueous mud, 20 Brines and completion fluids.
