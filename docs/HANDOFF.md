@@ -9,6 +9,26 @@ GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo 
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
 
+## For Antigravity: last check, version 0.22.0 (28 Dec 2026)
+Check and report only. Do not change any file, do not commit. The user brings your report to Claude.
+First look at line 1 of `README.txt`: it must say 0.22.0. If not, stop and tell the user that the folder is old.
+Your last check was 0.16.0 to 0.18.0. New since then: 0.18.1 to 0.22.0. What each version did is in the sections below.
+
+1. Your last four points (fixed in 0.18.1). Repeat your own steps: `n in the pipe` with only one of the 100 and 3 rpm readings; the pit gain note in a deviated or off-bottom well; "Pressure rise" when FCP is above ICP; the round tank warning.
+2. Lessons 13, 14 and 20 (`source/src/app17.js`): non-aqueous fluids, testing non-aqueous mud, brines and completion fluids. This is the most important part, nobody but Claude has checked it.
+   - Read every page, graph and quiz question as a drilling fluids engineer. Look for wrong facts, wrong units, wrong limits and unsafe advice.
+   - Recalculate by hand every card in the tab Calculations (oil/water ratio, base oil and water to change it, ratio after a water flow, excess lime, lime to add, CaCl2 in the mud and in the water phase, brine weight, surface weight for a hot well, sacks, pill volume). Use your own numbers, not only the example.
+   - Move every control in the tab Graphs to both ends. Check that the text and the numbers still agree.
+   - Where a lesson and a tool in the app show the same number (OWR, Solids, Brine), compare them.
+3. Videos: all 20 lessons have one, all with new voices since your check. Check the statements, numbers and drawings, first in lessons 13, 14 and 20. You can read the spoken text in `source/video/<folder>/script.txt` (`nonaq`, `nonaqtest`, `brines`, `lesson1` to `lesson17`; 13 to 17 belong to lessons 15 to 19). The voice does not say the part numbers; the user wants it so.
+4. Old jobs: open an older job file. The numbers must be the same as before. No calculation was changed after 0.17.1.
+5. Phone size (320 and 390 px), light and dark, for the three new lessons: nothing cut off, no sideways scroll.
+6. Names: no company, well, field or rig name in anything the user of the app can see.
+
+Already decided, do not report: "Phase 2 plan" above; the "Not changed" list of the fourth review; the loss limits 10 and 500 bbl/hr; the five differences from the slides in the 0.21.0 section (if you think one of them is wrong, show the calculation); the file names `lesson13` to `lesson17`. Phase 3 is not agreed: no new features.
+
+For every finding give: the screen, the numbers you typed, what you got, what you expected, and why, with the source or the calculation. Sort them: errors first, then ideas. If a point has no fault, write "checked, no fault". If you could not test something, say so; do not write that it passed.
+
 ## v0.22.0 Videos of lessons 13, 14 and 20
 
 - `videos/nonaq.mp4` (3 min 42 s), `nonaqtest.mp4` (4 min 22 s) and `brines.mp4` (3 min 46 s) with their pictures; entries in `videos` of the three lessons in `app17.js`; pictures added to `FILES` in `sw.js`. The user approved the videos. Sources: `source/video/nonaq/`, `nonaqtest/`, `brines/`.
