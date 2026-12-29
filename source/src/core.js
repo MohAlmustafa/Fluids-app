@@ -176,6 +176,11 @@ function saltProps(salt, kgL) {
   }
   return interpolateSalt(salt, kgL);
 }
+/* The lowest or highest row typed as printed (NaCl 8.38 lb/gal for 1.005 kg/l) means that row. */
+function rowEnd(salt, ppg) {
+  const rows = tableRows(salt), k = ppg / C.PPG_PER_SG, lo = rows[0], hi = rows[rows.length - 1];
+  return k < lo[1] && ppg >= lo[2] - 0.0051 ? lo[1] : k > hi[1] && ppg <= hi[2] + 0.0051 ? hi[1] : k;
+}
 const anionName = (salt) => (salt === 'K2SO4' ? 'Sulfate' : /Br/.test(salt) ? 'Bromide' : /COOH$/.test(salt) ? 'Formate' : 'Chloride');
 const saltSource = (salt) => { const m = saltInfo(salt); return m && m.supplement ? m.source : TABLES.source; };
 const saltRef = (salt) => { const m = saltInfo(salt); return m && m.supplement ? 'the supplementary salt table' : 'the built-in salt table'; };
@@ -218,7 +223,7 @@ function brineSalt(i) {
   const purity = i.purity == null ? 1 : i.purity;
   if (!(purity > 0 && purity <= 1)) e.push('Salt purity must be above 0 and at most 100%.');
   if (e.length) return result(e, w);
-  const salt = info.key, kgL = i.density_ppg / C.PPG_PER_SG;
+  const salt = info.key, kgL = rowEnd(info.key, i.density_ppg);
   const hit = interpolateSalt(salt, kgL);
   if (!hit) {
     const rows = tableRows(salt);
@@ -255,7 +260,7 @@ function weightUpSalt(i) {
   const salt = info.key, rows = tableRows(salt), top = rows[rows.length - 1];
   if (i.W1 < C.PPG_PER_SG - 1e-9) e.push('The initial density is below fresh water (' + UF('density', 8.345, 3) + ').');
   if (i.W2 <= i.W1) e.push(i.W2 < i.W1 ? 'The target is below the initial density. Use dilution to lower it.' : 'The target equals the initial density. Nothing to add.');
-  const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG);
+  const p1 = e.length ? null : saltProps(salt, i.W1 / C.PPG_PER_SG), p2 = e.length ? null : saltProps(salt, i.W2 / C.PPG_PER_SG > top[1] ? rowEnd(salt, i.W2) : i.W2 / C.PPG_PER_SG);
   if (!e.length && !p1) e.push('The initial density is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ').');
   if (!e.length && !p2) e.push('The target is above the ' + info.name.toLowerCase() + ' table range (up to ' + UF('density', top[2]) + ', ' + top[0] + ' % w/w). The app does not extrapolate.');
   if (e.length) return result(e, w);
@@ -427,6 +432,16 @@ function stringProps(c, tjOn) {
   }
   return { cap, disp, annAdj, corrected, plainCap: cap0, plainDisp };
 }
+/* One hole at each depth. Where intervals overlap, the mud is inside the inner one: casing or liner before open hole, then the smaller ID. */
+function innerHoles(H) {
+  const cut = Array.from(new Set(H.flatMap((h) => [h.top, h.bottom]))).sort((a, b) => a - b), o = [];
+  for (let k = 0; k < cut.length - 1; k++) {
+    const a = cut[k], b = cut[k + 1], c = H.filter((h) => h.top < b - 1e-9 && h.bottom > a + 1e-9); if (b - a < 1e-9 || !c.length) continue;
+    const h = c.reduce((p, q) => ((p.type === 'open') !== (q.type === 'open') ? (q.type === 'open' ? p : q) : q.id < p.id ? q : p)), last = o[o.length - 1];
+    if (last && last.src === h && Math.abs(last.bottom - a) < 1e-9) last.bottom = b; else o.push(Object.assign({}, h, { top: a, bottom: b, src: h }));
+  }
+  o.forEach((h) => { delete h.src; }); return o;
+}
 function wellVolumes(i) {
   const e = [], w = [];
   const holes = (i.holes || []).slice().sort((a, b) => a.top - b.top), str = i.string || [];
@@ -435,7 +450,7 @@ function wellVolumes(i) {
   if (e.length) return result(e, w);
   holes.forEach((h, n) => {
     if (!(finite(h.top) && finite(h.bottom) && h.bottom > h.top && h.top >= 0)) e.push('Hole interval ' + (n + 1) + ': enter a top and a bottom MD, with the bottom below the top.');
-    if (!pos(h.id)) e.push('Hole interval ' + (n + 1) + ': enter the inside diameter.');
+    if (!pos(h.id)) e.push('Hole interval ' + (n + 1) + ': enter the inside diameter.'); else if (h.id > 100) e.push('Hole interval ' + (n + 1) + ': the inside diameter (' + UF('dia', h.id) + ') is too large. Use a point for decimals.');
   });
   str.forEach((c, n) => {
     if (!(pos(c.od) && pos(c.id) && pos(c.len))) e.push('String component ' + (n + 1) + ': enter OD, ID and length.');
@@ -444,14 +459,14 @@ function wellVolumes(i) {
   if (e.length) return result(e, w);
   const pump = pumpOutput(i.pump); if (!pump.ok) return result(pump.errors, w);
   if (i.mdTvdTrap) e.push('Volumes use measured depth (MD). Enter MD, not TVD.');
-  const TD = holes[holes.length - 1].bottom, bit = str.reduce((s, c) => s + c.len, 0);
+  const TD = Math.max(...holes.map((h) => h.bottom)), bit = str.reduce((s, c) => s + c.len, 0);
   if (bit > TD + 1e-9) e.push('The string (' + UF('length', bit, 0) + ') is longer than the hole (' + UF('length', TD, 0) + ' MD). Check the lengths.');
   if (holes[0].top > 1e-9) w.push('The first hole interval starts at ' + UF('length', holes[0].top) + ', not at surface.');
-  for (let n = 1; n < holes.length; n++) { const g = holes[n].top - holes[n - 1].bottom; if (Math.abs(g) > 1e-6) w.push(g > 0 ? 'Gap of ' + UF('length', g, 0) + ' between hole intervals ' + n + ' and ' + (n + 1) + '.' : 'Hole intervals ' + n + ' and ' + (n + 1) + ' overlap by ' + UF('length', -g, 0) + '.'); }
+  { let end = holes[0].bottom, at = 1; for (let n = 1; n < holes.length; n++) { const h = holes[n], g = h.top - end; if (g > 1e-6) w.push('Gap of ' + UF('length', g, 0) + ' between hole intervals ' + at + ' and ' + (n + 1) + '.'); else if (g < -1e-6) w.push('Hole intervals ' + at + ' and ' + (n + 1) + ' overlap by ' + UF('length', Math.min(-g, h.bottom - h.top), 0) + '. The overlap is counted once, with the inner one: casing or liner before open hole, then the smaller ID.'); if (h.bottom > end) { end = h.bottom; at = n + 1; } } }
   if (e.length) return result(e, w);
   // effective hole capacity (bbl/ft) per interval
   let gauge = false;
-  const H = holes.map((h) => {
+  const H = innerHoles(holes).map((h) => {
     let cap = h.id * h.id / K1029, basis = 'cased';
     if (h.type === 'open') {
       if (finite(h.caliper) && h.caliper > 0) { cap = h.caliper * h.caliper / K1029; basis = 'caliper'; }
@@ -569,12 +584,17 @@ function displacementOp(i) {
 function spotPill(i) {
   if (!(finite(i.from) && finite(i.to) && i.to > i.from)) return result(['Enter the top and bottom MD of the interval to cover.'], []);
   if (!pos(i.vstk) || !finite(i.stringCap)) return result(['Calculate the well volumes first.'], []);
-  const base = annulusVolume(i.segments, i.from, i.to), ex = finite(i.excess) ? i.excess : 0;
-  const pill = base * (1 + ex / 100), behind = i.stringCap - pill;
+  const segs = i.segments || [], bit = segs.length ? segs[segs.length - 1].to : 0;
+  if (i.from < 0) return result(['Enter the top and bottom MD of the interval to cover.'], []);
+  if (i.to > bit + 1e-6) return result(['The interval must be above the bit (' + UF('length', bit, 0) + '). The pill comes out at the bit and goes up the annulus.'], []);
+  const base = annulusVolume(segs, i.from, i.to), above = annulusVolume(segs, i.to, bit), ex = finite(i.excess) ? i.excess : 0;
+  if (ex < 0) return result(['The excess must be 0 or more.'], []);
+  const pill = base * (1 + ex / 100), behind = i.stringCap + above, total = pill + behind; /* the whole pill leaves the string: its tail stops at the bottom of the interval */
   const w = [];
-  if (behind < 0) w.push('The pill is larger than the string capacity: it cannot be fully pumped out of the bit with the string volume.');
+  if (pill > annulusVolume(segs, 0, i.to) + 1e-6) w.push('The pill is larger than the annulus above the bottom of the interval, so part of it comes out at surface.');
+  w.push('This puts the whole pill in the annulus. To keep part of it in the string for later, pump that much less behind it.');
   w.push('Ignores U-tubing, compressibility and mixing at the interface. Strokes round up at each stage.');
-  return result([], w, { type: 'spot', r: { coverVolume: base, pillVolume: pill, behindVolume: behind, totalVolume: i.stringCap, pillStrokes: Math.ceil(pill / i.vstk - 1e-9), behindStrokes: Math.ceil(Math.max(behind, 0) / i.vstk - 1e-9), totalStrokes: Math.ceil(i.stringCap / i.vstk - 1e-9) } });
+  return result([], w, { type: 'spot', r: { coverVolume: base, pillVolume: pill, behindVolume: behind, totalVolume: total, pillStrokes: Math.ceil(pill / i.vstk - 1e-9), behindStrokes: Math.ceil(behind / i.vstk - 1e-9), totalStrokes: Math.ceil(total / i.vstk - 1e-9) } });
 }
 
 /* ---------- stuck pipe (M-I Mud Manual, Chapter 15) ---------- */
@@ -1238,13 +1258,21 @@ function swabSurge(i) {
     if (shFG != null && shSurge >= shFG) w.push('Casing shoe surge EMW (' + UF('density', shSurge, 3) + ') reaches or exceeds shoe fracture gradient (' + UF('density', shFG, 2) + '): slow running speed.');
   }
 
+  /* Bit off bottom: the pressure change is the same below the bit, so its equivalent weight is largest at the highest open depth below it: the bit, or the shoe when the bit is inside the casing. */
+  const bitMD = Math.max(...normSegs.map((s) => s.to)); let deep = null;
+  if (pos(i.MD) && i.MD - bitMD > 1) {
+    const atShoe = shoe && shoe.MD > bitMD, z = atShoe ? shoe.MD : bitMD, zv = atShoe ? shoe.TVD  : bitMD * TVD / i.MD, d = ev.totalDp / (HYDRO_K * zv);
+    deep = { at: atShoe ? 'shoe' : 'bit', bitMD, MD: z, TVD: zv, dEMW_ppg: d, swabEMW_ppg: MW - d, surgeEMW_ppg: MW + d };
+    w.push('The bit is off bottom, at ' + UF('length', bitMD, 0) + '. The effect is larger at the ' + deep.at + (atShoe ? '' : ' (TVD about ' + UF('length', zv, 0) + ')') + ' than at TD: swab ' + UF('density', deep.swabEMW_ppg, 3) + ', surge ' + UF('density', deep.surgeEMW_ppg, 3) + '. The margins and the safe trip time use these values.');
+  }
   const pp = pos(i.porePressure_ppg) ? i.porePressure_ppg : null;
   const fg = pos(i.fracGrad_ppg) ? i.fracGrad_ppg : null;
-  const swabMargin = pp != null ? swabEMW - pp : null;
-  const surgeMargin = fg != null ? fg - surgeEMW : null;
+  const swabW = deep ? deep.swabEMW_ppg : swabEMW, surgeW = deep ? deep.surgeEMW_ppg : surgeEMW; /* the worst depth */
+  const swabMargin = pp != null ? swabW - pp : null;
+  const surgeMargin = fg != null ? fg - surgeW : null;
   let minSafeSecPerStand = null;
-  if (pp != null && swabEMW <= pp) w.push('Swab EMW (' + UF('density', swabEMW, 3) + ') is at or below pore pressure (' + UF('density', pp, 2) + '): risk of swabbing formation fluids. Increase seconds per stand.');
-  if (fg != null && surgeEMW >= fg) w.push('Surge EMW (' + UF('density', surgeEMW, 3) + ') reaches or exceeds fracture gradient (' + UF('density', fg, 2) + '): risk of lost circulation. Increase seconds per stand.');
+  if (pp != null && swabW <= pp) w.push('Swab EMW (' + UF('density', swabW, 3) + ') is at or below pore pressure (' + UF('density', pp, 2) + '): risk of swabbing formation fluids. Increase seconds per stand.');
+  if (fg != null && surgeW >= fg) w.push('Surge EMW (' + UF('density', surgeW, 3) + ') reaches or exceeds fracture gradient (' + UF('density', fg, 2) + '): risk of lost circulation. Increase seconds per stand.');
   const shFG = shoe && shoe.FG_ppg != null ? shoe.FG_ppg : null;
   let minSafeLimit = null;
   if (pp != null || fg != null || shFG != null) {
@@ -1253,7 +1281,7 @@ function swabSurge(i) {
     if (allowShoe <= 0) w.push('Static mud weight (' + UF('density', MW, 2) + ') is already at or above the casing shoe fracture gradient (' + UF('density', shFG, 2) + ').');
     if (allow > 0 && allowShoe > 0) {
       // Binary search for the minimum whole seconds/stand that stays inside the window at TD and below the fracture gradient at the shoe
-      const at = (t) => { const q = evalAtPipeSpeed(1.5 * (i.standLen_ft / t) * 60); return { td: q.dEMW / allow, shoe: shFG != null ? annLossToDepth(q.segs, shoe.MD) / (HYDRO_K * shoe.TVD) / allowShoe : 0 }; };
+      const at = (t) => { const q = evalAtPipeSpeed(1.5 * (i.standLen_ft / t) * 60); return { td: (deep ? q.totalDp / (HYDRO_K * deep.TVD) : q.dEMW) / allow, shoe: shFG != null ? annLossToDepth(q.segs, shoe.MD) / (HYDRO_K * shoe.TVD) / allowShoe : 0 }; };
       const safe = (t) => { const q = at(t); return q.td < 1 && q.shoe < 1; };
       let lo = 1, hi = 3600;
       if (safe(hi)) {
@@ -1273,7 +1301,7 @@ function swabSurge(i) {
     vAvg_fpm, vMax_fpm, hydrostatic_psi: ph, swabSurge_psi: ev.totalDp, dEMW_ppg: ev.dEMW,
     swabEMW_ppg: swabEMW, surgeEMW_ppg: surgeEMW, swabBHP_psi: swabBHP, surgeBHP_psi: surgeBHP,
     porePressure_ppg: pp, fracGrad_ppg: fg, swabMargin_ppg: swabMargin, surgeMargin_ppg: surgeMargin,
-    minSafeSecPerStand, minSafeLimit, shoe, annSegments: ev.segs, rheology: rheo.r } });
+    minSafeSecPerStand, minSafeLimit, offBottom: deep, shoe, annSegments: ev.segs, rheology: rheo.r } });
 }
 
 /* ---------- Version 5.0: Pipe Slugging, OBM OWR/WPS Adjustment, Pilot Test, Shoe helper ---------- */

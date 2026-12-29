@@ -1,13 +1,28 @@
-# Drilling Fluids App — Handoff (v0.22.1)
+# Drilling Fluids App — Handoff (v0.23.0)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.22.1** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.23.0** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.23.0 Seventh independent review (another chat checked 0.22.1)
+
+All points checked in the code. All were right. CALCULATIONS CHANGED, see "RESULTS THAT CHANGE" in README.txt.
+- `spotPill`: behind = string + annulus from the bottom of the interval to the bit; total = pill + behind. The old test V2-4 (behind = string - pill) had the fault written into it and was corrected.
+- `innerHoles` in `core.js` cuts overlapping hole intervals into one hole per depth: cased before open, then the smaller ID. TD is the deepest bottom.
+- `swabSurge`: `offBottom` holds the values at the highest open depth at or below the bit. TVD of the bit is taken as bit MD x TVD / MD, which is on the safe side for a build-up well.
+- `parseNum`: 8,681 is still read as 8681, because it cannot be told from a thousands mark. A hole ID above 100 in. is refused.
+- `autoDiluent`: 8.345 or 7.0 until the user types a value (`rev` 0).
+- `mixTwo.oilBasedMix` is still not used by a screen: the app does not ask the type of each mud. The tab has a fixed warning instead.
+- `importJob`: `clean` changes < > " ' ` to look-alikes in every text and name, `missing` checks the main parts, `tryAll` draws every screen before the old job is replaced. `init` opens another job when the stored one is damaged.
+- `mark` writes `rec.app`; `oldEcd` uses it to mark older results that would differ.
+- Table changes: K2SO4 and NH4Cl ion columns, 1.900 in. tubing. These differ from the printed manual on purpose.
+- Not checked by that reviewer: offline use, PDF layout, Excel, tables against the manual.
+- Tests: new block after V2-4 in `run.js`; `g1` and `g2` in `review.js`.
 
 ## v0.22.1 Sixth independent review (Antigravity checked 0.22.0, 29 Dec 2026)
 
@@ -203,7 +218,7 @@ Single-file offline PWA for drilling fluids calculations. Vanilla JS, no framewo
 ```text
 DrillingFluidsApp/
   index.html              # built single-file app
-  sw.js                   # cache name: dfapp-v0.22.1 (stale-while-revalidate; bump every release)
+  sw.js                   # cache name: dfapp-v0.23.0 (stale-while-revalidate; bump every release)
   manifest.webmanifest
   icon-192.png, icon-512.png
   videos/                 # lesson videos and their pictures
@@ -223,7 +238,7 @@ DrillingFluidsApp/
       units.js            # display units (US and Hybrid)
       pipes.js            # M-I Tables 2–6 + appended common [API] sizes & bhaOds
       core.js             # pure calculation engine (window.DF), SHA-256 + RFC 8785 JCS, XLSX writer
-      app1.js             # APP_VERSION='0.22.1', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
+      app1.js             # APP_VERSION='0.23.0', storage, state S, multi-job lists, expanded API 13B + slug/owr/pilot FIELDS
       app2.js             # V1+V5 mud math (weight-up, dump, dilution, mix, brine, slug, OWR, pilot) & solids tabs, STALE, recompute diff
       app3.js             # shell, nav (12 screens), Dark/Light/Auto theme, Multi-Job manager, Mud Test, exports, init
       app4.js             # V2 Well and volumes screen (+ Table 7a check, inline SVG wellbore schematic)

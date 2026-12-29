@@ -349,6 +349,7 @@ function swabSummaryRows(x) {
     ['Swab EMW / BHP (pulling out)', U('density', x.swabEMW_ppg, 3) + ' (' + U('pressure', x.swabBHP_psi, 0) + ')'],
     ['Surge EMW / BHP (running in)', U('density', x.surgeEMW_ppg, 3) + ' (' + U('pressure', x.surgeBHP_psi, 0) + ')']
   ];
+  if (x.offBottom) rows.push(['At the ' + x.offBottom.at + ', ' + U('length', x.offBottom.MD, 0) + ' MD: swab / surge EMW', N('density', x.offBottom.swabEMW_ppg, 3) + ' / ' + U('density', x.offBottom.surgeEMW_ppg, 3)]);
   if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
   if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
   if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at TD)', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
@@ -366,8 +367,8 @@ function mwWindowSVG(x, ssRes) {
   ];
   if (x.shoe) pts.push({ v: x.shoe.ECD_ppg, lbl: 'Shoe', c: 'shoe', row: 0 });
   if (ss) {
-    pts.push({ v: ss.swabEMW_ppg, lbl: 'Swab', c: 'swab', row: 1 });
-    pts.push({ v: ss.surgeEMW_ppg, lbl: 'Surge', c: 'surge', row: 0 });
+    const q = ss.offBottom || ss; pts.push({ v: q.swabEMW_ppg, lbl: 'Swab', c: 'swab', row: 1 });
+    pts.push({ v: q.surgeEMW_ppg, lbl: 'Surge', c: 'surge', row: 0 });
   }
   if (pp > 0) pts.push({ v: pp, lbl: 'PP', c: 'lim', row: 0 });
   if (fg > 0) pts.push({ v: fg, lbl: 'FG', c: 'lim', row: 1 });
@@ -417,7 +418,7 @@ function swabSurgeHTML() {
     '<div>' + swabSummaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
   h += '<div class="cap" style="margin-top:8px"><b>Annular trip intervals</b></div>' +
     x.annSegments.map((s) => '<div class="res"><span>' + esc(N('length', s.from, 0) + '–' + U('length', s.to, 0) + ', ' + s.label) + ' ' + regimeBadge(s.regime) + '<br><span class="cap">' + U('vel', s.vel_fpm, 1) + ', μe ' + fmt(s.mu_cP, 1) + ' cP, Re ' + fmt(s.Re, 0) + '</span></span><b>±' + U('pressure', s.dP_psi, 1) + '</b></div>').join('');
-  ss.res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
+  (x.offBottom ? ss.res.warnings.slice().sort((a, b) => /^The bit is off bottom/.test(b) - /^The bit is off bottom/.test(a)) : ss.res.warnings).forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^(Pipe end|Method):/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="saveswab">Save swab & surge to results</button>' + A.shareBtn('swab') + '</div>';
   if (S.notice && S.notice.screen === 'swab') h += '<div class="okb"><span class="ic">✓</span><span>' + esc(S.notice.text) + '</span></div>';
@@ -517,7 +518,7 @@ function saveHyd() {
     warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     linked: linked(LINK_ALL.filter((k) => k !== 'r6')), hydSnapshot: JSON.parse(JSON.stringify({ hyd: h, well: S.job.well || {} }))
   };
-  S.job.calculations.push(rec); S.selCalc = rec.id; touch();
+  S.job.calculations.push(window.DFA.mark(rec)); S.selCalc = rec.id; touch();
   S.notice = { screen: 'hyd', text: 'Saved to results as ' + rec.id + '. If you change the well, TVD or hydraulics inputs later, the saved result shows STALE: save it again to update.' };
 }
 
@@ -568,7 +569,7 @@ function saveSwab() {
     warnings: ss.res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     linked: linked(LINK_ALL.filter((k) => k !== 'r6')), swabSnapshot: JSON.parse(JSON.stringify(swabSnap()))
   };
-  S.job.calculations.push(rec); S.selCalc = rec.id; touch();
+  S.job.calculations.push(window.DFA.mark(rec)); S.selCalc = rec.id; touch();
   S.notice = { screen: 'swab', text: 'Saved to results as ' + rec.id + '. If you change the well, TVD or tripping inputs later, the saved result shows STALE: save it again to update.' };
 }
 

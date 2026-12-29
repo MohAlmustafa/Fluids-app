@@ -21,6 +21,12 @@ const oldEcd = (rec) => {
       if (rec.swabSnapshot && r.shoe && r.shoe.FG_ppg != null) return 'Saved before 0.15.0: the safe trip time did not check the casing shoe. Open Hydraulics and ECD and save it again.';
     }
   }
+  if (!rec.app) { /* saved before 0.23.0 */
+    const hs = ['wellSnapshot', 'hydSnapshot', 'swabSnapshot', 'hcSnapshot', 'stuckSnapshot', 'lossSnapshot', 'killSnapshot'].map((k) => rec[k] && (rec[k].holes || (rec[k].well && rec[k].well.holes))).find(Array.isArray), P = (hs || []).map((h) => [num(h.top), num(h.bottom)]);
+    if (P.some((a, i) => P.some((b, k) => k > i && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6))) return 'Saved before 0.23.0, with overlapping hole intervals counted twice. Save it again to get the right volume.';
+    if (rec.swabSnapshot && r.MD && s.length && r.MD - Math.max(...s.map((x) => x.to)) > 1) return 'Saved before 0.23.0 with the bit off bottom: swab and surge at the bit were not shown. Save it again.';
+    if (/^(brine|weightUp\.salt)\.(K2SO4|NH4Cl)$/.test(rec.type) && r.anion_mgL != null) return 'Saved before 0.23.0: the ' + (/K2SO4/.test(rec.type) ? 'sulfate' : 'chloride') + ' value came from a wrong table column. The salt and the water are right. Recompute it.';
+  }
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };

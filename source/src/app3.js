@@ -22,9 +22,9 @@ const card = (h, b) => '<div class="card"><h2>' + h + '</h2>' + b + '</div>';
 /* shown only when something is wrong: a job that cannot be saved must never be silent */
 function savedChip() { return S.saved === false ? '<span class="chip chip-warn">Not saved: storage unavailable. Export the job file now.</span>' : ''; }
 function backupChip() {
-  const t = S.prefs.lastExport[ws()]; if (!t) return '<span class="chip chip-warn">Backup due: no export yet</span>';
+  const t = S.prefs.lastExport[ws()]; if (!t) return '<span class="chip chip-warn">Backup due: no job file yet</span>';
   const d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5);
-  return d >= 1 ? '<span class="chip chip-warn">Backup due: last export ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
+  return d >= 1 ? '<span class="chip chip-warn">Backup due: last job file ' + d + ' day' + (d > 1 ? 's' : '') + ' ago</span>' : '<span class="chip">Backed up today</span>';
 }
 /* one line drawing per screen, 24 x 24 */
 const ICONS = { kill: 'M4 9h16v6H4zM7 5v14M17 5v14M12 9V4M9 4h6M12 15v5', learn: 'M12 6C10 4 7 4 3 4.500V19c4-.5 7 0 9 2 2-2 5-2.500 9-2V4.500C17 4 14 4 12 6zM12 6v15', job: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16', sample: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9', well: 'M12 2v3M7 5h10M8 5v11M16 5v11M8 16l4 5 4-5M12 5v11', hyd: 'M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M12 15h.01', hole: 'M12 3v9M8 6h8M5 12h14v4H5zM9 16v5M15 16v5', loss: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM12 11v5M10 14l2 2 2-2', mud: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', solids: 'M4 18l5-8 4 5 2-3 5 6zM7 6h.01M12 4h.01M17 7h.01', ref: 'M4 4h7a1 1 0 0 1 1 1v15a2 2 0 0 0-2-2H4zM20 4h-7a1 1 0 0 0-1 1v15a2 2 0 0 1 2-2h6z', results: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', tools: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
@@ -182,9 +182,9 @@ function mudScreen() {
       inputs += field('V1') + field('W1') + field('W2') + field(A.agentSgId(), 'Specific gravity of ' + A.agentShort(), { note: A.dryAgent().note }) +
         packSelect();
     }
-  } else if (S.tab === 'dilution') inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water ' + U('density', 8.345, 3) + '. For oil-based mud enter the base oil density.' });
+  } else if (S.tab === 'dilution') A.autoDiluent(), inputs += field('V1') + field('W1') + field('W2') + field('Wd', 'Diluent density', { note: 'Fresh water ' + U('density', 8.345, 3) + '. For oil-based mud the app starts with a base oil of ' + U('density', 7, 1) + ': enter the density of your base oil.' });
   else if (S.tab === 'mix') {
-    inputs += '<div class="seg" style="align-self:flex-start"><span class="' + (S.mixMode === 'final' ? 'on' : '') + '" data-act="mixmode" data-m="final" role="button" tabindex="0">Final weight</span><span class="' + (S.mixMode === 'target' ? 'on' : '') + '" data-act="mixmode" data-m="target" role="button" tabindex="0">Volume needed</span></div>' +
+    inputs += warnBox('Mix only muds of the same type. Never mix an oil-based or synthetic mud with a water-based mud: the mixture gets very thick and the emulsion breaks.') + '<div class="seg" style="align-self:flex-start"><span class="' + (S.mixMode === 'final' ? 'on' : '') + '" data-act="mixmode" data-m="final" role="button" tabindex="0">Final weight</span><span class="' + (S.mixMode === 'target' ? 'on' : '') + '" data-act="mixmode" data-m="target" role="button" tabindex="0">Volume needed</span></div>' +
       '<div class="two">' + field('mix.V1', 'Volume of mud 1') + field('mix.W1', 'Weight of mud 1') + (S.mixMode === 'final' ? field('mix.V2', 'Volume of mud 2') : field('mix.Wt', 'Target weight')) + field('mix.W2', 'Weight of mud 2') + '</div>' +
       (S.mixMode === 'final' ? field('mix.dV', 'Volume contraction', { note: 'Zero for muds of the same type. Enter a value for brines or muds of different salinity.' }) : '');
   } else if (S.tab === 'brine') {
@@ -274,8 +274,8 @@ function resultsScreen() {
       '<div class="btns"><button class="btn" data-act="exportpdf">PDF calculation sheet</button><button class="btn btn-2" data-act="exportxlsx">Excel export</button><button class="btn btn-2" data-act="exportjob">Job file (.dfjob.json)</button></div>' +
       '<div class="fld"><div class="lab">File name</div><div class="inp" style="font-size:14px;overflow-wrap:anywhere">' + esc(base) + '.dfjob.json</div>' + '</div>' +
       '<div class="note">Reports use a neutral layout with no company branding. Stale results are printed with their snapshot time and a STALE mark.</div>') +
-    card('Backup', '<div id="chipBackup">' + backupChip() + '</div><div class="res"><span>Persistent storage</span><b>' + (S.persistent === true ? 'On' : S.persistent === false ? 'Not granted' : 'Unknown') + '</b></div><div class="res"><span>Last export</span><b>' + (S.prefs.lastExport[ws()] ? new Date(S.prefs.lastExport[ws()]).toLocaleString() : 'Never') + '</b></div>' +
-      warnBox('This device holds the only copy of the job. Export the job file after major changes.') + '<div class="btns"><button class="btn" data-act="exportjob">Export job file now</button></div>');
+    card('Backup', '<div id="chipBackup">' + backupChip() + '</div><div class="res"><span>Persistent storage</span><b>' + (S.persistent === true ? 'On' : S.persistent === false ? 'Not granted' : 'Unknown') + '</b></div><div class="res"><span>Last job file</span><b>' + (S.prefs.lastExport[ws()] ? new Date(S.prefs.lastExport[ws()]).toLocaleString() : 'Never') + '</b></div>' +
+      warnBox('This device holds the only copy of the job. Only the job file can bring it back: a PDF or Excel file cannot. Export the job file after major changes.') + '<div class="btns"><button class="btn" data-act="exportjob">Export job file now</button></div>');
   return '<div class="col">' + left + '</div><div class="col">' + right + '</div>';
 }
 
@@ -311,7 +311,7 @@ function exportXlsx() {
     { name: 'Raw results', rows: [['Calculation ID', 'Key', 'Value']].concat([].concat(...calcs.map((c) => { const out = []; const walk = (o, p) => Object.keys(o || {}).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') walk(v, p + k + '.'); else if (typeof v === 'number') out.push([c.id, p + k, v]); }); walk(c.results, ''); return out; }))) },
     { name: 'Notes', rows: [['Note'], ['Engineering calculation for review, not an approved procedure.'], ['Workspace: ' + S.job.workspace], ['Constants: 8.345 lb/gal per kg/l, 42 gal/bbl, 0.45359237 kg/lb'], ['Inputs and Results sheets show the units used when each calculation was saved. Raw results are always in oilfield units (bbl, ft, in., ppg, psi, gpm, lb/bbl, deg F) unless the key names another unit.'], ['Built-in salt tables: 20 C, 100% purity. Bromide and formate crystallization points are typical values.']] }
   ];
-  download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); markExport();
+  download(baseName() + '_' + today() + '.xlsx', new Blob([DF.makeXlsx(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
 function exportPdf() {
   const calcs = S.job.calculations, when = (t) => new Date(t).toLocaleString(), REVIEW = 'Engineering calculation for review, not an approved procedure.';
@@ -325,15 +325,31 @@ function exportPdf() {
     (c.warnings || []).forEach((w) => blocks.push(/^STOP/.test(w) ? { text: w, bold: true } : { text: 'Note: ' + w })); blocks.push({ text: c.safety || REVIEW, bold: true });
   });
   blocks.push({ text: ' ' }, { small: true, text: 'Constants: 8.345 lb/gal per kg/l, 42 gal/bbl. Salt tables: 20 C, 100% purity; bromide and formate crystallization points are typical values. Values are shown rounded; full precision is stored in the job file.' });
-  download(baseName() + '_' + today() + '.pdf', new Blob([DF.makePdf({ blocks, footer: REVIEW })], { type: 'application/pdf' })); markExport();
+  download(baseName() + '_' + today() + '.pdf', new Blob([DF.makePdf({ blocks, footer: REVIEW })], { type: 'application/pdf' }));
 }
+/* An imported file is text from outside. Marks that could act as page code are changed to look-alikes, and names that could change the app are left out. */
+const LOOK = { '<': '‹', '>': '›', '"': '″', "'": '’', '`': '’' }, plain = (t) => t.replace(/[<>"'`]/g, (c) => LOOK[c]);
+const clean = (v) => (typeof v === 'string' ? plain(v) : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { if (!/^(__proto__|constructor|prototype)$/.test(k)) o[plain(k)] = clean(v[k]); return o; }, {}) : v);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/* what a job must have before it can be shown; returns the name of the first missing part */
+function missing(j) {
+  if (!isObj(j)) return 'job'; if (typeof j.id !== 'string' || !j.id) return 'job name'; if (!isObj(j.mud) || typeof j.mud.type !== 'string') return 'mud type'; if (!isObj(j.register)) return 'values'; if (!Array.isArray(j.samples) || !j.samples.every((s) => isObj(s) && isObj(s.fields))) return 'Mud Tests';
+  if (!Array.isArray(j.calculations) || !j.calculations.every((c) => isObj(c) && isObj(c.inputs))) return 'saved results'; return '';
+}
+const SCREENS = ['tools', 'job', 'sample', 'well', 'hyd', 'hole', 'loss', 'kill', 'mud', 'solids', 'results'];
+/* draw every screen once with this job: an error here means that the file cannot be used */
+function tryAll() { const was = S.screen, tab = S.tab; try { SCREENS.forEach((s) => { S.screen = s; if (s === 'mud') Object.keys(TABS).filter((t) => t !== 'weightUpSalt' && t !== 'solids').forEach((t) => { S.tab = t; render(); }); else render(); }); return true; } catch (e) { return false; } finally { S.screen = was; S.tab = tab; } }
 async function importJob(file) {
   try {
-    const obj = JSON.parse(await file.text()); const v = await DF.verifyJob(obj);
+    let obj = JSON.parse(await file.text()); const v = await DF.verifyJob(obj);
     if (!v.ok) { setNotice('job', 'Import refused: ' + v.error, true); return render(); }
     if (obj.workspace === 'practice') { setNotice('job', 'Practice files cannot be imported into real jobs.', true); return render(); }
+    delete obj.checksum; obj = clean(obj);
+    const gone = missing(obj); if (gone) { setNotice('job', 'Import refused: the file is not complete (' + gone + ').', true); return render(); }
     if (!window.confirm('Replace the current job with the imported file?')) return;
-    delete obj.checksum; obj.seq = obj.seq || { sample: obj.samples.length, calc: obj.calculations.length };
+    if (!isObj(obj.seq) || !Number.isFinite(obj.seq.sample) || !Number.isFinite(obj.seq.calc)) obj.seq = { sample: obj.samples.length, calc: obj.calculations.length };
+    const before = S.job; let fits = false; try { UN.apply(obj); S.job = obj; freshJob(); fits = tryAll(); } catch (e) { fits = false; }
+    S.job = before; freshJob(); if (!fits) { setNotice('job', 'Import refused: a part of the file is damaged. Your job was not changed.', true); return render(); }
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
@@ -386,6 +402,7 @@ function onClick(ev) {
   else if (a === 'switchjob') {
     const list = S.jobLists[ws()] || [], hit = list.find((j) => j.id === t.dataset.id);
     if (!hit) return;
+    if (missing(hit)) { setNotice('job', 'This job is damaged and cannot be opened (' + missing(hit) + ').', true); return render(); }
     S.job = hit; S.jobs[ws()] = hit; freshJob(); S.notice = null; persist();
   } else if (a === 'addjob') {
     const w = ws(), nj = newJob('job');
@@ -486,13 +503,14 @@ async function init() {
       const legacy = await store.get('job:' + w);
       list = [legacy || newJob(kind)];
     }
+    list = list.filter((j) => j && typeof j === 'object'); if (!list.length) list = [newJob(kind)];
     S.jobLists[w] = list;
     const aid = S.prefs.activeJob[w];
     S.jobs[w] = list.find((j) => j.id === aid) || list[0];
   };
   await loadWs('field', 'job');
   await loadWs('practice', 'practice');
-  S.job = S.jobs.field; freshJob(); S.saved = store.db ? true : null;
+  S.job = S.jobs.field; if (!missing(S.job)) freshJob(); S.saved = store.db ? true : null;
   if (navigator.storage && navigator.storage.persist) { try { S.persistent = await navigator.storage.persist(); } catch (e) { S.persistent = null; } }
   A.render = render; document.addEventListener('click', onClick); document.addEventListener('input', onInputEv); document.addEventListener('change', onChangeEv);
   document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); } });
@@ -500,6 +518,12 @@ async function init() {
   let boxTop = 0; window.addEventListener('input', (ev) => { boxTop = ev.target.getBoundingClientRect ? ev.target.getBoundingClientRect().top : 0; }, true);
   window.addEventListener('input', (ev) => { if (ev.target.isConnected && ev.target.getBoundingClientRect) { const d = ev.target.getBoundingClientRect().top - boxTop; if (Math.abs(d) > 1) window.scrollBy(0, d); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); }); window.addEventListener('pagehide', persist);
+  /* a stored job that cannot be shown must not lock the app: open another one, and keep the damaged one in the list */
+  const shows = (j) => { if (missing(j)) return false; S.job = j; try { freshJob(); render(); return true; } catch (e) { return false; } };
+  if (!shows(S.job)) {
+    const bad = S.job, list = S.jobLists.field, good = list.find((j) => j !== bad && shows(j));
+    S.job = good || newJob('job'); if (!good) list.push(S.job); S.jobs.field = S.job; freshJob(); S.screen = 'job'; setNotice('job', 'The last job is damaged and cannot be shown, so another job was opened. Import the job file of the damaged job if you have one.', true);
+  }
   S.ready = true; render();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

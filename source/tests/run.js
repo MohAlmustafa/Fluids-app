@@ -105,9 +105,33 @@ eq('v2 needs choice', D.displacementOp({ disp: 0.01, cap: 0.01, len: 100 }).ok, 
 eq('v3 strokes up', Math.ceil(100 / 0.1194 - 1e-9), 838);
 // V2-4 spotting
 { const q = D.spotPill({ from: 16800, to: 17800, excess: 0, stringCap: x.stringCapacity, vstk: x.vstk, segments: x.segments }).r;
-  near('v4 pill', q.pillVolume, 14.5, 0.05); near('v4 behind', q.behindVolume, 197.8, 0.05); near('v4 total strokes', q.totalStrokes, 1816, 1); near('v4 pill stk', q.pillStrokes, 125, 1);
+  near('v4 pill', q.pillVolume, 14.5, 0.05); near('v4 behind: the string, so the tail of the pill leaves the bit', q.behindVolume, 212.3, 0.05); near('v4 total strokes', q.totalStrokes, 1940, 1); near('v4 pill stk', q.pillStrokes, 125, 1);
   const q10 = D.spotPill({ from: 16800, to: 17800, excess: 10, stringCap: x.stringCapacity, vstk: x.vstk, segments: x.segments }).r;
-  near('v4 pill 10', q10.pillVolume, 16.0, 0.05); near('v4 behind 10', q10.behindVolume, 196.3, 0.05); }
+  near('v4 pill 10', q10.pillVolume, 16.0, 0.05); near('v4 behind 10', q10.behindVolume, 212.3, 0.05); }
+{ const well = (holes, len) => D.wellVolumes({ holes, string: [{ kind: 'dp', od: 5, id: 4.276, len }], pump: { mode: 'direct', output: 0.1194 }, spm: 80 }), C = 1029.4;
+  /* pill: the same volumes as the soak pill tool, and a check by moving the fluid */
+  const v = well([{ type: 'casing', top: 0, bottom: 12000, id: 8.681 }], 12000).r, P = (o) => D.spotPill(Object.assign({ from: 11000, to: 12000, excess: 0, stringCap: v.stringCapacity, vstk: v.vstk, segments: v.segments }, o)), a = P({}).r;
+  const s = D.soakPill({ segments: v.segments, components: v.components, bitDepth: 12000, TD: 12000, TVD: 12000, stringCap: v.stringCapacity, vstk: v.vstk, top: 11000, wash: 0, reserve: 0, MW: 12, PW: 12 }).r;
+  near('pill total = soak pill tool', a.totalVolume, s.pill_bbl + s.behind_bbl, 1e-9); near('pill total = string + pill', a.totalVolume, v.stringCapacity + a.pillVolume, 1e-9);
+  const h = P({ from: 9000, to: 10000 }).r, tail = h.totalVolume - h.pillVolume - v.stringCapacity, cap = v.segments[0].annCap; near('pill higher up: tail at the bottom of the interval', 12000 - tail / cap, 10000, 1e-6); near('pill higher up: front at the top', 12000 - (h.totalVolume - v.stringCapacity) / cap, 9000, 1e-6);
+  eq('pill below the bit is refused', P({ from: 12500, to: 13000 }).ok, false); eq('pill partly below the bit is refused', P({ to: 12500 }).ok, false);
+  /* overlap: counted once, inner hole */
+  const cs = { type: 'casing', top: 0, bottom: 9000, id: 8.681 }, l1 = well([cs, { type: 'liner', top: 8500, bottom: 12000, id: 6.184 }], 8000), l2 = well([Object.assign({}, cs, { bottom: 8500 }), { type: 'liner', top: 8500, bottom: 12000, id: 6.184 }], 8000);
+  near('liner overlap counted once', l1.r.holeVolumeStringOut, l2.r.holeVolumeStringOut, 1e-9); near('liner overlap: by hand', l1.r.holeVolumeStringOut, (8.681 ** 2 * 8500 + 6.184 ** 2 * 3500) / C, 1e-9); eq('overlap is told', l1.warnings.some((t) => /overlap by 500 ft. The overlap is counted once/.test(t)), true);
+  const two = well([{ type: 'casing', top: 0, bottom: 5000, id: 12.415 }, { type: 'casing', top: 0, bottom: 9000, id: 8.681 }], 9000).r; near('two casings from surface: the inner one', two.holeVolumeStringOut, 8.681 ** 2 * 9000 / C, 1e-9); near('two casings: annulus', two.annularVolume, (8.681 ** 2 - 25) * 9000 / C, 1e-9);
+  const op = well([{ type: 'open', top: 0, bottom: 12000, id: 8.5 }, cs], 12000).r; near('casing before open hole', op.holeVolumeStringOut, (8.681 ** 2 * 9000 + 8.5 ** 2 * 3000) / C, 1e-9); eq('deepest interval gives TD', well([cs, { type: 'liner', top: 100, bottom: 200, id: 6 }], 5000).r.TD, 9000);
+  eq('8681 in. is refused', well([Object.assign({}, cs, { id: 8681 })], 5000).ok, false);
+  /* swab with the bit off bottom */
+  const off = well([cs, { type: 'open', top: 9000, bottom: 12000, id: 8.5 }], 3000).r, T = (o) => D.swabSurge(Object.assign({ MW: 12, TVD: 12000, MD: 12000, R600: 53, R300: 34, R100: 21, R3: 8, segments: off.segments, standLen_ft: 90, secPerStand: 45, pipeEnd: 'closed' }, o)), q = T({});
+  near('swab at the bit', q.r.offBottom.swabEMW_ppg, 12 - q.r.swabSurge_psi / (0.052 * 3000), 1e-9); eq('swab at the bit is told', q.warnings.some((t) => /^The bit is off bottom, at 3000 ft/.test(t)), true);
+  const sh = T({ shoeMD: 9000, shoeTVD: 9000, porePressure_ppg: 11.95 }).r; near('bit inside casing: the shoe decides', sh.offBottom.swabEMW_ppg, 12 - sh.swabSurge_psi / (0.052 * 9000), 1e-9); near('margin uses the worst depth', sh.swabMargin_ppg, sh.offBottom.swabEMW_ppg - 11.95, 1e-9);
+  const lim = { porePressure_ppg: 11.6 }, t0 = T(lim).r.minSafeSecPerStand; eq('safe time is safe at the bit', T(Object.assign({ secPerStand: t0 }, lim)).r.offBottom.swabEMW_ppg > 11.6, true); eq('one second less is not', T(Object.assign({ secPerStand: t0 - 1 }, lim)).r.offBottom.swabEMW_ppg > 11.6, false);
+  const on = well([cs], 9000).r; eq('on bottom: nothing new', D.swabSurge({ MW: 12, TVD: 9000, MD: 9000, R600: 53, R300: 34, segments: on.segments, standLen_ft: 90, secPerStand: 45, pipeEnd: 'closed' }).r.offBottom, null);
+  /* salt tables: ions follow the molar masses, and the lowest printed weight is accepted */
+  const F = { NaCl: 35.453 / 58.443, CaCl2: 70.906 / 110.984, KCl: 35.453 / 74.551, NH4Cl: 35.453 / 53.492, K2SO4: 96.06 / 174.26, NaBr: 79.904 / 102.894, KBr: 79.904 / 119.002, CaBr2: 159.808 / 199.886, NaCOOH: 45.017 / 68.007, KCOOH: 45.017 / 84.115 };
+  for (const m of D.TABLES.meta.filter((k) => k.available)) { const R = D.TABLES[m.key]; eq('ions of ' + m.key, R.every((x) => Math.abs(x[3] / (x[3] + x[4]) - F[m.key]) < 0.001 && Math.abs((x[3] + x[4]) / (x[0] * x[1] * 1e4) - 1) < 0.006), true); eq('ends of ' + m.key, [R[0][2], R[R.length - 1][2]].every((d) => D.brineSalt({ salt: m.key, density_ppg: d, volume_bbl: 100 }).ok), true); }
+  eq('8.30 is still outside NaCl', D.brineSalt({ salt: 'NaCl', density_ppg: 8.3, volume_bbl: 100 }).ok, false);
+  for (const k of ['tubing', 'casing', 'drillPipe', 'collar', 'hwdp']) eq('ID below OD: ' + k, D.PIPE[k].every((r) => r[2] < r[0]), true); }
 // V2-5 tool-joint correction closes
 { const W5 = JSON.parse(JSON.stringify(W1)); W5.tjOn = true; W5.string[0].tj = { od: 6.625, id: 3.25, len: 1.5, joint: 30 };
   const t5 = D.wellVolumes(W5).r;

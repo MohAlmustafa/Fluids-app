@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.22.1
+DRILLING FLUIDS APP, version 0.23.0
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,22 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.23.0 (seventh review)
+RESULTS THAT CHANGE
+- Well, spotting a pill: the mud pumped behind the pill is now the whole string volume, plus the annulus below the interval, so the pill leaves the bit. Before, it stopped inside the string. An interval below the bit is refused.
+- Well: where hole intervals overlap, the overlap is counted once, with the inner casing or liner. This also corrects the annulus, bottoms-up, the kill sheet strokes and the ECD.
+- Swab and surge with the bit off bottom: also given at the bit (or at the shoe when the bit is inside the casing). The margins and the safe trip time use that value.
+- Dilution of oil-based and synthetic mud starts with a base oil of 7.0 ppg, not with water.
+- A decimal comma is read as a decimal: 12,5 is 12.5. A comma before three digits is still a thousands mark: 12,500.
+- Salt tables: sulfate and potassium of K2SO4 were in the wrong order; the chloride of NH4Cl was too low. The salt and water quantities do not change.
+- 1 1/2 in. tubing has OD 1.900 in.
+Results saved before this version that would be different now are marked STALE, with the reason. The saved numbers do not change.
+JOB FILES AND SCREENS
+- A damaged job file is refused, and a damaged stored job no longer locks the app. Text in a job file cannot run as code.
+- Only the job file counts as a backup, not a PDF or Excel file.
+- No bag size no longer stops the Brine screen. The lowest density of each salt table is accepted.
+- A table size that you edit is marked USER. The mixing tab says never to mix oil-based with water-based mud.
 
 CHANGES IN 0.22.1 (sixth review)
 - Lesson 20, graph "Will the brine make crystals?": for KCl it also shows the warmer published value, and the message uses it, as in the Brine tool. The curves go to the last row of the salt table (KCl 9.69, NaCl 9.98 ppg).

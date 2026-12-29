@@ -134,7 +134,7 @@ const tool = async (p, k) => { await p.click('.tabs [data-screen="tools"]'); awa
   await page.fill('[data-w="ops.len"]', '1000'); let tr = await text('#wellTrip'); ok('trip asks', tr.includes('Open end') === false && tr.length > 0);
   await page.selectOption('[data-wopt="ops.kind"]', 'runOpen'); tr = await text('#wellTrip'); ok('run open 16.8', tr.includes('16.8 bbl'), tr);
   await page.selectOption('[data-wopt="ops.kind"]', 'runClosed'); tr = await text('#wellTrip'); ok('run closed 90.0', tr.includes('90.0 bbl'), tr);
-  await page.fill('[data-w="ops.from"]', '16800'); await page.fill('[data-w="ops.to"]', '17800'); let sp = await text('#wellSpot'); ok('spot pill', sp.includes('14.5 bbl') && sp.includes('197.8 bbl'), sp);
+  await page.fill('[data-w="ops.from"]', '16800'); await page.fill('[data-w="ops.to"]', '17800'); let sp = await text('#wellSpot'); ok('spot pill', sp.includes('14.5 bbl') && sp.includes('212.3 bbl') && sp.includes('226.8 bbl'), sp);
   // save, stale, persistence
   await page.click('[data-wact="save"]'); wr = await text('#wellResults'); ok('well saved', wr.includes('Saved to results'));
   await page.fill('[data-w="spm"]', '60'); await page.click('.rail [data-screen="results"]'); let rs = await text('#root'); ok('well stale', rs.includes('STALE') && rs.includes('Well volumes and circulation'));

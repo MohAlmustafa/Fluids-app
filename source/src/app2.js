@@ -47,8 +47,8 @@ const TABS = {
     ids: () => ['V1', 'W1', 'W2', 'wu.purity'], req: () => ['V1', 'W1', 'W2', 'wu.purity'],
     run() { return DF.weightUpSalt({ salt: saltKey(), V1: val('V1'), W1: val('W1'), W2: val('W2'), purity: val('wu.purity') / 100, pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
     head: (r) => ({ big: U('conc', r.r.saltPerBblInitial_lb, 1), note: DF.saltInfo(saltKey()).formula + ' per ' + perVol() + ' of initial fluid' + (r.interpolated ? ' (interpolated)' : '') }),
-    rows: (r) => { const x = r.r; return [['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ['Volume increase', U('volume', x.volumeIncrease_bbl, 1)], ['Final volume', U('volume', x.finalVolume_bbl, 1)], ...(x.saltWater_bbl > 0 ? [['Water that comes with the salt', U('volume', x.saltWater_bbl, 1)]] : []),
-      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point' + (DF.saltInfo(saltKey()).supplement ? ' (TYPICAL)' : ''), tct(x.finalCrystallization_F, x.crystallizationLimit)], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']]; },
+    rows: (r) => { const x = r.r; return [['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], bagRow(x, 'salt'), ['Volume increase', U('volume', x.volumeIncrease_bbl, 1)], ['Final volume', U('volume', x.finalVolume_bbl, 1)], ...(x.saltWater_bbl > 0 ? [['Water that comes with the salt', U('volume', x.saltWater_bbl, 1)]] : []),
+      ['Final concentration', fmt(x.finalWeightPct, 2) + ' % w/w (' + fmt(x.finalDensity_kgL, 3) + ' kg/l)'], ['Crystallization point' + (DF.saltInfo(saltKey()).supplement ? ' (TYPICAL)' : ''), tct(x.finalCrystallization_F, x.crystallizationLimit)], ['Mass-balance check', fmt(x.massBalanceResidual_pct, 3) + ' % of final mass']].filter(Boolean); },
     diff: [['Salt (lb/bbl)', 'saltPerBblInitial_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
     work(r) { const x = r.r; return (x.saltWater_bbl > 0 ? 'The salt brings ' + fmt(x.saltWater_bbl, 2) + ' bbl of water, so Vf = (V1 × water per bbl (start) + water in the salt) ÷ water per bbl (target)\n' : 'The water in the fluid is conserved, so Vf = V1 × water per bbl (start) ÷ water per bbl (target)\n') + '   = ' + fmt(val('V1'), 1) + ' × ... = ' + fmt(x.finalVolume_bbl, 2) + ' bbl\nSalt = Vf × salt per bbl (target) − V1 × salt per bbl (start)\n     = ' + fmt(x.totalSalt_lb * x.purity, 0) + ' lb at 100% purity\nDivided by the purity ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb = ' + fmt(x.totalSalt_MT, 2) + ' MT'; }
   },
@@ -66,7 +66,7 @@ const TABS = {
     name: 'Dilution', title: 'Dilution and mud weight reduction',
     desc: 'Lowers mud weight with a base fluid (water for water-based mud, base oil for oil-based or synthetic mud).',
     ids: () => ['V1', 'W1', 'W2', 'Wd'], req: () => ['V1', 'W1', 'W2', 'Wd'],
-    run() { return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd'), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic' }); },
+    run() { window.DFA.autoDiluent(); return DF.dilution({ V1: val('V1'), W1: val('W1'), W2: val('W2'), Wd: val('Wd'), oilBased: S.job.mud.type === 'oil' || S.job.mud.type === 'synthetic' }); },
     head: (r) => ({ big: U('volume', r.r.diluentVolume_bbl, 1), note: 'diluent to add' }),
     rows: (r) => [['Final volume', U('volume', r.r.finalVolume_bbl, 1)], mbRow(val('W2'), r.r.massBalanceResidual_ppg)],
     diff: [['Diluent (bbl)', 'diluentVolume_bbl', 1], ['Final volume (bbl)', 'finalVolume_bbl', 1]],
@@ -92,8 +92,8 @@ const TABS = {
     run() { return DF.brineSalt({ salt: S.brineSalt, density_ppg: val('brine.d'), volume_bbl: val('brine.V'), purity: val('brine.purity') / 100, temp_F: val('brine.T'), pack: { size: entry('pack.salt').v, unit: 'lb' } }); },
     head: (r) => ({ big: U('conc', r.r.saltPerBbl_lb, 1), note: (r.r.purity < 1 ? 'Pure ' : '') + DF.saltInfo(S.brineSalt).formula + ' per ' + perVol() + ' of brine' + (r.interpolated ? ' (interpolated)' : '') }),
     rows: (r) => { const x = r.r, rows = [['Table row', fmt(x.weightPct, 2) + ' % w/w, ' + fmt(x.density_kgL, 3) + ' kg/l'], ['Water per ' + (unitOf('volume') === 'bbl' ? 'bbl' : 'm³') + ' of brine', fmt(x.waterPerBbl_bbl, 4) + (unitOf('volume') === 'bbl' ? ' bbl' : ' m³')], [DF.anionName(S.brineSalt), fmt(x.anion_mgL, 0) + ' mg/l'],
-      ['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], ['Bags (' + packText('salt') + '), rounded up', String(x.pack.count)], ...(x.saltWater_bbl > 0 ? [['Water to add', U('volume', x.totalWater_bbl, 1)], ['Water that comes with the salt', U('volume', x.saltWater_bbl, 1)]] : [['Total water', U('volume', x.totalWater_bbl, 1)]])];
-      if (x.crystallization_F != null || DF.saltInfo(S.brineSalt).supplement) rows.push(['Crystallization point' + (DF.saltInfo(S.brineSalt).supplement ? ' (TYPICAL)' : ''), tct(x.crystallization_F, x.crystallizationLimit)]); return rows; },
+      ['Total salt', mass(x.totalSalt_MT, x.totalSalt_lb)], bagRow(x, 'salt'), ...(x.saltWater_bbl > 0 ? [['Water to add', U('volume', x.totalWater_bbl, 1)], ['Water that comes with the salt', U('volume', x.saltWater_bbl, 1)]] : [['Total water', U('volume', x.totalWater_bbl, 1)]])];
+      if (x.crystallization_F != null || DF.saltInfo(S.brineSalt).supplement) rows.push(['Crystallization point' + (DF.saltInfo(S.brineSalt).supplement ? ' (TYPICAL)' : ''), tct(x.crystallization_F, x.crystallizationLimit)]); return rows.filter(Boolean); },
     diff: [['Salt (lb/bbl)', 'saltPerBbl_lb', 1], ['Total salt (MT)', 'totalSalt_MT', 2], ['Water (bbl)', 'totalWater_bbl', 1]],
     work(r) { const x = r.r; return 'Brine density ' + fmt(val('brine.d') / C.PPG_PER_SG, 4) + ' kg/l' + (r.interpolated ? ' lies between two table rows: values are interpolated.' : ' matches a table row.') + '\nSalt per bbl = ' + fmt(x.saltPerBbl_lb, 2) + ' lb, water per bbl = ' + fmt(x.waterPerBbl_bbl, 4) + ' bbl\nSalt  = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.saltPerBbl_lb, 2) + ' ÷ ' + fmt(x.purity, 2) + ' = ' + fmt(x.totalSalt_lb, 0) + ' lb' + (x.saltWater_bbl > 0 ? '\nWater in the salt = ' + fmt(x.totalSalt_lb, 0) + ' × (1 − ' + fmt(x.purity, 2) + ') ÷ (8.345 × 42) = ' + fmt(x.saltWater_bbl, 2) + ' bbl\nWater to add = ' + fmt(val('brine.V'), 1) + ' × ' + fmt(x.waterPerBbl_bbl, 4) + ' − ' + fmt(x.saltWater_bbl, 2) + ' = ' + fmt(x.totalWater_bbl, 2) + ' bbl' : ''); }
   },
@@ -350,7 +350,7 @@ function build(tab, res) {
 function saveCalc(tab) {
   const T = TABS[tab]; const res = T.run(); if (!res.ok) return null;
   const rec = Object.assign({ id: 'calc_' + pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [] }, build(tab, res));
-  S.job.calculations.push(rec); S.selCalc = rec.id; touch(); return rec;
+  S.job.calculations.push(window.DFA.mark(rec)); S.selCalc = rec.id; touch(); return rec;
 }
 function withContext(rec, fn) {
   const keep = { m: S.mixMode, sl: S.slugMode, pl: S.pilotMode, p: S.packChoice, h: S.hgsMode, s: S.solSys, a: S.agent, b: S.brineSalt, ct: S.conType, cr: S.conReagent };

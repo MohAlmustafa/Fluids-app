@@ -2,11 +2,13 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.22.1';
+const APP_VERSION = '0.23.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
-const parseNum = (t) => { const s = String(t == null ? '' : t).replace(/,/g, '').trim(); if (s === '') return NaN; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+/* A comma is a thousands mark only in 1,250 or 12,500.5. One comma in any other place is a decimal comma: 12,5 and 0,125. */
+const parseNum = (t) => { let s = String(t == null ? '' : t).trim(); if (s === '') return NaN; if (s.includes(',')) { if (/^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) s = s.replace(/,/g, ''); else if (/^[-+]?\d*,\d*$/.test(s) && /\d/.test(s)) s = s.replace(',', '.'); else return NaN; } const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const mark = (rec) => { rec.app = APP_VERSION; return rec; }; /* the version that saved a result; missing before 0.23.0 */
 const pad = (n, k) => String(n).padStart(k, '0');
 
 /* ---------- storage: IndexedDB with localStorage fallback ---------- */
@@ -151,6 +153,8 @@ function entry(id) {
   }
   return e;
 }
+/* The diluent starts as water for a water-based mud and as base oil (7.0 ppg) for an oil-based or synthetic mud, until the user types a value. */
+function autoDiluent() { const e = entry('Wd'), oil = /^(oil|synthetic)$/.test(S.job.mud.type), other = oil ? 8.345 : 7, want = oil ? 7 : 8.345; if (e.rev === 0 && Number.isFinite(e.v) && Math.abs(e.v - other) < 1e-6) { e.v = e.cv = want; e.text = shown(e, e.u); e.label = FIELDS.Wd.label; } }
 const val = (id) => { const e = entry(id); return Number.isFinite(e.v) ? e.v : undefined; };
 /* u is the unit of the number passed in; the field keeps the unit it is shown in. */
 function setValue(id, num, u) {
@@ -200,5 +204,5 @@ function field(id, label, o) {
     '<div class="row"><input class="inp" id="f_' + id + '" inputmode="decimal" autocomplete="off" data-reg="' + id + '" value="' + esc(e.text) + '" placeholder="' + esc(o.ph || 'Enter value') + '">' + unit + '</div>' +
     (o.note ? '<div class="note">' + o.note + '</div>' : '') + '</div>';
 }
-window.DFA = { S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, changeUnit, showIn, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
+window.DFA = { mark, S, FIELDS, store, esc, fmt, parseNum, pad, $, entry, val, setValue, onInput, commit, autoDiluent, changeUnit, showIn, touch, persist, persistSoon, newJob, field, ws, APP_VERSION };
 })();

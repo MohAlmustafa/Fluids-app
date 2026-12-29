@@ -59,6 +59,8 @@ const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">'
 const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
 
 /* ---------- inputs to the engine ---------- */
+/* the ID in the box is still the one of the table row */
+const asTable = (table, x) => { const r = x.sel && x.sel[0] === 't' ? tbl(table)[Number(x.sel.slice(1))] : null; return !!r && Math.abs((Array.isArray(r) ? r[2] : r) - num(x.id)) < 0.0006 && (!Array.isArray(r) || x.od == null || x.od === '' || Math.abs(r[0] - num(x.od)) < 0.0006); };
 function holeFrom(h) {
   return { type: h.type, top: num(h.top), bottom: num(h.bottom), id: num(h.id), washout: num(h.washout), caliper: num(h.caliper), custom: h.sel === 'custom' };
 }
@@ -70,7 +72,7 @@ function stringFrom(c) {
   const bha = isBha(c.kind), idx = c.sel && c.sel[0] === 't' ? Number(c.sel.slice(1)) : -1;
   const tblName = KINDS[c.kind] ? KINDS[c.kind][1] : '';
   const mi = (P.miCounts && P.miCounts[tblName]) || 999;
-  const src = (c.sel === 'custom' || bha) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
+  const src = (c.sel === 'custom' || bha || !asTable(tblName, c)) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
   const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: src, toolName: c.toolName || '' };
   if (!bha && idx >= 0) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
   if (c.tj && (c.tj.od || c.tj.id || c.tj.len || c.tj.joint)) o.tj = { od: num(c.tj.od), id: num(c.tj.id), len: num(c.tj.len), joint: num(c.tj.joint) };
@@ -112,7 +114,7 @@ function holeCard() {
     return '<div class="rowbox"><div class="rowhead"><b>Interval ' + (i + 1) + ': ' + HTYPES[h.type] + '</b><button class="btn btn-2 sm" data-wact="delhole" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.type', Object.keys(HTYPES).map((k) => '<option value="' + k + '"' + (h.type === k ? ' selected' : '') + '>' + HTYPES[k] + '</option>').join(''), 'Type') +
       sel('wsel', 'holes.' + i, table, isOpen ? 'Bit or hole size' : 'Casing size, weight (actual ID comes from the table)') +
-      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom ? badge('USER') : badge('STANDARD') }) : '') +
+      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom || !asTable(isOpen ? 'openHole' : 'casing', h) ? badge('USER') : badge('STANDARD') }) : '') +
       '<div class="two">' + inp(p + '.top', h.top, 'Top, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + '</div>' +
       (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, ' + uL('dia'), { q: 'dia', ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
@@ -133,7 +135,7 @@ function stringCard() {
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
       sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
       toolNameInp +
-      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
       inp(p + '.len', c.len, 'Length, ' + uL('length'), { q: 'length', badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
@@ -317,7 +319,7 @@ function saveWell() {
   const { res, input } = compute(); if (!res.ok) return;
   const x = res.r, w = W(), inputs = {};
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
-  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' ? 'USER' : 'F'));
+  w.holes.forEach((h, i) => add('w.hole' + (i + 1), 'Hole interval ' + (i + 1), HTYPES[h.type] + ', ' + show('length', h.top) + ' to ' + show('length', h.bottom) + ' ' + uL('length') + ' MD, ID ' + show('dia', h.id) + ' ' + uL('dia') + (h.type === 'open' ? (h.caliper ? ', caliper ' + show('dia', h.caliper) + ' ' + uL('dia') : h.washout ? ', washout ' + h.washout + ' % volume' : ', gauge hole (estimate)') : ''), h.sel === 'custom' || !asTable(h.type === 'open' ? 'openHole' : 'casing', h) ? 'USER' : 'F'));
   input.string.forEach((c, i) => add('w.comp' + (i + 1), 'String component ' + (i + 1), c.name + ', OD ' + raw('dia', c.od) + ', ID ' + raw('dia', c.id) + ' ' + uL('dia') + ', ' + raw('length', c.len) + ' ' + uL('length') + ', source: ' + c.source + (c.tj && w.tjOn && c.kind === 'dp' ? ', connection OD ' + raw('dia', c.tj.od) + ' ID ' + raw('dia', c.tj.id) + ' ' + uL('dia') + ', TJ ' + raw('length', c.tj.len) + ' per ' + raw('length', c.tj.joint) + ' ' + uL('length') + ' joint' : ''), c.source === 'custom entry' ? 'USER' : 'F'));
   add('w.pump', 'Pump', x.pumpSource + ', output ' + U('pumpout', x.vstk, 5) + (w.spm ? ', ' + spmText() + ' spm' : ''), w.pump.mode === 'direct' ? 'TYPICAL' : 'STANDARD');
   add('w.surface', 'Surface system', U('volume', x.surfaceVolume, 1), 'F');
@@ -327,7 +329,7 @@ function saveWell() {
   const rec = { id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'well', title: 'Well volumes and circulation', type: 'volumes', formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants),
     tableVersions: { pipe: 'M-I Mud Manual Rev. A-0, Tables 2 to 6' }, flaggedRows: [], results: x, display: { head: null, rows: summaryRows(x) }, warnings: res.warnings, safety: SAFE, rounding: { note: 'Full precision stored; values are rounded only when shown.' },
     wellSnapshot: JSON.parse(JSON.stringify(w)) };
-  S.job.calculations.push(rec); S.selCalc = rec.id; touch();
+  S.job.calculations.push(window.DFA.mark(rec)); S.selCalc = rec.id; touch();
   S.notice = { screen: 'well', text: 'Saved to results as ' + rec.id + '. If you change the well later, the saved result shows STALE: save it again to update.' };
 }
 
