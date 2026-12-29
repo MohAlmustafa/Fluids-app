@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.22.0
+DRILLING FLUIDS APP, version 0.22.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,13 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.22.1 (sixth review)
+- Lesson 20, graph "Will the brine make crystals?": for KCl it also shows the warmer published value, and the message uses it, as in the Brine tool. The curves go to the last row of the salt table (KCl 9.69, NaCl 9.98 ppg).
+- Lesson 13, graph "Does water go into the shale?": no green message when the mud water has a higher activity than the shale. With saturated NaCl it says to use CaCl2.
+- Lesson 14: HTHP above 300 deg F (nitrogen and more back pressure), one name for the chloride colour, 1.3 and 1.295 explained. Lesson 20: where the tables of the app end.
+- Brine tool: the large number says "Pure" when the purity is below 100 %.
+- No calculation changed. Saved jobs are not changed.
 
 CHANGES IN 0.22.0 (videos of the three new lessons)
 - Learning: lessons 13 (Non-aqueous fluids), 14 (Testing non-aqueous mud) and 20 (Brines and completion fluids) have a Video tab. All 20 lessons have a video now.
