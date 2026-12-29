@@ -28,12 +28,12 @@ function compute() {
   return DF.holeCleaning(Object.assign({}, hy.input, { bitDia: hy.bitDia, ROP: num(d.rop), dc: num(d.dc), hc: num(d.th), SG: num(d.sg), R6: num(r6Of(d)), angle: num(d.angle), kop: num(d.kop), rpm: num(d.rpm), fracGrad: num(h.ssFG) }));
 }
 const verdict = (x) => ({ good: 'Good', fair: 'Fair', poor: 'Poor' })[x.rating] + ' hole cleaning';
-const pct = (v) => (v == null ? 'not lifted' : fmt(v, 2) + ' %');
+const pct = (v) => (v == null ? 'not lifted' : v >= 100 ? 'over 100 %: the annulus fills up' : fmt(v, 2) + ' %');
 function rows(x) {
   const o = [['Cuttings slip velocity (' + x.slipRegime + ' around the cutting)', U('vel', x.slip_fpm, 1)], ['Lowest transport ratio (guideline 50 % or more)', fmt(x.minCTR_pct, 1) + ' %'], ['Highest cuttings concentration (limit 5 %)', pct(x.maxConc_pct)]];
   if (x.inclined) { const b = x.segments.filter((s) => s.inclined).reduce((p, s) => (s.vel_fpm / s.Vcrit_fpm < p.vel_fpm / p.Vcrit_fpm ? s : p)); o.push(['Velocity needed to keep cuttings moving (inclined, ' + b.label + ')', U('vel', b.Vcrit_fpm, 1)], ['Velocity now in that interval', U('vel', b.vel_fpm, 1)], ['Estimated cuttings bed, part of the annulus area', x.maxBed_pct ? fmt(x.maxBed_pct, 0) + ' %' : 'none expected']); }
   o.push(['Flow rate needed (' + x.minQ_where + ')', U('flow', x.minQ_gpm, 0)], ['Maximum ROP at the present flow rate', U('rop', x.maxROP, 0)]);
-  o.push(['ECD without cuttings', U('density', x.ECD_clean, 3)], ['ECD with cuttings', x.ECD_cuttings == null ? 'not available, cuttings not lifted' : U('density', x.ECD_cuttings, 3)]);
+  o.push(['ECD without cuttings', U('density', x.ECD_clean, 3)], ['ECD with cuttings', x.ECD_cuttings == null ? 'not available, cuttings not lifted' : x.maxConc_pct >= 100 ? 'not available, the annulus fills up' : U('density', x.ECD_cuttings, 3)]);
   if (x.ECD_atMinQ != null) o.push(['ECD with cuttings at the flow rate needed', U('density', x.ECD_atMinQ, 3)]);
   if (x.LSYP != null) o.push(['Low-shear yield point, 2 × R3 − R6 (guideline ' + fmt(x.LSYP_lo, 1) + ' to ' + fmt(x.LSYP_hi, 1) + ')', fmt(x.LSYP, 1)]);
   return o;

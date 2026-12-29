@@ -238,7 +238,7 @@ function flowOut({ pv, yp }) {
   for (let v = 0; v <= top; v += st) g.push(P('p-grid', 'M40 ' + Y(v) + 'H302') + T(34, Y(v) + 4, v, 'end'));
   return pic('Dial reading against speed for the chosen mud', 320, 200, g.join('') + [0, 300, 600].map((v) => T(X(v), 176, v, 'middle')).join('') + P('l2', 'M' + seq2(61, (i) => X(i * 10).toFixed(1) + ' ' + Y(r6 * Math.pow(i / 60, n)).toFixed(1)).join('L')) + P('l1', 'M' + X(0) + ' ' + Y(yp) + 'L' + X(600) + ' ' + Y(r6)) + O('l1 dot', X(300), Y(r3), 5) + O('l1 dot', X(600), Y(r6), 5) + T(4, 13, 'Dial reading') + T(171, 193, 'Speed, rpm', 'middle')) +
     '<div class="leg"><span><i class="k1"></i>Bingham</span><span><i class="k2"></i>Power law</span></div>' + res('R600 = 2 × PV + YP', n0(r6)) + res('R300 = PV + YP', n0(r3)) + res('n (power law)', n2(n)) +
-    box('info', yp === 0 ? 'YP is zero: the fluid is Newtonian, like water. n is 1. It does not hold cuttings.' : n < 0.5 ? 'Low n: strongly shear thinning. Good hole cleaning.' : 'Both lines meet at 300 and 600 rpm. At low speed they differ: Bingham reads too high, power law too low. Real mud is between them.');
+    box('info', yp === 0 ? 'YP is zero: the fluid is Newtonian, like water. n is 1. It does not hold cuttings.' : Number(n2(n)) < 0.5 ? 'Low n: strongly shear thinning. Good hole cleaning.' : 'Both lines meet at 300 and 600 rpm. At low speed they differ: Bingham reads too high, power law too low. Real mud is between them.');
 }
 function thinOut({ n }) {
   const ev = (N) => 30 * Math.pow(N / 300, n) * 300 / N, L = Math.log10, X = (N) => 44 + (L(N) - L(3)) / (L(600) - L(3)) * 256, Y = (v) => 160 - (L(v) - 1) / 2 * 132;

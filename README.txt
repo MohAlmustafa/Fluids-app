@@ -11,6 +11,9 @@ CHANGES IN 0.22.1 (sixth review)
 - Lesson 20, graph "Will the brine make crystals?": for KCl it also shows the warmer published value, and the message uses it, as in the Brine tool. The curves go to the last row of the salt table (KCl 9.69, NaCl 9.98 ppg).
 - Lesson 13, graph "Does water go into the shale?": no green message when the mud water has a higher activity than the shale. With saturated NaCl it says to use CaCl2.
 - Lesson 14: HTHP above 300 deg F (nitrogen and more back pressure), one name for the chloride colour, 1.3 and 1.295 explained. Lesson 20: where the tables of the app end.
+- All 40 graphs of the lessons checked at every setting: the message now always agrees with the numbers beside it. Changed messages in lessons 1, 6, 7, 9, 14, 16, 18, 19 and 20.
+- Lesson 1, mud weight window: it warns when the well is safe only while the pumps run, and when there is less than 0.2 ppg above the pore pressure.
+- Hole cleaning on the ECD tab: at a very low flow rate it says that the annulus fills up, and no longer shows more than 100 % cuttings.
 - Brine tool: the large number says "Pure" when the purity is below 100 %.
 - No calculation changed. Saved jobs are not changed.
 
