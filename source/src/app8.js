@@ -69,6 +69,7 @@ const oldEcd = (rec) => {
     if (rec.type === 'stuck.freePoint' && wSnap && editedPipe(wSnap, false)) return 'Saved before 0.23.1: an edited drill string row still used the table nominal weight. Save it again.';
   }
   if (verLt(rec.app, '0.23.2') && ((rec.killSnapshot && Array.isArray(rec.killSnapshot.segments) && rec.killSnapshot.segments.length && DF.hasAnnulusGap(rec.killSnapshot.segments, rec.killSnapshot.bit)) || (!rec.wellSnapshot && wSnap && (rec.hydSnapshot || rec.swabSnapshot || rec.hcSnapshot || rec.type === 'stuck.soakPill' || rec.type === 'loss.lcmPill' || (rec.type === 'loss.zone' && (r.method === 'light' || r.fill_bbl != null))) && gapAboveBit(wSnap)))) return 'Saved before 0.23.2 on a well with a gap between hole intervals above the bit. Close the gap on Well and volumes and save it again.';
+  if (verLt(rec.app, '0.23.3') && rec.type === 'loss.lcmPill' && wSnap && Array.isArray(wSnap.holes) && Number.isFinite(r.a) && Number.isFinite(r.b) && DF.holeUncovered(wSnap.holes.map((h) => ({ top: num(h && h.top), bottom: num(h && h.bottom) })).filter((h) => h.bottom > h.top), r.a, r.b)) return 'Saved before 0.23.3: part of the hole to cover has no hole interval, so the volume to cover was too small. Close the gap on Well and volumes and save it again.';
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };

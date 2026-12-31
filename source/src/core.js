@@ -525,7 +525,7 @@ function wellVolumes(i) {
     notes };
   return result(e, w, { type: 'volumes', r });
 }
-const GAP_MSG = 'There is a gap between hole intervals above the bit. Close the gap on Well and volumes before running this calculation.';
+const GAP_MSG = 'Part of the hole above the bit has no hole interval. Close the gap on Well and volumes before running this calculation.';
 /* True when any depth from surface to targetDepth (or to the last segment end when targetDepth is omitted) has no hole interval. */
 function hasAnnulusGap(segments, targetDepth) {
   const segs = (segments || []).slice().sort((a, b) => a.from - b.from);
@@ -755,6 +755,11 @@ function zoneSupport(i) {
   return result([], w, { type: 'loss.zone', safety: SAFETY, r: { method: light ? 'light' : 'level', Dz: i.Dz, L, MW: i.MW, light: light ? i.light : null, vol: light ? i.vol : null, P_psi: P, emw_ppg: emw, over_ppg: over, over_psi: HYDRO_K * over * i.Dz, deep_ppg: deep, PP: pos(i.PP) ? i.PP : null, ECD: pos(i.ECD) ? i.ECD : null, fill_bbl: fill, TVD: i.TVD || null } });
 }
 const holeVol = (holes, a, b) => (holes || []).reduce((s, h) => { const lo = Math.max(a, h.top), hi = Math.min(b, h.bottom); return s + (hi > lo ? h.cap * (hi - lo) : 0); }, 0);
+/* True when any depth between a and b has no hole interval (intervals may be in any order). */
+function holeUncovered(holes, a, b) {
+  let at = a; for (const h of (holes || []).slice().sort((x, y) => x.top - y.top)) { if (at >= b - 1e-6) break; if (h.bottom <= at) continue; if (h.top > at + 1e-6) return true; at = h.bottom; }
+  return at < b - 1e-6;
+}
 /* String capacity when the pipe has been pulled so that its end is at depth d: pipe comes off the top. */
 function capacityAt(comps, bit, d) { let off = bit - d, v = 0; for (const c of comps) { const cut = Math.min(off, c.len); off -= cut; v += c.cap * (c.len - cut); } return v; }
 function lcmPill(i) {
@@ -765,7 +770,9 @@ function lcmPill(i) {
   if (!(finite(i.top) && i.top >= 0 && i.top <= W.TD)) e.push('Enter the top of the loss zone, inside the hole.'); else if (!(zb >= i.top && zb <= W.TD + 1e-6)) e.push('The bottom of the loss zone must be below its top and inside the hole.');
   const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be below surface and not deeper than the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
   if (e.length) return result(e, w);
-  const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cover = holeVol(W.holes, a, b), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
+  const a = Math.max(0, i.top - 50), b = Math.min(W.TD, zb + 50), cap = capacityAt(W.components, W.bitDepth, place), parts = i.gran + 3, lb = (p) => i.conc * i.vol * p / parts, stk = (x) => Math.round(x / W.vstk);
+  if (holeUncovered(W.holes, a, b)) return result(['Part of the hole to cover, ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + ', has no hole interval. Close the gap on Well and volumes before running this calculation.'], w);
+  const cover = holeVol(W.holes, a, b);
   const mats = [['Granular (nut shell, sized carbonate, graphite)', i.gran], ['Fibre', 2], ['Flake', 1]].map((m) => ({ name: m[0], lb: lb(m[1]), conc: i.conc * m[1] / parts, sacks: pos(i.sack) ? Math.ceil(lb(m[1]) / i.sack - 1e-9) : null }));
   if (i.vol < cover) w.push('The pill is smaller than the hole from ' + UF('length', 50, 0) + ' above to ' + UF('length', 50, 0) + ' below the zone (' + UF('volume', cover, 1) + '). Cover that length.');
   if (i.conc > 30) w.push('Above ' + UF('conc', 30, 0) + ' sealing does not improve with ordinary LCM. For a worse loss use larger particles, not more material. Special mixed pills (sized calcium carbonate, graphite, nut shells and fibre) are often ' + UF('conc', 50, 0) + ' to ' + UF('conc', 100, 0) + ': follow the program or the supplier.');
@@ -1596,6 +1603,6 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, tctOther, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
-  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, hasAnnulusGap, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, hasAnnulusGap, holeUncovered, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -231,6 +231,15 @@ const FANN = { r600: 53, r300: 34, r100: 21, r3: 8 };
         };
       });
       ok('h2 loss warning messages match final class', Object.values(msgCheck).every(Boolean), JSON.stringify(msgCheck)); },
+    async h3() { /* 0.23.3: LCM pill whose cover length reaches into a gap below the bit: refused on screen, not saved, older records STALE */
+      const h = await open(), { p, go } = h; await h.test(Object.assign({ MW: 12 }, FANN));
+      const w = (top) => well(10000, { holes: [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '7000' }, { type: 'open', sel: 'custom', id: '8.5', top: String(top), bottom: '10000' }], string: [{ kind: 'dp', sel: 'custom', od: '5', id: '4.276', len: '6500', tj: {} }] });
+      const zone = (top, bottom) => p.evaluate(([a, b]) => { const A = window.DFA; A.S.job.loss = { returns: 'some', mud: 'wbm', vol: '20', min: '30', level: '', method: 'level', top: a, bottom: b, pill: '40', conc: '20', gran: '3' }; A.S.job.calculations = []; A.saversOf9.loss('pill'); return A.S.job.calculations.length; }, [top, bottom]);
+      await h.set('well', w(8000)); const inGap = await zone('7200', '7800'); await go('loss'); const scr = await p.innerText('.main'), clear = await zone('5000', '5100');
+      ok('h3 pill in a gap refused on screen and not saved', inGap === 0 && /Part of the hole to cover, 7150 ft to 7850 ft, has no hole interval/.test(scr), [inGap, scr.slice(0, 300)]); ok('h3 pill away from the gap still saved', clear === 1, clear);
+      await h.set('well', w(7000)); await zone('7200', '7800');
+      const st = await p.evaluate(() => { const A = window.DFA, c = A.S.job.calculations[0], mk = (app, top) => { const o = JSON.parse(JSON.stringify(c)); o.app = app; o.lossSnapshot.well.holes[1].top = top; return A.oldEcd(o); }; return { now: !A.isStale(c), old: /^Saved before 0\.23\.3/.test(mk('0.23.2', '8000')), oldNoGap: !mk('0.23.2', '7000'), sameVersion: !mk('0.23.3', '8000') }; });
+      ok('h3 older LCM pill in a gap is STALE, others are not', Object.values(st).every(Boolean), JSON.stringify(st)); },
     async eleven() { const h = await open(), { p, go } = h; await h.test({ MW: 12 }); await go('job'); await p.click('[data-act="addjob"]'); await h.test({ MW: 12 }); for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 800 }); for (const s of ['job', 'sample']) { await go(s); const r = await p.$$eval('.li .link', (e) => e.map((x) => Math.round(x.getBoundingClientRect().height))); ok('11 buttons easy to tap ' + s + ' ' + w, r.length > 1 && r.every((x) => x >= 44) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), r); } } }
   };
   /* three parts at a time: all at once is too much for a slower PC, and clicks then time out */

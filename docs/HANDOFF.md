@@ -1,13 +1,20 @@
-# Drilling Fluids App — Handoff (v0.23.2)
+# Drilling Fluids App — Handoff (v0.23.3)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.23.2** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.23.3** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.23.3 LCM pill in a hole gap (found by Antigravity in 0.23.2, confirmed and fixed by Claude, 31 Dec 2026)
+
+- `core.js` `holeUncovered(holes, a, b)`: true when any depth between a and b has no hole interval. `lcmPill` refuses when the length to cover (zone with 50 ft above and below, limited to surface and TD) is not fully inside hole intervals. Before, `cover_bbl` left out the gap (0.0 bbl instead of 51.3 for 7,200 to 7,800 ft in a 7,000 to 8,000 ft gap) and the small-pill warning was missing. A gap below the bit that the cover length does not reach is still allowed.
+- `app8.js` `oldEcd`: `loss.lcmPill` records saved before 0.23.3 are STALE when their saved cover length (`results.a` to `results.b`) reaches into a gap of the saved well.
+- `GAP_MSG` reworded: also right when the first interval starts below surface.
+- Tests: end of `source/tests/run.js`, and `h3` in `source/tests/review.js`.
 
 ## v0.23.2 Follow-up review on 0.23.1 (Claude check, 31 Dec 2026)
 

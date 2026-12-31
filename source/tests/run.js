@@ -458,6 +458,13 @@ eq('pdf uses only plain fonts for superscripts', /[\xB2\xB3\xB9]/.test(Buffer.fr
     eq('gap refused (' + n + '): all annulus tools refused with message', rs.every((r) => !r.ok && r.errors.some((m) => /Close the gap on Well and volumes/.test(m))), true);
   }
   const below = mk([{ type: 'casing', top: 0, bottom: 7000, id: 8.681 }, { type: 'open', top: 8000, bottom: 10000, id: 8.5 }], 6500);
-  eq('gap only below bit: all annulus tools allowed', runAll(below).every((r) => r.ok), true); }
+  eq('gap only below bit: all annulus tools allowed', runAll(below).every((r) => r.ok), true);
+  /* 0.23.3: the LCM pill cover length may not reach into a gap */
+  const pill = (x, top, bottom, vol) => D.lcmPill({ well: x.r, vol: vol || 40, conc: 20, gran: 3, top, bottom }), no = (q) => !q.ok && q.errors.length === 1 && /^Part of the hole to cover, .*has no hole interval\. Close the gap on Well and volumes/.test(q.errors[0]);
+  const full = mk([{ type: 'casing', top: 0, bottom: 8000, id: 8.681 }, { type: 'open', top: 8000, bottom: 10000, id: 8.5 }], 6500);
+  eq('LCM pill: zone inside, into, above and below a gap', [[7200, 7800], [6700, 7500], [7900, 8200], [6951, 6951], [8049, 8100], [6500, 8500]].map(([a, b]) => no(pill(below, a, b))).join(), 'true,true,true,true,true,true');
+  eq('LCM pill: cover only touching the gap edge allowed', [[6900, 6950], [8050, 8100], [9900, 10000]].map(([a, b]) => pill(below, a, b).ok).join(), 'true,true,true');
+  near('LCM pill: cover without a gap unchanged', pill(full, 7200, 7800).r.cover_bbl, 700 * 8.681 ** 2 / 1029.4, 0.01); eq('LCM pill: small pill still warned', pill(full, 7200, 7800).warnings.some((t) => /smaller than the hole/.test(t)), true);
+  eq('gap message names no pair of intervals', runAll(mk([{ type: 'casing', top: 500, bottom: 10000, id: 8.681 }], 10000)).every((r) => r.errors.some((m) => /^Part of the hole above the bit has no hole interval\. Close the gap/.test(m))), true); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
