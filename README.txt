@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.23.0
+DRILLING FLUIDS APP, version 0.23.1
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.23.1 (eighth review)
+RESULTS THAT CHANGE
+- Lost circulation, "How bad is the loss": when both a loss rate and a static mud level are entered, the worse class is used (200 ft or deeper is at least a complete loss; 500 ft or deeper, or a cavern, is a severe complete loss with 20 to 30 lb/bbl LCM). Pre-0.23.1 saved records whose class would change are marked STALE.
+- Well: a depth gap between hole intervals no longer adds phantom annular volume from the bottom hole interval.
+SCREENS AND SAVED RESULTS
+- Saving Hole cleaning, Stuck pipe, Lost circulation or Kill sheet results on a well with overlapping holes no longer marks the new result STALE right away. Recomputing a pre-0.23.0 K2SO4 or NH4Cl brine result now clears STALE.
+- Well: editing a table-selected ID or OD flips its badge from STANDARD to USER immediately, warns for a custom casing or liner ID, and stops reusing the old table weight or printed HWDP displacement.
+- Swab and surge off bottom: the safe trip time fracture-gradient label now says "at the bit" or "at the shoe" instead of "at TD".
+- Switching mud type on Job setup immediately updates the default diluent so a saved Dilution result marks STALE right away.
+- Importing a job file whose ID matches another saved job now gives the imported copy a new ID so Saved jobs never holds duplicate IDs.
 
 CHANGES IN 0.23.0 (seventh review)
 RESULTS THAT CHANGE
@@ -354,7 +365,7 @@ LIMITS OF THIS BUILD (read before relying on it)
 - Hydraulics are Power Law quick estimates (API RP 13D / mud manual Ch. 5). They exclude hole eccentricity, pipe rotation, downhole temperature/pressure, and tool-joint/MWD/motor pressure drops. Surface equipment is included only when a case is chosen. The ECD with cuttings is on the Hole cleaning card.
 - Bingham Plastic is not included (no Bingham source in the manual).
 - Oil-based solids assume all chloride is CaCl2 (no NaCl-CaCl2 binary method yet). Neither API RP 13B-1 nor 13B-2 is implemented yet.
-- The Reference unit converter and the manual's own notes keep their printed units. Duplex pumps, cylindrical tanks and cementing volumes are not yet built.
+- The Reference unit converter and the manual's own notes keep their printed units. Cementing volumes are not built.
 - Many jobs can be kept on one device. Export the job file to keep a backup copy; browser storage can be cleared by the device.
 - English only. The lessons use US oilfield units. Excel export holds values, not formulas. PDF is an A4 file made in the app; letters outside the Latin alphabet print as "?".
 

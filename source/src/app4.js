@@ -56,7 +56,7 @@ function openOpts(cur) {
 }
 const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '"' + (extra && extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra && extra.q, v)) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
-const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
+const badge = (t, wb) => '<span class="b b-' + t + '"' + (wb ? ' data-wbadge="' + wb + '"' : '') + '>' + t + '</span>';
 
 /* ---------- inputs to the engine ---------- */
 /* the ID in the box is still the one of the table row */
@@ -74,7 +74,7 @@ function stringFrom(c) {
   const mi = (P.miCounts && P.miCounts[tblName]) || 999;
   const src = (c.sel === 'custom' || bha || !asTable(tblName, c)) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
   const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: src, toolName: c.toolName || '' };
-  if (!bha && idx >= 0) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
+  if (!bha && idx >= 0 && asTable(tblName, c)) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
   if (c.tj && (c.tj.od || c.tj.id || c.tj.len || c.tj.joint)) o.tj = { od: num(c.tj.od), id: num(c.tj.id), len: num(c.tj.len), joint: num(c.tj.joint) };
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
@@ -90,7 +90,7 @@ function compute(opts) {
   else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), D: num(p.D), shape: p.shape, level: num(p.level) }));
   const res = DF.wellVolumes(input);
   if (res.ok) {
-    if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
+    if (w.holes.some((h) => (h.type === 'casing' || h.type === 'liner') && (h.sel === 'custom' || !asTable('casing', h)))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
     if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the ' + (p.shape === 'horiz' ? 'tank diameter' : p.shape ? 'tank height' : 'pit height') + '.'); });
@@ -114,7 +114,7 @@ function holeCard() {
     return '<div class="rowbox"><div class="rowhead"><b>Interval ' + (i + 1) + ': ' + HTYPES[h.type] + '</b><button class="btn btn-2 sm" data-wact="delhole" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.type', Object.keys(HTYPES).map((k) => '<option value="' + k + '"' + (h.type === k ? ' selected' : '') + '>' + HTYPES[k] + '</option>').join(''), 'Type') +
       sel('wsel', 'holes.' + i, table, isOpen ? 'Bit or hole size' : 'Casing size, weight (actual ID comes from the table)') +
-      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom || !asTable(isOpen ? 'openHole' : 'casing', h) ? badge('USER') : badge('STANDARD') }) : '') +
+      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: badge(custom || !asTable(isOpen ? 'openHole' : 'casing', h) ? 'USER' : 'STANDARD', p) }) : '') +
       '<div class="two">' + inp(p + '.top', h.top, 'Top, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + '</div>' +
       (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, ' + uL('dia'), { q: 'dia', ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
@@ -135,7 +135,7 @@ function stringCard() {
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
       sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
       toolNameInp +
-      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: badge((custom || bha || !asTable(KINDS[c.kind][1], c)) ? 'USER' : 'STANDARD', p) }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: badge((custom || bha || !asTable(KINDS[c.kind][1], c)) ? 'USER' : 'STANDARD', p), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
       inp(p + '.len', c.len, 'Length, ' + uL('length'), { q: 'length', badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
@@ -307,6 +307,12 @@ function opResults() {
   return { trip, spot };
 }
 function refresh() {
+  const w = W();
+  document.querySelectorAll('[data-wbadge]').forEach((el) => {
+    const [list, idx] = el.dataset.wbadge.split('.'), row = w[list] && w[list][Number(idx)]; if (!row) return;
+    const usr = list === 'holes' ? (row.sel === 'custom' || !asTable(row.type === 'open' ? 'openHole' : 'casing', row)) : (row.sel === 'custom' || isBha(row.kind) || !asTable(KINDS[row.kind][1], row));
+    const lbl = usr ? 'USER' : 'STANDARD'; el.className = 'b b-' + lbl; el.textContent = lbl;
+  });
   const a = document.getElementById('wellResults'); if (a) a.innerHTML = resultsHTML();
   const fl = document.getElementById('wFlow'); if (fl && fl !== document.activeElement) fl.value = flowText();
   const fn = document.getElementById('wFlowNote'); if (fn) fn.textContent = flowNote();

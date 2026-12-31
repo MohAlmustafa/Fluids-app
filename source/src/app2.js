@@ -374,7 +374,7 @@ function confirmRecompute(id) {
   const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run()); if (!res.ok) return;
   rec.history.push({ t: rec.t, results: rec.results, inputs: rec.inputs });
-  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); touch();
+  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); window.DFA.mark(rec); touch();
 }
 
 /* ---------- results panel ---------- */

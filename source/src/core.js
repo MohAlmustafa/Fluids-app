@@ -482,18 +482,20 @@ function wellVolumes(i) {
   const S = str.map((c) => { const p = stringProps(c, i.tjOn); const o = Object.assign({}, c, p, { from: z, to: z + c.len }); z += c.len; return o; });
   if (i.tjOn) S.filter((c) => c.kind === 'dp' && !c.corrected).forEach((c) => w.push('Tool-joint correction is ON but drill pipe "' + (c.name || c.od + ' in.') + '" has no complete connection data. It stays plain pipe.'));
   // validation: pipe OD against hole ID at the same depth
-  const holeAt = (d) => H.find((h) => d >= h.top - 1e-9 && d < h.bottom - 1e-9) || H[H.length - 1];
+  const holeAt = (d) => H.find((h) => d >= h.top - 1e-9 && d <= h.bottom + 1e-9);
   // breakpoints
   const bp = new Set([0, bit]); H.forEach((h) => { if (h.top < bit) bp.add(h.top); if (h.bottom < bit) bp.add(h.bottom); }); S.forEach((c) => bp.add(c.to));
   const pts = Array.from(bp).filter((x) => x >= 0 && x <= bit + 1e-9).sort((a, b) => a - b);
   const segs = [];
   for (let n = 0; n < pts.length - 1; n++) {
     const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
-    const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
+    const h = holeAt(mid); if (!h) continue; /* do not invent annular volume inside a gap between hole intervals */
+    const c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
     const dMin = Math.min(h.id, h.eff); if (c.od >= dMin - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', dMin) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
+  if (!e.length && !segs.length) e.push('No hole interval covers the drill string. Check the top and bottom depths.');
   if (e.length) return result(e, w);
   // hole below the bit
   let below = 0, holeTotal = 0;
@@ -697,11 +699,15 @@ function lossSeverity(i) {
   const rate = pos(i.vol) && pos(i.min) ? i.vol / i.min * 60 : null;
   if (!none && rate == null) e.push('Enter the volume lost and the time it took.'); if (i.level != null && !(i.level >= 0)) e.push('The static mud level cannot be negative.');
   if (e.length) return result(e, w);
-  let k = none ? (i.cause === 'cavern' || i.level >= 500 ? 'severe' : 'complete') : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  let k = none ? 'complete' : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  if (i.cause === 'cavern' || i.level >= 500) k = 'severe';
+  else if (i.level >= 200 && k !== 'complete') k = 'complete';
   if (i.cause === 'induced' && (k === 'partial' || k === 'complete')) k = 'induced';
   if (rate != null && rate < 1) w.push('Below ' + UF('volume', 1, 0) + ' per hour. Check surface losses, solids control and mud temperature first.');
   if (!none && rate > 500 + 1e-6) w.push('Above the range of a partial loss: treat it as a complete loss.');
-  if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss: use the stronger treatment if the first step does not work.');
+  if (!none && i.level >= 500) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 500, 0) + ' or deeper counts as a severe complete loss, so the worse class is used.');
+  else if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss, so the worse class is used.');
+  if (!none && i.cause === 'cavern') w.push('Cavernous or large vugular zones count as a severe complete loss even while some returns remain.');
   if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down it is a severe loss.');
   w.push('First check that the mud is not lost at surface and that the well is not flowing. Keep the hole full. A falling mud level lowers the pressure on every open zone and can start a kick.');
   if (i.mud === 'obm') w.push('Oil and synthetic mud: fractures heal less by waiting, and many fibre and flake materials water-wet the solids and lower the electrical stability. Pilot test, and treat with wetting agent if needed.');
@@ -1076,7 +1082,8 @@ function slipVelocity(i) {
   const Fp = 7.4 * Math.sqrt(i.hc * (8.34 * i.SG - i.MW)), at = rpmAtDial(i.points, Fp), Rc = 109 / (i.dc * Math.sqrt(i.MW)), laminar = at.rpm < Rc;
   return { Fp, Rp: at.rpm, Rc, regime: laminar ? 'laminar' : 'turbulent', suspended: at.below, slip_fpm: laminar ? 1.7 * Fp * Math.sqrt(i.dc * at.rpm / Math.sqrt(i.MW)) : 17.72 * Fp / Math.sqrt(i.MW) };
 }
-/* Inclined holes: Larsen, Pilehvari and Azar (1997), critical transport velocity. Built from tests at 55 to 90 degrees. Units ft/s, ft/hr, in., cP, lb/100 ft2, ppg. */
+/* Inclined holes: Larsen, Pilehvari and Azar (1997), "Development of a New Cuttings-Transport Model for High-Angle Wellbores Including Horizontal Wells", SPE Drilling & Completion 12(2), 129-135 (SPE-25872-PA; originally SPE-25872-MS, 1993). Also printed in Azar & Samuel, Drilling Engineering (2007); Samuel, Formulas and Calculations for Drilling Operations (2010/2018); Guo & Liu, Applied Drilling Circulation Systems (2011). Built from tests at 55 to 90 degrees. Units ft/s, ft/hr, in., cP, lb/100 ft2, ppg.
+   Slip above 53 cP (0.02554 * (mu - 53) + 3.28) is continuous with the < 53 cP branch at mu = 53 cP (0.00516 * 53 + 3.006 = 3.2795 ~ 3.28 ft/s). The bed term (0.97 - 0.00231 * mu) * (1 - V/Vcrit) is Larsen's (1997) solids-concentration factor; some secondary texts divide by (1 - bed porosity) to convert solids fraction to bed area fraction. */
 const HC_BED_FAIR = 10, HC_MIN_RPM = 50;
 function larsenAngle(a) { const f = (x) => 0.0342 * x - 0.000233 * x * x - 0.213; return a >= 55 ? f(a) : a > 30 ? f(0.0342 / 0.000466) : Math.max(0, f(a)); }
 function larsenCritical(i) {

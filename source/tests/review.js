@@ -139,6 +139,35 @@ const FANN = { r600: 53, r300: 34, r100: 21, r3: 8 };
       await alive(); await p.evaluate(() => { const A = window.DFA; A.S.job.calculations.forEach((c) => { A.S.screen = 'results'; A.S.selCalc = c.id; A.render(); }); }); await p.waitForTimeout(300); ok('g2 no code from a file runs', (await p.evaluate(() => window.__hit)) === 0 && (await p.$('img[src="x"]')) === null);
       /* a damaged job that is already stored does not lock the app */
       await p.evaluate(() => { const A = window.DFA; A.S.job.label = 'BROKEN'; delete A.S.job.mud; return A.persist(); }); await p.goto(URL_); await p.waitForSelector('.app'); const t = await txt('.main'); ok('g2 a damaged stored job does not lock the app', /damaged and cannot be shown/.test(t), t.slice(0, 300)); ok('g2 and the app works', await alive()); },
+    async h1() { /* eighth review, 0.23.1: mark on all savers, recompute, live USER badge, edited HWDP, mudtype diluent staleness, loss severity, import id collision */
+      const h = await open(), { p, go, txt } = h;
+      const ovWell = well(9000, { holes: [{ type: 'casing', sel: 'custom', id: '12.415', top: '0', bottom: '4000' }, { type: 'liner', sel: 'custom', id: '8.681', top: '3500', bottom: '8000' }, { type: 'open', sel: 'custom', id: '8.5', top: '8000', bottom: '9000' }] });
+      await h.set('well', ovWell); await h.test(Object.assign({ MW: 12 }, FANN));
+      await p.evaluate(() => { const A = window.DFA; A.S.job.hyd = Object.assign({}, A.S.job.hyd, { q: '400', bitDia: '8.5' }); A.S.job.hc = { rop: '60', dc: '0.25', th: '0.125', sg: '2.6', angle: '0' }; A.S.job.stuck = { before: 'up', move: 'no', rotate: 'no', circ: 'free' }; A.S.job.loss = { returns: 'some', mud: 'wbm', vol: '20', min: '30', level: '600' }; A.S.job.kill = { sidpp: '300', sicp: '450', scr: '500', spm: '30', surf: '400' }; A.saversOf7.hc(); A.saversOf8.stuck('mech'); A.saversOf9.loss('sev'); A.savers.kill(); });
+      const freshStates = await p.evaluate(() => window.DFA.S.job.calculations.map((c) => [c.type, !!c.app, window.DFA.isStale(c)]));
+      ok('h1 all four savers set app and are not stale on overlapping holes', freshStates.length === 4 && freshStates.every((x) => x[1] && !x[2]), JSON.stringify(freshStates));
+      await go('loss'); const ltxt = await txt('#ls_sev'); ok('h1 loss severity uses worse of rate and static level', /Severe complete loss, 40\.0 bbl\/hr/.test(ltxt) && /20 to 30 lb\/bbl/.test(ltxt), ltxt.slice(0, 300));
+      const oldSevStale = await p.evaluate(() => { const c = Object.assign({}, window.DFA.S.job.calculations.find((x) => x.type === 'loss.severity'), { app: '0.23.0', results: { cls: 'partial', returns: 'some', level: 600, rate_bblhr: 40 } }); return !!window.DFA.oldEcd(c); });
+      ok('h1 pre-0.23.1 loss severity with 600 ft level flagged stale', oldSevStale);
+      const recomputeOk = await p.evaluate(() => { const A = window.DFA; A.S.tab = 'brine'; A.S.brineSalt = 'K2SO4'; A.setValue('brine.d', 8.8); A.setValue('brine.V', 100); const rec = A.saveCalc('brine'); delete rec.app; const before = A.isStale(rec); A.confirmRecompute(rec.id); return before && !!rec.app && !A.isStale(rec); });
+      ok('h1 confirmRecompute marks rec.app and clears pre-0.23.0 brine stale', recomputeOk);
+      /* live USER badge and edited HWDP displacement */
+      await h.set('well', well(9000, { holes: [{ type: 'casing', sel: 't17', id: '8.681', top: '0', bottom: '9000' }], string: [{ kind: 'hwdp', sel: 't0', od: '3.5', id: '2.063', len: '9000', tj: {} }] })); await go('well');
+      const startBadge = await p.evaluate(() => document.querySelector('[data-w="holes.0.id"]').closest('.fld').querySelector('.b').textContent);
+      await p.fill('[data-w="holes.0.id"]', '8.1');
+      const liveBadge = await p.evaluate(() => document.querySelector('[data-w="holes.0.id"]').closest('.fld').querySelector('.b').textContent);
+      ok('h1 live USER badge updates without navigation', startBadge === 'STANDARD' && liveBadge === 'USER', startBadge + ' -> ' + liveBadge);
+      const hwdpCheck = await p.evaluate(() => { const A = window.DFA; const r1 = A.wellCompute().res.r.components[0]; A.S.job.well.string[0].id = '2.5'; const r2 = A.wellCompute().res.r.components[0]; return { w: A.wellCompute().res.warnings.some((t) => /casing or liner ID was typed/.test(t)), d1: r1.disp, d2: r2.disp, exp: (3.5 * 3.5 - 2.5 * 2.5) / 1029.4 }; });
+      ok('h1 edited casing warns and edited HWDP drops printed displacement', hwdpCheck.w && Math.abs(hwdpCheck.d2 - hwdpCheck.exp) < 1e-9 && Math.abs(hwdpCheck.d1 - hwdpCheck.d2) > 0.001, JSON.stringify(hwdpCheck));
+      /* mudtype switch immediately marks saved Dilution stale */
+      const dilStale = await p.evaluate(() => { const A = window.DFA; A.S.job.mud.type = 'water'; A.S.tab = 'dilution'; A.autoDiluent(); A.setValue('V1', 1000); A.setValue('W1', 12); A.setValue('W2', 11); const rec = A.saveCalc('dilution'); const before = A.isStale(rec); document.querySelector('[data-act="nav"][data-screen="job"]').click(); document.querySelector('[data-act="mudtype"][data-t="oil"]').click(); return !before && A.isStale(rec); });
+      ok('h1 mudtype switch marks saved Dilution stale immediately', dilStale);
+      /* duplicate job ID avoided on import */
+      await go('job');
+      const dupIds = await p.evaluate(async () => { const A = window.DFA; const first = JSON.parse(JSON.stringify(A.S.job)); const sealed = JSON.stringify(await DF.sealJob(first)); document.querySelector('[data-act="addjob"]').click(); return { sealed, n: A.S.jobLists[A.ws()].length }; });
+      const f = path.join(os.tmpdir(), 'dfa_h1_dup.json'); fs.writeFileSync(f, dupIds.sealed); await go('job'); await p.setInputFiles('#importFile', f); await p.waitForFunction(() => /imported and verified/.test(document.querySelector('.main').innerText));
+      const ids = await p.evaluate(() => window.DFA.S.jobLists[window.DFA.ws()].map((j) => j.id));
+      ok('h1 import avoids duplicate job IDs', ids.length === new Set(ids).size, JSON.stringify(ids)); },
     async eleven() { const h = await open(), { p, go } = h; await h.test({ MW: 12 }); await go('job'); await p.click('[data-act="addjob"]'); await h.test({ MW: 12 }); for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 800 }); for (const s of ['job', 'sample']) { await go(s); const r = await p.$$eval('.li .link', (e) => e.map((x) => Math.round(x.getBoundingClientRect().height))); ok('11 buttons easy to tap ' + s + ' ' + w, r.length > 1 && r.every((x) => x >= 44) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), r); } } }
   };
   /* three parts at a time: all at once is too much for a slower PC, and clicks then time out */

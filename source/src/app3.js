@@ -352,6 +352,7 @@ async function importJob(file) {
     S.job = before; freshJob(); if (!fits) { setNotice('job', 'Import refused: a part of the file is damaged. Your job was not changed.', true); return render(); }
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
+    if (list.some((j, idx) => idx !== oldIdx && j.id === obj.id)) obj.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
     UN.apply(obj); S.job = obj; S.jobs[w] = obj; freshJob();
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
@@ -441,7 +442,7 @@ function onClick(ev) {
   }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
-  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = sysOf(t.dataset.t); touch(); }
+  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = sysOf(t.dataset.t); if (S.job.register && S.job.register.Wd) A.autoDiluent(); touch(); }
   else if (a === 'basis') { S.basis = t.dataset.b; keepForm(); }
   else if (a === 'working') { S.showWorking = !S.showWorking; }
   else if (a === 'save') { const rec = A.saveCalc(t.dataset.tab); S.notice = rec ? { tab: t.dataset.tab, text: 'Saved to results as ' + rec.id + '.' } : null; }

@@ -352,7 +352,7 @@ function swabSummaryRows(x) {
   if (x.offBottom) rows.push(['At the ' + x.offBottom.at + ', ' + U('length', x.offBottom.MD, 0) + ' MD: swab / surge EMW', N('density', x.offBottom.swabEMW_ppg, 3) + ' / ' + U('density', x.offBottom.surgeEMW_ppg, 3)]);
   if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
   if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
-  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at TD)', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
+  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at ' + (x.offBottom ? 'the ' + x.offBottom.at : 'TD') + ')', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
   if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + U('length', x.shoe.TVD, 0) + ' TVD)', N('density', x.shoe.swabEMW_ppg, 3) + ' / ' + U('density', x.shoe.surgeEMW_ppg, 3)]);
   return rows;
 }

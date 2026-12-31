@@ -11,6 +11,7 @@ const clean = (o) => { const r = Object.assign({}, DEF); Object.keys(DEF).forEac
 const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
+const verLt = (a, b) => { if (!a) return true; const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 /* Records saved by an older version whose result would be different now. Gives the reason in words, or false. The saved numbers never change. */
 const oldEcd = (rec) => {
   const s = (rec.results && (rec.results.annSegments || rec.results.segments)) || [], v = rec.formulaVersion, r = rec.results || {}, flow = rec.hcSnapshot || rec.hydSnapshot || rec.swabSnapshot;
@@ -27,6 +28,7 @@ const oldEcd = (rec) => {
     if (rec.swabSnapshot && r.MD && s.length && r.MD - Math.max(...s.map((x) => x.to)) > 1) return 'Saved before 0.23.0 with the bit off bottom: swab and surge at the bit were not shown. Save it again.';
     if (/^(brine|weightUp\.salt)\.(K2SO4|NH4Cl)$/.test(rec.type) && r.anion_mgL != null) return 'Saved before 0.23.0: the ' + (/K2SO4/.test(rec.type) ? 'sulfate' : 'chloride') + ' value came from a wrong table column. The salt and the water are right. Recompute it.';
   }
+  if (verLt(rec.app, '0.23.1') && rec.type === 'loss.severity' && r.returns === 'some' && (((r.level >= 500 || r.cause === 'cavern') && r.cls !== 'severe') || (r.level >= 200 && (r.cls === 'seep' || r.cls === 'partial')))) return 'Saved before 0.23.1: static level and cavern cause did not upgrade the class while returns remained. Save it again.';
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };
@@ -110,7 +112,7 @@ function save(id) {
   if (id === 'force') add('mud', 'Mud type', d.mud === 'wbm' ? 'Water-based' : 'Oil or synthetic', 'F');
   if (id === 'free' || id === 'pill') add('string', 'Drill string, top to bottom', a.w.components.map((c) => c.name + ' ' + U('length', c.len, 0)).join('; '), 'F');
   const title = 'Stuck pipe: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), head = { big: p.head(x), note: p.title };
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []), stuckSnapshot: snap() });
+  S.job.calculations.push(A.mark({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []), stuckSnapshot: snap() }));
   const cid = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = cid; touch(); S.notice = { screen: 'stuck', tab: id, text: 'Saved to results as ' + cid + '.' };
 }
 const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.st] === t.value))) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); };

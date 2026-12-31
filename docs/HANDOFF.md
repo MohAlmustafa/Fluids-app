@@ -1,13 +1,27 @@
-# Drilling Fluids App — Handoff (v0.23.0)
+# Drilling Fluids App — Handoff (v0.23.1)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.23.0** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.23.1** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.23.1 Eighth independent review (Antigravity checked 0.23.0, 31 Dec 2026)
+
+Checked all source modules, build sync, offline cache, screen rules, plus two specific engineering questions. CALCULATIONS CHANGED in `lossSeverity` and `wellVolumes` gaps.
+- `lossSeverity` (`core.js`, `app8.js`, `app9.js`, `app13.js`): takes the worse of loss rate and static mud level (plus cavern cause) even when some returns remain — `level >= 200 ft` upgrades to at least `'complete'`, `level >= 500 ft` or `cause === 'cavern'` upgrades to `'severe'` (20–30 lb/bbl LCM), while `cause === 'induced'` still overrides `'partial'`/`'complete'` (not `'severe'`). Pre-0.23.1 `loss.severity` records that would change class are flagged STALE in `oldEcd`.
+- Larsen (1997) printed sources documented in `core.js` (`larsenCritical` comment, formulas unchanged): primary paper T. I. Larsen, A. A. Pilehvari & J. J. Azar (1997), *SPE Drilling & Completion* 12(2), 129–135 (SPE-25872-PA; originally SPE-25872-MS 1993), also printed in Azar & Samuel (2007) *Drilling Engineering*, Samuel (2010/2018) *Formulas and Calculations for Drilling Operations*, and Guo & Liu (2011) *Applied Drilling Circulation Systems*. Continuity at 53 cP (`0.00516 * 53 + 3.006 = 3.2795 ~ 3.28 ft/s`) verified; bed-porosity convention caveat noted.
+- `mark(rec)` (`app2.js`, `app7.js`, `app8.js`, `app9.js`, `app16.js`): added to Hole cleaning, Stuck pipe, Lost circulation, and Kill sheet savers, and to `confirmRecompute()` so newly saved results on overlapping-hole wells and recomputed pre-0.23.0 `K2SO4`/`NH4Cl` brine results are not stuck STALE.
+- `app4.js`: `stringFrom` gates `wt` and HWDP `dispPrinted` on `asTable`; `compute` warns on edited casing/liner ID (`!asTable('casing', h)`); `refresh()` updates `STANDARD` ↔ `USER` badges live while typing.
+- `wellVolumes` (`core.js`): `holeAt(mid)` no longer falls back to `H[H.length - 1]` inside a depth gap between hole intervals; refuses a string completely inside a gap.
+- `app5.js`: `swabSummaryRows` fracture-gradient limit label uses `at the bit` / `at the shoe` when off bottom.
+- `app3.js`: `mudtype` click calls `A.autoDiluent()` when `Wd` is in the register so saved Dilution marks STALE immediately; `importJob` assigns a fresh ID if the imported job ID collides with another saved job.
+- `README.txt`: removed outdated note claiming duplex pumps and cylindrical tanks are not yet built.
+- User decision kept: `5 1/2 in. 26.80 lb/ft` stays in `drillPipe` (`pipes.js`); `docs/Oilfield_Brine_Tables_with_TCT.xlsx` and `references/` remain untracked/ignored.
+- Tests added in `source/tests/run.js` and `h1` in `source/tests/review.js` (run with Node + Playwright in an environment with Node.js installed).
 
 ## v0.23.0 Seventh independent review (another chat checked 0.22.1)
 

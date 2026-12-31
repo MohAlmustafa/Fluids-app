@@ -760,18 +760,20 @@ function wellVolumes(i) {
   const S = str.map((c) => { const p = stringProps(c, i.tjOn); const o = Object.assign({}, c, p, { from: z, to: z + c.len }); z += c.len; return o; });
   if (i.tjOn) S.filter((c) => c.kind === 'dp' && !c.corrected).forEach((c) => w.push('Tool-joint correction is ON but drill pipe "' + (c.name || c.od + ' in.') + '" has no complete connection data. It stays plain pipe.'));
   // validation: pipe OD against hole ID at the same depth
-  const holeAt = (d) => H.find((h) => d >= h.top - 1e-9 && d < h.bottom - 1e-9) || H[H.length - 1];
+  const holeAt = (d) => H.find((h) => d >= h.top - 1e-9 && d <= h.bottom + 1e-9);
   // breakpoints
   const bp = new Set([0, bit]); H.forEach((h) => { if (h.top < bit) bp.add(h.top); if (h.bottom < bit) bp.add(h.bottom); }); S.forEach((c) => bp.add(c.to));
   const pts = Array.from(bp).filter((x) => x >= 0 && x <= bit + 1e-9).sort((a, b) => a - b);
   const segs = [];
   for (let n = 0; n < pts.length - 1; n++) {
     const a = pts[n], b = pts[n + 1], mid = (a + b) / 2; if (b - a < 1e-9) continue;
-    const h = holeAt(mid), c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
+    const h = holeAt(mid); if (!h) continue; /* do not invent annular volume inside a gap between hole intervals */
+    const c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
     const dMin = Math.min(h.id, h.eff); if (c.od >= dMin - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', dMin) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
+  if (!e.length && !segs.length) e.push('No hole interval covers the drill string. Check the top and bottom depths.');
   if (e.length) return result(e, w);
   // hole below the bit
   let below = 0, holeTotal = 0;
@@ -975,11 +977,15 @@ function lossSeverity(i) {
   const rate = pos(i.vol) && pos(i.min) ? i.vol / i.min * 60 : null;
   if (!none && rate == null) e.push('Enter the volume lost and the time it took.'); if (i.level != null && !(i.level >= 0)) e.push('The static mud level cannot be negative.');
   if (e.length) return result(e, w);
-  let k = none ? (i.cause === 'cavern' || i.level >= 500 ? 'severe' : 'complete') : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  let k = none ? 'complete' : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  if (i.cause === 'cavern' || i.level >= 500) k = 'severe';
+  else if (i.level >= 200 && k !== 'complete') k = 'complete';
   if (i.cause === 'induced' && (k === 'partial' || k === 'complete')) k = 'induced';
   if (rate != null && rate < 1) w.push('Below ' + UF('volume', 1, 0) + ' per hour. Check surface losses, solids control and mud temperature first.');
   if (!none && rate > 500 + 1e-6) w.push('Above the range of a partial loss: treat it as a complete loss.');
-  if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss: use the stronger treatment if the first step does not work.');
+  if (!none && i.level >= 500) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 500, 0) + ' or deeper counts as a severe complete loss, so the worse class is used.');
+  else if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss, so the worse class is used.');
+  if (!none && i.cause === 'cavern') w.push('Cavernous or large vugular zones count as a severe complete loss even while some returns remain.');
   if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down it is a severe loss.');
   w.push('First check that the mud is not lost at surface and that the well is not flowing. Keep the hole full. A falling mud level lowers the pressure on every open zone and can start a kick.');
   if (i.mud === 'obm') w.push('Oil and synthetic mud: fractures heal less by waiting, and many fibre and flake materials water-wet the solids and lower the electrical stability. Pilot test, and treat with wetting agent if needed.');
@@ -1354,7 +1360,8 @@ function slipVelocity(i) {
   const Fp = 7.4 * Math.sqrt(i.hc * (8.34 * i.SG - i.MW)), at = rpmAtDial(i.points, Fp), Rc = 109 / (i.dc * Math.sqrt(i.MW)), laminar = at.rpm < Rc;
   return { Fp, Rp: at.rpm, Rc, regime: laminar ? 'laminar' : 'turbulent', suspended: at.below, slip_fpm: laminar ? 1.7 * Fp * Math.sqrt(i.dc * at.rpm / Math.sqrt(i.MW)) : 17.72 * Fp / Math.sqrt(i.MW) };
 }
-/* Inclined holes: Larsen, Pilehvari and Azar (1997), critical transport velocity. Built from tests at 55 to 90 degrees. Units ft/s, ft/hr, in., cP, lb/100 ft2, ppg. */
+/* Inclined holes: Larsen, Pilehvari and Azar (1997), "Development of a New Cuttings-Transport Model for High-Angle Wellbores Including Horizontal Wells", SPE Drilling & Completion 12(2), 129-135 (SPE-25872-PA; originally SPE-25872-MS, 1993). Also printed in Azar & Samuel, Drilling Engineering (2007); Samuel, Formulas and Calculations for Drilling Operations (2010/2018); Guo & Liu, Applied Drilling Circulation Systems (2011). Built from tests at 55 to 90 degrees. Units ft/s, ft/hr, in., cP, lb/100 ft2, ppg.
+   Slip above 53 cP (0.02554 * (mu - 53) + 3.28) is continuous with the < 53 cP branch at mu = 53 cP (0.00516 * 53 + 3.006 = 3.2795 ~ 3.28 ft/s). The bed term (0.97 - 0.00231 * mu) * (1 - V/Vcrit) is Larsen's (1997) solids-concentration factor; some secondary texts divide by (1 - bed porosity) to convert solids fraction to bed area fraction. */
 const HC_BED_FAIR = 10, HC_MIN_RPM = 50;
 function larsenAngle(a) { const f = (x) => 0.0342 * x - 0.000233 * x * x - 0.213; return a >= 55 ? f(a) : a > 30 ? f(0.0342 / 0.000466) : Math.max(0, f(a)); }
 function larsenCritical(i) {
@@ -1855,7 +1862,7 @@ if (typeof module !== 'undefined') module.exports = root.DF;
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.23.0';
+const APP_VERSION = '0.23.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -2496,7 +2503,7 @@ function confirmRecompute(id) {
   const rec = S.job.calculations.find((x) => x.id === id); if (!rec) return;
   const T = TABS[rec.tab]; const res = withContext(rec, () => T.run()); if (!res.ok) return;
   rec.history.push({ t: rec.t, results: rec.results, inputs: rec.inputs });
-  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); touch();
+  const fresh = withContext(rec, () => build(rec.tab, res)); Object.assign(rec, fresh, { t: new Date().toISOString(), status: 'current' }); window.DFA.mark(rec); touch();
 }
 
 /* ---------- results panel ---------- */
@@ -2616,7 +2623,7 @@ function openOpts(cur) {
 }
 const inp = (path, v, label, extra) => '<div class="fld"><label class="lab">' + label + (extra && extra.badge ? ' ' + extra.badge : '') + '</label><input class="inp" data-w="' + path + '"' + (extra && extra.q ? ' data-q="' + extra.q + '"' : '') + ' value="' + esc(show(extra && extra.q, v)) + '" inputmode="decimal" aria-label="' + esc(label.replace(/<[^>]*>/g, '')) + '"' + (extra && extra.ph ? ' placeholder="' + esc(extra.ph) + '"' : '') + '></div>';
 const sel = (attr, path, inner, label) => '<div class="fld"><label class="lab">' + label + '</label><select class="sel-lg" data-' + attr + '="' + path + '" aria-label="' + esc(label) + '">' + inner + '</select></div>';
-const badge = (t) => '<span class="b b-' + t + '">' + t + '</span>';
+const badge = (t, wb) => '<span class="b b-' + t + '"' + (wb ? ' data-wbadge="' + wb + '"' : '') + '>' + t + '</span>';
 
 /* ---------- inputs to the engine ---------- */
 /* the ID in the box is still the one of the table row */
@@ -2634,7 +2641,7 @@ function stringFrom(c) {
   const mi = (P.miCounts && P.miCounts[tblName]) || 999;
   const src = (c.sel === 'custom' || bha || !asTable(tblName, c)) ? 'custom entry' : (idx >= mi ? 'API table' : 'built-in table');
   const o = { kind: c.kind, od: num(c.od), id: num(c.id), len: num(c.len), source: src, toolName: c.toolName || '' };
-  if (!bha && idx >= 0) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
+  if (!bha && idx >= 0 && asTable(tblName, c)) { const r = tbl(tblName)[idx]; if (r) { o.wt = r[1]; if (c.kind === 'hwdp') o.dispPrinted = r[3]; } }
   if (c.tj && (c.tj.od || c.tj.id || c.tj.len || c.tj.joint)) o.tj = { od: num(c.tj.od), id: num(c.tj.id), len: num(c.tj.len), joint: num(c.tj.joint) };
   o.name = Number.isFinite(o.od) ? compName(o) : '';
   return o;
@@ -2650,7 +2657,7 @@ function compute(opts) {
   else input.pits = w.surface.pits.map((p) => ({ L: num(p.L), W: num(p.W), D: num(p.D), shape: p.shape, level: num(p.level) }));
   const res = DF.wellVolumes(input);
   if (res.ok) {
-    if (w.holes.some((h) => h.sel === 'custom' && (h.type === 'casing' || h.type === 'liner'))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
+    if (w.holes.some((h) => (h.type === 'casing' || h.type === 'liner') && (h.sel === 'custom' || !asTable('casing', h)))) res.warnings.push('A casing or liner ID was typed as a custom entry. Confirm it is the actual ID for the weight and grade, not the nominal size.');
     const surfaceEntered = w.surface.mode === 'direct' ? Number.isFinite(num(w.surface.volume)) : w.surface.pits.length > 0;
     if (!surfaceEntered) res.warnings.push('No surface volume entered: total circulating volume equals the hole volume only.');
     if (w.surface.mode === 'pits') w.surface.pits.forEach((p, n) => { const h = num(p.shape === 'horiz' ? p.D : p.H), l = num(p.level); if (Number.isFinite(h) && Number.isFinite(l) && l > h * 12) res.warnings.push('Pit ' + (n + 1) + ': the mud level is above the ' + (p.shape === 'horiz' ? 'tank diameter' : p.shape ? 'tank height' : 'pit height') + '.'); });
@@ -2674,7 +2681,7 @@ function holeCard() {
     return '<div class="rowbox"><div class="rowhead"><b>Interval ' + (i + 1) + ': ' + HTYPES[h.type] + '</b><button class="btn btn-2 sm" data-wact="delhole" data-i="' + i + '">Remove</button></div>' +
       sel('wopt', p + '.type', Object.keys(HTYPES).map((k) => '<option value="' + k + '"' + (h.type === k ? ' selected' : '') + '>' + HTYPES[k] + '</option>').join(''), 'Type') +
       sel('wsel', 'holes.' + i, table, isOpen ? 'Bit or hole size' : 'Casing size, weight (actual ID comes from the table)') +
-      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: custom || !asTable(isOpen ? 'openHole' : 'casing', h) ? badge('USER') : badge('STANDARD') }) : '') +
+      (custom || h.id ? inp(p + '.id', h.id, 'Inside diameter, ' + uL('dia'), { q: 'dia', badge: badge(custom || !asTable(isOpen ? 'openHole' : 'casing', h) ? 'USER' : 'STANDARD', p) }) : '') +
       '<div class="two">' + inp(p + '.top', h.top, 'Top, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + inp(p + '.bottom', h.bottom, 'Bottom, ' + uL('length') + ' MD', { q: 'length', badge: badge('F') }) + '</div>' +
       (isOpen ? '<div class="two">' + inp(p + '.washout', h.washout, 'Washout, % extra volume', { ph: 'blank = gauge' }) + inp(p + '.caliper', h.caliper, 'or caliper diameter, ' + uL('dia'), { q: 'dia', ph: 'blank' }) + '</div><div class="cap">With neither, the hole is taken at gauge size and flagged as an estimate. A 10 % diameter washout is about 21 % in volume.</div>' : '') + '</div>';
   }).join('');
@@ -2695,7 +2702,7 @@ function stringCard() {
       sel('wopt', p + '.kind', Object.keys(KINDS).map((k) => '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KINDS[k][0] + '</option>').join(''), 'Type') +
       sel('wsel', 'string.' + i, optsFor(KINDS[c.kind][1], c.sel), bha ? 'Tool OD preset (enter actual ID)' : 'Size') +
       toolNameInp +
-      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD') }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: (custom || bha || !asTable(KINDS[c.kind][1], c)) ? badge('USER') : badge('STANDARD'), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
+      ((custom || bha || c.od) ? '<div class="two">' + inp(p + '.od', c.od, 'OD, ' + uL('dia'), { q: 'dia', badge: badge((custom || bha || !asTable(KINDS[c.kind][1], c)) ? 'USER' : 'STANDARD', p) }) + inp(p + '.id', c.id, 'ID, ' + uL('dia'), { q: 'dia', badge: badge((custom || bha || !asTable(KINDS[c.kind][1], c)) ? 'USER' : 'STANDARD', p), ph: bha ? 'from vendor sheet' : '' }) + '</div>' : '') +
       inp(p + '.len', c.len, 'Length, ' + uL('length'), { q: 'length', badge: badge('F') }) + toolNote + tjBox + '</div>';
   }).join('');
   return '<div class="card"><h2>Drill string</h2><div class="note">List the components from the top down. The bit depth is the total length.</div>' + rows +
@@ -2867,6 +2874,12 @@ function opResults() {
   return { trip, spot };
 }
 function refresh() {
+  const w = W();
+  document.querySelectorAll('[data-wbadge]').forEach((el) => {
+    const [list, idx] = el.dataset.wbadge.split('.'), row = w[list] && w[list][Number(idx)]; if (!row) return;
+    const usr = list === 'holes' ? (row.sel === 'custom' || !asTable(row.type === 'open' ? 'openHole' : 'casing', row)) : (row.sel === 'custom' || isBha(row.kind) || !asTable(KINDS[row.kind][1], row));
+    const lbl = usr ? 'USER' : 'STANDARD'; el.className = 'b b-' + lbl; el.textContent = lbl;
+  });
   const a = document.getElementById('wellResults'); if (a) a.innerHTML = resultsHTML();
   const fl = document.getElementById('wFlow'); if (fl && fl !== document.activeElement) fl.value = flowText();
   const fn = document.getElementById('wFlowNote'); if (fn) fn.textContent = flowNote();
@@ -3314,7 +3327,7 @@ function swabSummaryRows(x) {
   if (x.offBottom) rows.push(['At the ' + x.offBottom.at + ', ' + U('length', x.offBottom.MD, 0) + ' MD: swab / surge EMW', N('density', x.offBottom.swabEMW_ppg, 3) + ' / ' + U('density', x.offBottom.surgeEMW_ppg, 3)]);
   if (x.swabMargin_ppg != null) rows.push(['Swab margin above pore pressure (' + U('density', x.porePressure_ppg, 2) + ')', (x.swabMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.swabMargin_ppg), 3)]);
   if (x.surgeMargin_ppg != null) rows.push(['Surge margin below frac gradient (' + U('density', x.fracGrad_ppg, 2) + ')', (x.surgeMargin_ppg >= 0 ? '+' : '−') + U('density', Math.abs(x.surgeMargin_ppg), 3)]);
-  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at TD)', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
+  if (x.minSafeSecPerStand != null) rows.push(['Minimum safe trip time' + ({ pp: ' (limit: pore pressure)', fg: ' (limit: fracture gradient at ' + (x.offBottom ? 'the ' + x.offBottom.at : 'TD') + ')', shoe: ' (limit: casing shoe)' }[x.minSafeLimit] || ''), '≥ ' + fmt(x.minSafeSecPerStand, 0) + ' sec/stand']);
   if (x.shoe) rows.push(['Casing shoe Swab / Surge EMW (' + U('length', x.shoe.TVD, 0) + ' TVD)', N('density', x.shoe.swabEMW_ppg, 3) + ' / ' + U('density', x.shoe.surgeEMW_ppg, 3)]);
   return rows;
 }
@@ -3631,8 +3644,8 @@ function save() {
   const add = (id, name, text, label) => { inputs[id] = { id, name, q: 'text', v: null, u: '', text, label: label || 'F', rev: 0 }; };
   add('hc.mw', 'Mud weight', U('density', x.MW, 2)); add('hc.q', 'Flow rate', U('flow', x.Q_gpm, 1), num(h.q) ? 'USER' : 'C'); add('hc.rop', 'ROP', U('rop', x.ROP, 1)); add('hc.bit', 'Bit diameter', U('dia', x.bitDia, 3));
   add('hc.cut', 'Cuttings', U('dia', x.dc, 3) + ' diameter, ' + U('dia', x.hc, 3) + ' thick, SG ' + fmt(x.SG, 2), 'F'); add('hc.fann', 'Fann readings', 'R600 ' + h.r600 + ', R300 ' + h.r300 + (h.r100 ? ', R100 ' + h.r100 : '') + (d.r6 ? ', R6 ' + d.r6 : '') + (h.r3 ? ', R3 ' + h.r3 : ''), 'L'); add('hc.ang', 'Maximum inclination', x.angle == null ? 'not entered, taken as vertical' : fmt(x.angle, 1) + ' degrees (' + x.range + ')'); if (x.kop != null) add('hc.kop', 'Kick-off depth', U('length', x.kop, 0)); if (x.rpm != null) add('hc.rpm', 'Pipe rotation', fmt(x.rpm, 0) + ' RPM');
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hyd', title: 'Hole cleaning', type: q.type, formulaVersion: '1.3', inputs, constants: Object.assign({}, S.job.constants, { cuttingsLimit_pct: 5, minTransport_pct: 50, fairBedLimit_pct: 10 }),
-    tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 20B (Walker and Mayes)' + (x.inclined ? '; inclined: Larsen, Pilehvari and Azar (1997)' : '') }, flaggedRows: [], results: x, display: { head: { big: verdict(x), note: 'Hole cleaning' }, rows: [['Hole cleaning', verdict(x)]].concat(rows(x), segRows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(['mw', 'r600', 'r300', 'r100', 'r3', 'r6']), hcSnapshot: snap() });
+  S.job.calculations.push(A.mark({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hyd', title: 'Hole cleaning', type: q.type, formulaVersion: '1.3', inputs, constants: Object.assign({}, S.job.constants, { cuttingsLimit_pct: 5, minTransport_pct: 50, fairBedLimit_pct: 10 }),
+    tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 20B (Walker and Mayes)' + (x.inclined ? '; inclined: Larsen, Pilehvari and Azar (1997)' : '') }, flaggedRows: [], results: x, display: { head: { big: verdict(x), note: 'Hole cleaning' }, rows: [['Hole cleaning', verdict(x)]].concat(rows(x), segRows(x)) }, warnings: q.warnings, safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(['mw', 'r600', 'r300', 'r100', 'r3', 'r6']), hcSnapshot: snap() }));
   const id = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = id; touch(); S.notice = { screen: 'hc', text: 'Saved to results as ' + id + '. If you change the inputs later, the saved result shows STALE: save it again to update.' };
 }
 document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.hc === undefined) return; S.job.hc = Object.assign(D(), { [t.dataset.hc]: store(t.dataset.q, t.value) }); touch(); A.hydRefresh(); });
@@ -3658,6 +3671,7 @@ const clean = (o) => { const r = Object.assign({}, DEF); Object.keys(DEF).forEac
 const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
+const verLt = (a, b) => { if (!a) return true; const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 /* Records saved by an older version whose result would be different now. Gives the reason in words, or false. The saved numbers never change. */
 const oldEcd = (rec) => {
   const s = (rec.results && (rec.results.annSegments || rec.results.segments)) || [], v = rec.formulaVersion, r = rec.results || {}, flow = rec.hcSnapshot || rec.hydSnapshot || rec.swabSnapshot;
@@ -3674,6 +3688,7 @@ const oldEcd = (rec) => {
     if (rec.swabSnapshot && r.MD && s.length && r.MD - Math.max(...s.map((x) => x.to)) > 1) return 'Saved before 0.23.0 with the bit off bottom: swab and surge at the bit were not shown. Save it again.';
     if (/^(brine|weightUp\.salt)\.(K2SO4|NH4Cl)$/.test(rec.type) && r.anion_mgL != null) return 'Saved before 0.23.0: the ' + (/K2SO4/.test(rec.type) ? 'sulfate' : 'chloride') + ' value came from a wrong table column. The salt and the water are right. Recompute it.';
   }
+  if (verLt(rec.app, '0.23.1') && rec.type === 'loss.severity' && r.returns === 'some' && (((r.level >= 500 || r.cause === 'cavern') && r.cls !== 'severe') || (r.level >= 200 && (r.cls === 'seep' || r.cls === 'partial')))) return 'Saved before 0.23.1: static level and cavern cause did not upgrade the class while returns remained. Save it again.';
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };
@@ -3757,7 +3772,7 @@ function save(id) {
   if (id === 'force') add('mud', 'Mud type', d.mud === 'wbm' ? 'Water-based' : 'Oil or synthetic', 'F');
   if (id === 'free' || id === 'pill') add('string', 'Drill string, top to bottom', a.w.components.map((c) => c.name + ' ' + U('length', c.len, 0)).join('; '), 'F');
   const title = 'Stuck pipe: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), head = { big: p.head(x), note: p.title };
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []), stuckSnapshot: snap() });
+  S.job.calculations.push(A.mark({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'hole', title, type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 15' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked(usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []), stuckSnapshot: snap() }));
   const cid = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = cid; touch(); S.notice = { screen: 'stuck', tab: id, text: 'Saved to results as ' + cid + '.' };
 }
 const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.st === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.st] === t.value))) return; S.job.stuck = Object.assign(D(), { [t.dataset.st]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); refresh(); };
@@ -3815,7 +3830,7 @@ const PARTS = [
     head: (x) => CLS[x.cls] + (x.rate_bblhr == null ? '' : ', ' + U('volume', x.rate_bblhr, x.rate_bblhr < 100 ? 1 : 0) + '/hr'),
     rows: (x) => { const o = [['Class', CLS[x.cls]]]; if (x.rate_bblhr != null) o.push(['Loss rate', U('volume', x.rate_bblhr, 1) + '/hr'], ['Mud needed for 24 hours at this rate', U('volume', x.rate_bblhr * 24, 0)]); if (x.hours != null) o.push(['Time until the spare mud is used', fmt(x.hours, 1) + ' hr']); o.push(['LCM in the pill', x.lcm[0] === x.lcm[1] ? U('conc', x.lcm[0], 0) : N('conc', x.lcm[0], 0) + ' to ' + U('conc', x.lcm[1], 0)], ['LCM size', GRADE[x.cls]]); return o; },
     extra: (x) => '<div class="cap"><b>What to do, in this order</b></div><ol class="cap" style="margin:0;padding-left:18px">' + steps(x).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol>',
-    work: (x) => (x.rate_bblhr == null ? '' : 'Rate = volume ÷ minutes × 60 = ' + fmt(x.rate_bblhr, 1) + ' bbl/hr\n') + 'Limits: seeping 1 to 10 bbl/hr; partial 10 to 500 bbl/hr; complete, level at 200 to 500 ft; severe, level at 500 ft or deeper\nThe same limits are used for water-based and oil-based mud. Many companies use tighter limits, above all for oil-based mud: follow your program.' },
+    work: (x) => (x.rate_bblhr == null ? '' : 'Rate = volume ÷ minutes × 60 = ' + fmt(x.rate_bblhr, 1) + ' bbl/hr\n') + 'Limits: seeping 1 to 10 bbl/hr; partial 10 to 500 bbl/hr; complete, level at 200 to 500 ft; severe, level at 500 ft or deeper; when both rate and static level are entered, the worse class is used\nThe same limits are used for water-based and oil-based mud. Many companies use tighter limits, above all for oil-based mud: follow your program.' },
   { id: 'zone', short: 'Zone holds', title: 'Mud weight the zone can hold', active: () => ['tvd', 'lvol', 'light'].some((k) => String(D()[k]).trim() !== ''),
     run() { const d = D(), a = auto(); return DF.zoneSupport({ method: d.method, Dz: num(d.tvd), level: num(d.level), MW: pick('mw', a.mw), vol: num(d.lvol), light: num(d.light), segments: a.w ? a.w.segments : [], PP: pick('pp', a.pp), TVD: a.wellTVD, TD: a.w ? a.w.TD : undefined, ECD: a.ecd }); },
     head: (x) => 'About ' + U('density', x.emw_ppg, 2),
@@ -3878,7 +3893,7 @@ function save(id) {
   if (id === 'sev') { add('returns', 'Returns', name(RET, d.returns), 'F'); add('cause', 'Likely cause', d.cause ? name(CAUSE, d.cause) : 'Not known', 'USER'); } if (id === 'sev' || id === 'gunk') add('mud', 'Mud type', name(MUD, d.mud), 'F'); if (id === 'zone') add('method', 'Measured by', name(METHOD, d.method), 'F');
   USES[id].forEach((k) => { if (id === 'zone' && (d.method === 'light' ? k === 'level' : k === 'lvol' || k === 'light')) return; const f = FIELD[k], v = k in a ? pick(k, a[k]) : num(d[k]); if (Number.isFinite(v)) add(k, f[0], f[1] ? U(f[1], v, f[2]) : fmt(v, f[2]), f[3]); });
   const head = { big: p.head(x), note: p.title };
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'loss', title: 'Losses: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 14' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id, x).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked((usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []).concat(id === 'zone' ? ['mw', 'r600', 'r300', 'r100', 'r3'] : [])), lossSnapshot: snap() });
+  S.job.calculations.push(A.mark({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'loss', title: 'Losses: ' + p.title.charAt(0).toLowerCase() + p.title.slice(1), type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'M-I Mud Manual Rev. A-0, Ch. 14' }, flaggedRows: [], results: x, display: { head, rows: [[p.title, p.head(x)]].concat(p.rows(x)) }, warnings: q.warnings.concat(source(id, x).warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, linked: A.linked((usesMw(id) && String(d.mw).trim() === '' ? ['toolMw'] : []).concat(id === 'zone' ? ['mw', 'r600', 'r300', 'r100', 'r3'] : [])), lossSnapshot: snap() }));
   const c = S.job.calculations[S.job.calculations.length - 1]; if (id === 'pill') c.title = 'Losses: LCM pill'; S.selCalc = c.id; touch(); S.notice = { screen: 'loss', tab: id, text: 'Saved to results as ' + c.id + '.' };
 }
 const onType = (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ls === undefined || (ev.type === 'change' && (t.tagName !== 'SELECT' || D()[t.dataset.ls] === t.value))) return; S.job.loss = Object.assign(D(), { [t.dataset.ls]: t.tagName === 'SELECT' ? t.value : store(t.dataset.q, t.value) }); S.notice = null; touch(); if (t.dataset.ls === 'method') A.render(); else refresh(t); };
@@ -4676,7 +4691,7 @@ const LTX = [['Seepage', 'info', 'Often you can drill on. Lower the pump rate if
 const colOut = ({ h, m }) => { const D = 8000, p = 0.052 * (m * (D - h) + 8.33 * h), e = p / 0.052 / D, y = 10 + h / D * 158; /* the loss zone is drawn at 168 */ return pic('Mud column with water on top after losses', 320, 190, R('p-rock', 60, 10, 110, 176) + R('p-mud', 90, 10, 50, 164) + (h ? R('p-wet', 90, 10, 50, (y - 10).toFixed(1)) + R('p-pit', 90, (y - 1).toFixed(1), 50, 2) : '') + P('p-chan', 'M66 168H90M140 168H164') + T(180, 24, h ? 'Water: ' + n0(h) + ' ft' : 'No water added') + T(180, 100, 'Mud: ' + n1(m) + ' ppg') + T(180, 172, 'Loss zone: 8,000 ft')) + res('Pressure at the zone', n0(p) + ' psi') + res('The zone can hold', n2(e) + ' ppg') + box('info', 'If the hole just stays full now, this is the strength of the zone. Use a mud weight and ECD below it, if the well stays under control.'); };
 const LOS = { id: 'losses', name: 'Lost circulation', about: 'Why whole mud goes away, how to prevent it, and how to stop it.', pages: [
   { t: 'What is lost circulation?', pic: zones, b: ['Whole mud goes into the rock, not only the liquid. It can happen at any depth and in almost any rock.', 'Two things are needed: the mud pressure is higher than the zone can hold, and the opening is larger than the solids in the mud.', 'Natural losses: loose sand and gravel, natural fractures, caves in limestone.', 'Induced losses: we break the rock with too much pressure. They start suddenly.'], x: 'The first danger is not the cost of the mud. The level falls, the pressure falls, and another zone can kick.', go: go('loss', 'Lost circulation') },
-  { t: '1. How bad is it?', b: ['Measure the loss rate from the pits, with the pumps on and with the pumps off.', 'The Lost circulation screen of this app uses a wider scale for both muds: seeping 1 to 10 bbl/hr, partial 10 to 500, complete or severe when there are no returns. So the same loss can have another name there.', 'Each company has its own limits: use those of your program. These are common field limits:'], tbl: [['Class', 'Water-based', 'Oil-based'], ['Seepage', 'below 25 bbl/hr', 'below 10 bbl/hr'], ['Partial', '25 to 100', '10 to 30'], ['Severe', 'above 100', 'above 30'], ['Total', 'no returns', 'no returns']], x: 'Losses only with the pumps on? The ECD is the reason. Lower the pump rate and the rheology before you add much LCM.' },
+  { t: '1. How bad is it?', b: ['Measure the loss rate from the pits, with the pumps on and with the pumps off.', 'The Lost circulation screen of this app uses a wider scale for both muds: seeping 1 to 10 bbl/hr, partial 10 to 500, complete or severe when there are no returns or the static level drops 200 ft or more. So the same loss can have another name there.', 'Each company has its own limits: use those of your program. These are common field limits:'], tbl: [['Class', 'Water-based', 'Oil-based'], ['Seepage', 'below 25 bbl/hr', 'below 10 bbl/hr'], ['Partial', '25 to 100', '10 to 30'], ['Severe', 'above 100', 'above 30'], ['Total', 'no returns', 'no returns']], x: 'Losses only with the pumps on? The ECD is the reason. Lower the pump rate and the rheology before you add much LCM.' },
   { t: '2. Which zone is it?', b: ['The way it starts tells you much about the zone.'], tbl: [['Zone', 'How it starts'], ['Loose sand, gravel', 'slowly, shallow, can get worse'], ['Natural fractures', 'small at first, in limestone, chalk, hard shale'], ['Induced fracture', 'suddenly, after a surge or higher weight'], ['Caves', 'suddenly and total, the bit may drop some feet']], x: 'Caves are the most difficult. Normal LCM is too small. Often you drill without returns and set casing.' },
   { t: '3. Prevent it', b: ['Lowest safe mud weight, low ECD, low flat gels.', 'Run pipe and casing slowly, and start the pumps slowly. Turn the pipe first to break the gel.', 'Control the drilling rate: keep cuttings in the annulus below 5 % by volume.', 'Keep the hole free of balls and rings. Give the BHA space.', 'Set the casing at the right depth. Treat the mud with 5 to 10 lb/bbl of fine LCM before a known zone.'], tbl: [['Have ready before you drill it', ''], ['LCM', 'three types, several sizes'], ['A mixed pill', 'in a separate pit'], ['A plan', 'who does what at which loss rate']], go: go('hyd', 'Hydraulics and ECD') },
   { t: '4. LCM', pic: lcmPic, b: ['Grains make the bridge. Flakes and fibres close the small gaps. A mix is better than one type.', 'The largest grains must be nearly as large as the opening. The smallest ones fill the rest.', 'Fibres take water and make the mud thick. Some need a biocide.', 'In oil-based mud use only LCM made for it. Cellophane and paper do not work there.'], x: 'Check the largest size that can pass the downhole tools and the bit nozzles.' },
@@ -5255,7 +5270,7 @@ function save() {
   const add = (k, name, text, label) => { inputs['ks.' + k] = { id: 'ks.' + k, name, q: 'text', v: null, u: '', text, label, rev: 0 }; };
   Object.keys(NAME).forEach((k) => { const f = NAME[k], v = pick(k, a); if (Number.isFinite(v)) add(k, f[0], f[1] ? U(f[1], v, f[2]) : fmt(v, f[2]), k === 'sg' ? 'TYPICAL' : k === 'fg' ? 'USER' : 'F'); });
   add('string', 'Drill string volume', U('volume', x.stringCap, 1), 'C'); add('ann', 'Annular volume', U('volume', x.annVol, 1), 'C'); add('pump', 'Pump output', U('pumpout', x.vstk, 4), 'C');
-  S.job.calculations.push({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'kill', title: 'Kill sheet', type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'Wait and Weight' }, flaggedRows: [], results: x, display: { head: { big: U('density', x.KMW, 1), note: 'Kill mud weight' }, rows: rows(x).concat(x.schedule.map((r) => ['Drill pipe pressure at ' + fmt(r[0], 0) + ' stk', P(r[1])])) }, warnings: q.warnings.concat(source().warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, killSnapshot: JSON.parse(JSON.stringify(i)) });
+  S.job.calculations.push(A.mark({ id: 'calc_' + A.pad(++S.job.seq.calc, 4), t: new Date().toISOString(), status: 'current', history: [], tab: 'kill', title: 'Kill sheet', type: q.type, formulaVersion: '1.0', inputs, constants: Object.assign({}, S.job.constants), tableVersions: { method: 'Wait and Weight' }, flaggedRows: [], results: x, display: { head: { big: U('density', x.KMW, 1), note: 'Kill mud weight' }, rows: rows(x).concat(x.schedule.map((r) => ['Drill pipe pressure at ' + fmt(r[0], 0) + ' stk', P(r[1])])) }, warnings: q.warnings.concat(source().warns), safety: q.safety, rounding: { note: 'Full precision stored; values are rounded only when shown.' }, killSnapshot: JSON.parse(JSON.stringify(i)) }));
   const id = S.job.calculations[S.job.calculations.length - 1].id; S.selCalc = id; touch(); S.notice = { screen: 'kill', text: 'Saved to results as ' + id + '.' };
 }
 document.addEventListener('input', (ev) => { const t = ev.target; if (!t.dataset || t.dataset.ks === undefined) return; S.job.kill = Object.assign(D(), { [t.dataset.ks]: store(t.dataset.q, t.value) }); S.notice = null; touch(); const e = document.getElementById('ksOut'); if (e) e.innerHTML = result(); });
@@ -5874,6 +5889,7 @@ async function importJob(file) {
     S.job = before; freshJob(); if (!fits) { setNotice('job', 'Import refused: a part of the file is damaged. Your job was not changed.', true); return render(); }
     const w = ws(), list = S.jobLists[w] || [];
     const oldIdx = S.job ? list.findIndex((j) => j.id === S.job.id) : -1;
+    if (list.some((j, idx) => idx !== oldIdx && j.id === obj.id)) obj.id = 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     if (oldIdx >= 0) list[oldIdx] = obj; else list.push(obj);
     UN.apply(obj); S.job = obj; S.jobs[w] = obj; freshJob();
     setNotice('job', 'Job file imported and verified.'); await persist(); render();
@@ -5963,7 +5979,7 @@ function onClick(ev) {
   }
   else if (a === 'hgs') S.hgsMode = t.dataset.m;
   else if (a === 'solsys') { S.solSys = ['water', 'oil', 'synthetic'].includes(t.dataset.s) ? t.dataset.s : 'water'; }
-  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = sysOf(t.dataset.t); touch(); }
+  else if (a === 'mudtype') { S.job.mud.type = t.dataset.t; S.solSys = sysOf(t.dataset.t); if (S.job.register && S.job.register.Wd) A.autoDiluent(); touch(); }
   else if (a === 'basis') { S.basis = t.dataset.b; keepForm(); }
   else if (a === 'working') { S.showWorking = !S.showWorking; }
   else if (a === 'save') { const rec = A.saveCalc(t.dataset.tab); S.notice = rec ? { tab: t.dataset.tab, text: 'Saved to results as ' + rec.id + '.' } : null; }
