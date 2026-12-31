@@ -75,7 +75,7 @@ const stamp = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'sh
 const jobLine = () => (S.job.label ? ['Job: ' + S.job.label] : []);
 function recText(rec, old) {
   const w = rec.warnings || [], stop = w.filter((t) => /^STOP/.test(t)), o = [rec.title].concat(jobLine(), stamp(rec.t || Date.now()));
-  if (old) o.push('', 'OLD RESULT: the values were changed after this was worked out.');
+  if (old) o.push('', 'OLD RESULT: ' + A.staleWhy(rec));
   if (stop.length) o.push('', ...stop);
   const more = w.filter((t) => !/^STOP/.test(t)).map((t) => '- ' + t); if (more.length) more.unshift('', 'READ THIS');
   o.push('', 'RESULT', ...(rec.display ? rec.display.rows : []).map((r) => r[0] + ': ' + r[1]), ...more, '', 'WORKED OUT FROM', ...Object.values(rec.inputs).filter((i) => String(i.text).trim() !== '').map((i) => i.name + ': ' + (i.text + ' ' + A.U.label(i.u || '')).trim()));

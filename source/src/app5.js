@@ -129,6 +129,7 @@ function effectiveBitDia(h, well) {
   return { d: undefined, auto: false };
 }
 const NO_SHOE = 'The shoe fracture gradient is entered, but the casing shoe check was not run: the shoe TVD is missing. Enter it on Well and volumes, or type the shoe depths here.';
+const TOOL_DP = 'String includes MWD/LWD or mud motor/RSS: the pressure drop inside the tool is not in the pressure losses. Add the value from the tool supplier to estimate the pump pressure.';
 function computeHyd() {
   const h = H(), w = W(), well = getWellInfo();
   const tvd = w ? num(w.tvd) : undefined;
@@ -147,6 +148,7 @@ function computeHyd() {
     shoeMD: num(inn.shoeMD), shoeTVD: num(inn.shoeTVD), shoeFG: num(h.shoeFG)
   }, res = DF.hydraulicsPowerLaw(input);
   if (res.ok && filled(h.shoeFG) && !filled(inn.shoeMD) && !filled(inn.shoeTVD)) res.warnings.unshift(NO_SHOE);
+  if (res.ok && ((res.r.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (w && w.string && w.string.some((c) => c.kind === 'mwd' || c.kind === 'motor')))) res.warnings.unshift(TOOL_DP);
   return { res, input, well, tvd, mw, q, fromWell, bitDia, bitAuto, cd: Number.isFinite(cd) ? cd : 0.95 };
 }
 
@@ -163,7 +165,7 @@ function computeSwabSurge() {
     porePressure_ppg: num(h.ssPP), fracGrad_ppg: num(h.ssFG),
     shoeMD: num(inn.shoeMD), shoeTVD: num(inn.shoeTVD), shoeFG: num(h.shoeFG)
   });
-  if (res.ok && filled(h.shoeFG) && !(num(inn.shoeMD) > 0 && num(inn.shoeTVD) > 0)) res.warnings.unshift(NO_SHOE);
+  if (res.ok && filled(h.shoeFG) && !(num(inn.shoeMD) > 0) && !(num(inn.shoeTVD) > 0)) res.warnings.unshift(NO_SHOE); /* with one of the two, the engine says it */
   return { active: true, res };
 }
 function computeNozzleOpt(hyd) {
@@ -439,12 +441,10 @@ function resultsHTML() {
       '<div class="note">Depth, TVD, casing shoe and pump rate come from <b>Well and volumes</b>. Mud weight and Fann readings come from <b>Mud Test</b>.</div></div>' + ssHtml;
   }
   const x = res.r;
-  const hasMwdOrMotor = (x.pipeComponents || []).some((c) => /mwd|lwd|motor|rss/i.test(c.name || '')) || (W() && W().string && W().string.some((c) => c.kind === 'mwd' || c.kind === 'motor'));
   const hero = (n) => A.hero({ label: 'ECD at ' + U('length', x.TVD, 0) + ' TVD', tag: 'Quick estimate', big: U('density', x.ECD_ppg, 3), warnings: n,
     keys: [['Hydrostatic', U('pressure', x.hydrostatic_psi, 0)], ['Annular loss', U('pressure', x.totalAnn_psi, 2)], ['Circulating BHP', U('pressure', x.BHP_circ_psi, 1)]] });
   let h = '<div class="card"><h2>Hydrostatic and ECD</h2>' +
     '<div>' + summaryRows(x).map((r) => row(r[0], r[1])).join('') + '</div>';
-  if (hasMwdOrMotor) h += '<div class="warn"><span class="ic">!</span><span>String includes MWD/LWD or mud motor/RSS: internal tool pressure drop is not modelled by pipe-friction formulas — add vendor ΔP separately to estimate surface SPP.</span></div>';
   res.warnings.forEach((t) => { h += '<div class="' + (/^STOP/.test(t) ? 'stop' : /^Quick estimate/.test(t) ? 'warn est' : 'warn') + '"><span class="ic">!</span><span>' + esc(t) + A.why(t) + '</span></div>'; });
   h += '<div class="safe"><span class="ic">i</span><span>' + esc(SAFE) + '</span></div>' +
     '<div class="btns"><button class="btn" data-hact="save">Save to results</button>' + A.shareBtn('hyd') + '<button class="btn btn-2" data-hact="working">' + (S.showWorking ? 'Hide the working' : 'Show the working') + '</button></div>';

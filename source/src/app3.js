@@ -208,6 +208,7 @@ function mudScreen() {
       field('V1', 'Initial mud volume') +
       '<div class="two">' + field('owr.oil', 'Current retort oil') + field('owr.water', 'Current retort water') + '</div>' +
       '<div class="two">' + field('owr.target', 'Target oil % of liquid (OWR)') + field('owr.cacl2', 'CaCl2 WPS % (if lowering OWR)') + '</div>' +
+      field('owr.purity', 'CaCl2 purity (if lowering OWR)', { note: 'From the product data sheet. Flake is usually about 77%, pellets about 94%.' }) +
       '<div class="two">' + field('W1', 'Current mud weight (optional)') + field('sol.rhoOil', 'Base oil density') + '</div>';
   } else if (S.tab === 'contam') {
     const K = DF.CONTAM[S.conType];
@@ -320,6 +321,7 @@ function exportPdf() {
   calcs.forEach((c) => {
     const st = A.isStale(c);
     blocks.push({ h2: c.title + (st ? '' : ' · ' + when(c.t)), mark: st ? 'STALE: snapshot ' + when(c.t) : '' });
+    if (st) blocks.push({ text: A.staleWhy(c), bold: true });
     Object.values(c.inputs).forEach((i) => blocks.push({ row: [i.name + (i.label === 'C' ? '' : ' [' + i.label + ']'), i.text + ' ' + i.u] }));
     (c.display ? c.display.rows : []).forEach((r) => blocks.push({ row: [r[0], r[1]], bold: true }));
     (c.warnings || []).forEach((w) => blocks.push(/^STOP/.test(w) ? { text: w, bold: true } : { text: 'Note: ' + w })); blocks.push({ text: c.safety || REVIEW, bold: true });

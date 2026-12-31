@@ -137,12 +137,12 @@ const TABS = {
   owr: {
     name: 'OWR adjust', title: 'OBM / SBM oil-water ratio adjustment', pack: 'salt',
     desc: 'Calculates base oil (to raise OWR) or water/CaCl2 brine (to lower OWR) needed to reach a target oil:water ratio.',
-    ids: () => ['V1', 'owr.oil', 'owr.water', 'owr.target', 'owr.cacl2', 'W1', 'sol.rhoOil'],
+    ids: () => ['V1', 'owr.oil', 'owr.water', 'owr.target', 'owr.cacl2', 'owr.purity', 'W1', 'sol.rhoOil'],
     req: () => ['V1', 'owr.oil', 'owr.water', 'owr.target'],
     run() {
       return DF.adjustOWR({
         V1: val('V1'), oilPct: val('owr.oil'), waterPct: val('owr.water'), targetOWR: val('owr.target'),
-        cacl2WtPct: val('owr.cacl2') || 0, MW: val('W1'), rhoOil: val('sol.rhoOil') || 7.0,
+        cacl2WtPct: val('owr.cacl2') || 0, purity: val('owr.purity') === undefined ? NaN : val('owr.purity') / 100, MW: val('W1'), rhoOil: val('sol.rhoOil') || 7.0,
         pack: { size: entry('pack.salt').v, unit: 'lb' }
       });
     },
@@ -153,11 +153,12 @@ const TABS = {
       ];
       if (x.oilAdd_bbl > 0) out.push(['Base oil to add', U('volume', x.oilAdd_bbl, 1)]);
       else {
-        out.push(['Fresh water needed', U('volume', x.waterAdd_bbl, 1)]);
+        out.push(['Fresh water needed', U('volume', x.freshWater_bbl, 1)]);
         if (x.cacl2WtPct > 0) {
-          out.push(['CaCl2 salt (' + fmt(x.cacl2WtPct, 1) + ' % w/w, SG ' + fmt(x.brineSG, 3) + ')', mass(x.cacl2_MT, x.cacl2_lb)]);
+          out.push(['CaCl2 product, ' + fmt(x.purity * 100, 1).replace(/\.0$/, '') + ' % pure', mass(x.cacl2_MT, x.cacl2_lb)]);
           if (x.pack) out.push(['Salt bags (' + packText('salt') + '), rounded up', String(x.pack.count)]);
-          out.push(['Total CaCl2 brine added', U('volume', x.brineAdd_bbl, 1)]);
+          out.push(['Total CaCl2 brine added', U('volume', x.brineAdd_bbl, 1)], ['Brine strength', fmt(x.cacl2WtPct, 1) + ' % w/w, SG ' + fmt(x.brineSG, 3)]);
+          if (x.crystallization_F != null) out.push(['Crystallization point of the brine', tct(x.crystallization_F)]);
         }
       }
       out.push(['Final mud volume', U('volume', x.finalVol_bbl, 1)]);
@@ -170,11 +171,12 @@ const TABS = {
       const x = r.r, V1 = val('V1');
       return 'Current OWR = ' + fmt(x.curOWR, 1) + ':' + fmt(100 - x.curOWR, 1) + ' (Vo = ' + fmt(V1 * val('owr.oil') / 100, 1) + ' bbl, Vw = ' + fmt(V1 * val('owr.water') / 100, 1) + ' bbl)\n' +
         (x.oilAdd_bbl > 0 ? 'Oil to add = Vw × ' + fmt(x.targetOWR, 1) + ' ÷ ' + fmt(100 - x.targetOWR, 1) + ' − Vo = ' + fmt(x.oilAdd_bbl, 2) + ' bbl\n' : 'Water to add = Vo × ' + fmt(100 - x.targetOWR, 1) + ' ÷ ' + fmt(x.targetOWR, 1) + ' − Vw = ' + fmt(x.waterAdd_bbl, 2) + ' bbl\n') +
+        (x.cacl2_lb > 0 ? 'Pure CaCl2 = brine × SG × 350.5 × ' + fmt(x.cacl2WtPct, 1) + ' % = ' + fmt(x.cacl2Pure_lb, 0) + ' lb; product = ' + fmt(x.cacl2Pure_lb, 0) + ' ÷ ' + fmt(x.purity, 3) + ' = ' + fmt(x.cacl2_lb, 0) + ' lb\n' + (x.saltWater_bbl > 0 ? 'The product brings ' + fmt(x.saltWater_bbl, 2) + ' bbl of water, so fresh water = ' + fmt(x.waterAdd_bbl, 2) + ' − ' + fmt(x.saltWater_bbl, 2) + ' = ' + fmt(x.freshWater_bbl, 2) + ' bbl\n' : '') : '') +
         'Final volume = ' + fmt(x.finalVol_bbl, 1) + ' bbl';
     }
   },
   pilot: {
-    name: 'Pilot test', get title() { return S.pilotMode === 'liquid' ? 'Pilot test converter (liquid)' : 'Pilot test converter (dry)'; }, pack: false,
+    name: 'Pilot test', get title() { return S.pilotMode === 'liquid' ? 'Pilot test converter (liquid)' : 'Pilot test converter (dry)'; }, get pack() { return !(val('V1') > 0) ? false : S.pilotMode === 'liquid' ? 'drum' : 'sack'; }, /* the count of sacks or drums needs the volume */
     desc: 'Scales a lab pilot test (standard 350 mL API lab barrel) to field treatment concentration and total sacks or drums.',
     ids: () => ['pilot.amt', 'pilot.labVol', 'V1'],
     req: () => ['pilot.amt', 'pilot.labVol'],
@@ -318,10 +320,13 @@ function isStale(rec) {
   if (rec.hydSnapshot) return JSON.stringify(rec.hydSnapshot) !== JSON.stringify({ hyd: S.job.hyd || {}, well: S.job.well || {} });
   if (rec.wellSnapshot) return JSON.stringify(rec.wellSnapshot) !== JSON.stringify(S.job.well || {});
   for (const id of Object.keys(rec.inputs)) { const e = entry(id), i = rec.inputs[id]; if (e.rev !== i.rev || (e.v !== i.v && !(e.v == null && i.v == null))) return true; }
+  if (rec.tab === 'pilot' && !rec.packKind) { const r = rec.results || {}, off = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > 1e-6 * Math.max(1, b); if ((r.pack && off(r.pack.size, val('pack.sack'))) || (r.drums && off(r.drums.size, val('pack.drum') * 42))) return true; } /* before 0.23.4 the sack or drum size was kept only in the result */
   if (rec.fromTest) return Object.values(rec.fromTest).some(movedOn);
   if (rec.sampleId) { const s = S.job.samples.find((x) => x.id === rec.sampleId); if (s && s.rev !== rec.sampleRev) return true; return Object.keys(SOL_MAP).some((k) => { const n = latestTest(k), i = rec.inputs[SOL_MAP[k]]; return s && n && n.id !== s.id && i && s.fields[k] && s.fields[k].v === i.v && n.fields[k].v !== i.v; }); }
   return false;
 }
+/* why a saved result is STALE, in words, for the PDF and the shared text */
+const staleWhy = (rec) => window.DFA.oldEcd(rec) || 'The values were changed after this was worked out.';
 /* is a value taken from a Mud Test out of date: the test was edited, or a newer one measured something else?
    top = the newest test when the boxes were filled: an older test chosen on purpose is not out of date at once */
 function movedOn(f) {
@@ -433,5 +438,5 @@ function solidsExtra(res) {
     '<div class="why">Retort solids include the dissolved salt, so retort solids should equal HGS + LGS + salt. The reading is ' + fmt(Math.abs(x.retortSolidsGap_pct), 2) + '% ' + (x.retortSolidsGap_pct < 0 ? 'below' : 'above') + ' the ' + fmt(x.impliedRetortSolids_pct, 2) + '% implied by oil and water. The results above use mud weight, chloride, oil and water, not the solids reading.</div></div>';
 }
 
-Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, fillFrom, fillInfo, currentSample, useSample, snapshot, isStale, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
+Object.assign(window.DFA, { hero, packKind, AGENTS, isSalt, saltKey, dryAgent, agentShort, agentSgId, curTab, TABS, SAMPLE_KEYS, packVal, packText, sampleAge, ageText, latestTest, newerTest, fillFrom, fillInfo, currentSample, useSample, snapshot, isStale, staleWhy, saveCalc, previewRecompute, confirmRecompute, resultsHTML, build, withContext });
 })();

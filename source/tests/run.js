@@ -466,5 +466,29 @@ eq('pdf uses only plain fonts for superscripts', /[\xB2\xB3\xB9]/.test(Buffer.fr
   eq('LCM pill: cover only touching the gap edge allowed', [[6900, 6950], [8050, 8100], [9900, 10000]].map(([a, b]) => pill(below, a, b).ok).join(), 'true,true,true');
   near('LCM pill: cover without a gap unchanged', pill(full, 7200, 7800).r.cover_bbl, 700 * 8.681 ** 2 / 1029.4, 0.01); eq('LCM pill: small pill still warned', pill(full, 7200, 7800).warnings.some((t) => /smaller than the hole/.test(t)), true);
   eq('gap message names no pair of intervals', runAll(mk([{ type: 'casing', top: 500, bottom: 10000, id: 8.681 }], 10000)).every((r) => r.errors.some((m) => /^Part of the hole above the bit has no hole interval\. Close the gap/.test(m))), true); }
+/* ---------- 0.23.4 ---------- */
+{ const has = (r, re) => r.errors.concat(r.warnings).some((t) => re.test(t)), hs = [{ type: 'casing', top: 0, bottom: 3000, id: 8.681 }, { type: 'open', top: 3000, bottom: 10000, id: 8.5 }];
+  const mk = (len, holes, tj) => D.wellVolumes({ holes: holes || hs, string: [{ kind: 'dp', od: 5, id: 4.276, len, tj }], tjOn: !!tj, pump: { mode: 'direct', output: 0.1 }, spm: 80 });
+  /* 1. static level below the bit */
+  const w = mk(3000).r, zone = (level, x) => D.zoneSupport({ method: 'level', Dz: 8000, level, MW: 10, segments: (x || w).segments, holes: (x || w).holes, bitDepth: 3000, TVD: 10000, TD: 10000 }), ann = 3000 * (8.681 ** 2 - 25) / 1029.4;
+  near('zone fill: level at the bit, annulus only', zone(3000).r.fill_bbl, ann, 0.01); near('zone fill: level above the bit unchanged', zone(2500).r.fill_bbl, ann * 2500 / 3000, 0.01); eq('zone fill: no message with the level above the bit', has(zone(2500), /below the bit/), false);
+  near('zone fill: level below the bit adds the open hole', zone(4500).r.fill_bbl, ann + 1500 * 8.5 ** 2 / 1029.4, 0.01); near('zone fill: the part below the bit', zone(4500).r.fillBelow_bbl, 105.28, 0.01); eq('zone fill: says so', has(zone(4500), /static level is below the bit.*inside of the pipe/i), true);
+  const gap = mk(3000, [hs[0], { type: 'open', top: 4000, bottom: 10000, id: 8.5 }]).r; eq('zone fill: not shown over a hole gap', zone(4500, gap).ok && zone(4500, gap).r.fill_bbl === null && has(zone(4500, gap), /is not shown/), true);
+  eq('zone fill: the weight the zone holds does not change', zone(4500).r.emw_ppg, zone(4500, gap).r.emw_ppg);
+  /* 2. OWR with field CaCl2 */
+  const owr = (o) => D.adjustOWR(Object.assign({ V1: 1000, oilPct: 68, waterPct: 17, targetOWR: 75, cacl2WtPct: 25, MW: 10, pack: { size: 50, unit: 'lb' } }, o)), p1 = owr({}), p77 = owr({ purity: 0.77 });
+  near('OWR: pure salt as before', p1.r.cacl2_lb, 6620.37, 0.01); near('OWR: 77 % flake', p77.r.cacl2_lb, 6620.3667 / 0.77, 0.01); eq('OWR: bags of 77 % flake', p77.r.pack.count, 172);
+  near('OWR: water balance', p77.r.freshWater_bbl + p77.r.saltWater_bbl, p77.r.waterAdd_bbl, 1e-9); near('OWR: water in the flake', p77.r.saltWater_bbl, (p77.r.cacl2_lb - p1.r.cacl2_lb) / (8.345 * 42), 0.001); eq('OWR: final mud the same', [p77.r.finalVol_bbl, p77.r.newWaterPct, p77.r.estFinalMW_ppg].join(), [p1.r.finalVol_bbl, p1.r.newWaterPct, p1.r.estFinalMW_ppg].join());
+  eq('OWR: 100 % says pure', has(p1, /100 % pure salt/) && !has(p77, /100 % pure salt/), true); eq('OWR: crystallization warning only at high salinity', [25, 32, 35, 38].map((c) => has(owr({ cacl2WtPct: c }), /starts crystallization/)).join(), 'false,false,true,true'); near('OWR: crystallization point at 35 %', owr({ cacl2WtPct: 35 }).r.crystallization_F, 14.2, 0.01);
+  eq('OWR: bad purity refused only when brine is made', [owr({ purity: 0 }).ok, owr({ purity: 1.2 }).ok, owr({ purity: NaN }).ok, owr({ purity: NaN, targetOWR: 85 }).ok, owr({ purity: NaN, cacl2WtPct: 0 }).ok].join(), 'false,false,false,true,true'); eq('OWR: product with too much water refused', has(owr({ purity: 0.3, cacl2WtPct: 38 }), /more water than the brine needs/), true);
+  /* 3. tool joints */
+  const tj = (o) => mk(3000, null, Object.assign({ od: 6.625, id: 3.25, len: 1.75, joint: 31 }, o)); eq('tool joint: normal accepted', tj({}).ok, true); near('tool joint: capacity unchanged', tj({}).r.segments[0].annCap, 0.0478855, 1e-6);
+  eq('tool joint: swapped lengths, ID, OD refused', [has(tj({ len: 31, joint: 1.75 }), /swapped/), has(tj({ id: 7 }), /connection ID must be smaller/), has(tj({ od: 9 }), /connection OD does not fit/), has(tj({ od: 8.55 }), /connection OD does not fit/)].map((x, k) => x && !tj([{ len: 31, joint: 1.75 }, { id: 7 }, { od: 9 }, { od: 8.7 }][k]).ok).join(), 'true,true,true,false');
+  eq('tool joint: not looked at when the correction is off', D.wellVolumes({ holes: hs, string: [{ kind: 'dp', od: 5, id: 4.276, len: 3000, tj: { od: 9, id: 9.5, len: 31, joint: 1 } }], tjOn: false, pump: { mode: 'direct', output: 0.1 }, spm: 80 }).ok, true);
+  /* 4. Fann readings */
+  const pl = (a, b, c, d) => D.powerLawParams({ R600: a, R300: b, R100: c, R3: d }); eq('Fann: normal and exactly twice, no message', [pl(60, 40), pl(80, 40)].map((r) => r.ok && !has(r, /more than twice/)).join(), 'true,true'); eq('Fann: more than twice warned', pl(90, 40).ok && has(pl(90, 40), /more than twice/), true);
+  eq('Fann: impossible readings refused', [pl(120, 40), pl(161, 40), pl(60, 40, 200, 1)].map((r) => r.ok).join(), 'false,false,false');
+  /* 9. swab: one shoe depth missing */
+  const sw = (o) => D.swabSurge(Object.assign({ MW: 10, TVD: 10000, MD: 10000, bitDepth: 3000, R600: 60, R300: 40, segments: w.segments, standLen_ft: 90, secPerStand: 60, pipeEnd: 'closed' }, o)); eq('swab: one shoe depth missing is said', [{}, { shoeMD: 3000 }, { shoeTVD: 3000 }, { shoeMD: 3000, shoeTVD: 3000 }].map((o) => has(sw(o), /shoe check skipped: enter both/)).join(), 'false,true,true,false'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

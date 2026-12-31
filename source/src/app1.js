@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { UNITS, toCanon, fromCanon, C } = DF;
-const APP_VERSION = '0.23.3';
+const APP_VERSION = '0.23.4';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (x, dp) => Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: dp == null ? 1 : dp, maximumFractionDigits: dp == null ? 1 : dp }) : '—';
@@ -111,6 +111,7 @@ const FIELDS = {
   'owr.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Current retort water' },
   'owr.target': { q: 'pct', u: '%', label: 'TARGET', name: 'Target oil % (OWR)', def: 80 },
   'owr.cacl2': { q: 'pct', u: '%', label: 'TARGET', name: 'Target CaCl2 WPS (% w/w)', def: 25 },
+  'owr.purity': { q: 'pct', u: '%', label: 'STANDARD', name: 'CaCl2 purity', def: 100, std: true },
   'con.water': { q: 'pctv', u: '% v/v', label: 'F', name: 'Retort water' },
   'con.Pm': { q: 'none', u: 'mL', label: 'L', name: 'Pm (whole mud)' },
   'con.Pf': { q: 'none', u: 'mL', label: 'L', name: 'Pf (filtrate)' },

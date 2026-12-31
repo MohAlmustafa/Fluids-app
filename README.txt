@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.23.3
+DRILLING FLUIDS APP, version 0.23.4
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,17 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.23.4 (fixes after a review of 0.23.3)
+- Lost circulation, Zone holds: with the static level below the bit, the mud to fill the hole now includes the hole between the bit and the level. Before, that part was left out. Older results with this problem are marked STALE.
+- OWR adjust: new box for the CaCl2 purity (100 % unless you change it). The product weight, the bags and the fresh water follow it. The brine crystallization point is shown, with a warning at high salinity.
+- Tool-joint correction: impossible sizes are refused (joint length and pipe length swapped, connection ID not smaller than its OD, connection too large for the hole). Older results with them are marked STALE.
+- Fann readings: a warning when the 600 reading is more than twice the 300 reading. Readings that no drilling fluid gives (n of 1.5 or more) are refused in Hydraulics and Swab/surge.
+- LCM pill: step 3 says that step 2 is included, and a new line gives the total strokes from the start of the pill.
+- The MWD/LWD and motor pressure-drop warning is now kept in saved results, the PDF and Share.
+- PDF and Share give the reason why a result is STALE.
+- Pilot test: a changed sack or drum size marks the saved result STALE.
+- Swab and surge: says when the casing shoe check is skipped because one shoe depth is missing.
 
 CHANGES IN 0.23.3 (LCM pill in a hole gap)
 - Lost circulation, LCM pill: the card now refuses when the length to cover (the loss zone with 50 ft above and below) reaches into a gap between hole intervals below the bit. Before, the volume to cover was too small and the "pill is smaller than the hole" warning could be missing. The pill weights and strokes were not affected. LCM pills saved before 0.23.3 with this problem are marked STALE.

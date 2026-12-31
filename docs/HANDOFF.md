@@ -1,13 +1,24 @@
-# Drilling Fluids App — Handoff (v0.23.3)
+# Drilling Fluids App — Handoff (v0.23.4)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.23.3** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.23.4** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.23.4 Nine fixes after Antigravity's review of 0.23.3 (checked and built by Claude, 31 Dec 2026)
+
+- `core.js` `zoneSupport`: needs `holes`; with the level below the bit it adds `holeVol(holes, bit, L)` (`fillBelow_bbl`). Over a hole gap there, `fill_bbl` is null and a warning says why.
+- `core.js` `adjustOWR`: `purity` (field `owr.purity`, default 100 %). `cacl2_lb` is the product, `cacl2Pure_lb` the pure salt, `waterAdd_bbl` all the water of the brine, `freshWater_bbl` the water to add. `tctAt()` reads the crystallization point by strength. Older OWR results are right for pure salt, so they are not STALE.
+- `core.js` `wellVolumes`: refuses impossible connection sizes when the tool-joint correction is ON.
+- `core.js` `powerLawParams`: warning when R600 is more than twice R300; refusal at n of 1.5 or more (`N_MAX`), pipe or annulus.
+- `core.js` `swabSurge`: same message as Hydraulics when only one shoe depth is entered.
+- `app5.js` `TOOL_DP` is in `res.warnings`, so it is saved, printed and shared. `app2.js` `staleWhy(rec)` gives the reason for the PDF and Share. `TABS.pilot.pack` is the sack or the drum.
+- `app8.js` `oldEcd`, before 0.23.4: `loss.zone` with the level below the bit, n of 1.5 or more, impossible tool joints (`A.wellCompute({ well })` runs the saved well).
+- Tests: `0.23.4` block at the end of `source/tests/run.js`, and `h4` in `source/tests/review.js`.
 
 ## v0.23.3 LCM pill in a hole gap (found by Antigravity in 0.23.2, confirmed and fixed by Claude, 31 Dec 2026)
 

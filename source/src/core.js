@@ -455,6 +455,10 @@ function wellVolumes(i) {
   str.forEach((c, n) => {
     if (!(pos(c.od) && pos(c.id) && pos(c.len))) e.push('String component ' + (n + 1) + ': enter OD, ID and length.');
     else if (c.id >= c.od) e.push('String component ' + (n + 1) + ': the ID must be smaller than the OD.');
+    else if (i.tjOn && c.kind === 'dp' && c.tj && pos(c.tj.od) && pos(c.tj.id) && pos(c.tj.len) && pos(c.tj.joint)) {
+      if (c.tj.id >= c.tj.od) e.push('String component ' + (n + 1) + ': the connection ID must be smaller than the connection OD.');
+      if (c.tj.len >= c.tj.joint) e.push('String component ' + (n + 1) + ': the tool-joint length (' + UF('length', c.tj.len) + ') must be shorter than the average joint length (' + UF('length', c.tj.joint) + '). Check that the two are not swapped.');
+    }
   });
   if (e.length) return result(e, w);
   const pump = pumpOutput(i.pump); if (!pump.ok) return result(pump.errors, w);
@@ -492,6 +496,7 @@ function wellVolumes(i) {
     const h = holeAt(mid); if (!h) continue; /* do not invent annular volume inside a gap between hole intervals */
     const c = S.find((x) => mid >= x.from && mid < x.to) || S[S.length - 1];
     const dMin = Math.min(h.id, h.eff); if (c.od >= dMin - 1e-9) { e.push('The ' + UF('dia', c.od) + ' string component does not fit inside the ' + UF('dia', dMin) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
+    if (c.corrected && c.tj.od >= dMin - 1e-9) { e.push('The ' + UF('dia', c.tj.od) + ' connection OD does not fit inside the ' + UF('dia', dMin) + ' hole at ' + UF('length', a, 0) + ' to ' + UF('length', b, 0) + '.'); continue; }
     const ac = h.cap - c.od * c.od / K1029 - c.annAdj;
     segs.push({ from: a, to: b, len: b - a, hole: h, comp: c, annCap: ac, annVol: ac * (b - a), id: h.id });
   }
@@ -744,7 +749,13 @@ function zoneSupport(i) {
   if (!e.length && L >= i.Dz) e.push('The level is below the loss zone. Check the depths.');
   if (e.length) return result(e, w);
   const top = light ? i.light : 0, P = HYDRO_K * (top * L + i.MW * (i.Dz - L)), emw = P / (HYDRO_K * i.Dz), over = i.MW - emw, deep = pos(i.TVD) ? (top * L + i.MW * (i.TVD - L)) / i.TVD : null;
-  const fill = !light && (i.segments || []).length ? annulusVolume(i.segments, 0, L) : null;
+  /* Level below the bit: the open or cased hole between the bit and the level is empty too, so it is added (0.23.4). */
+  let fill = !light && (i.segments || []).length ? annulusVolume(i.segments, 0, L) : null, fillBelow = 0;
+  { const bit = pos(i.bitDepth) ? i.bitDepth : (i.segments || []).length ? Math.max(...i.segments.map((s) => s.to)) : null;
+    if (fill != null && L > bit + 1e-6) {
+      if (holeUncovered(i.holes, bit, L)) { fill = null; w.push('The static level is below the bit and part of the hole between them has no hole interval, so the volume of mud to fill the hole is not shown. Complete the hole intervals on Well and volumes.'); }
+      else { fillBelow = holeVol(i.holes, bit, L); fill += fillBelow; w.push('The static level is below the bit. The mud to fill the hole includes ' + UF('volume', fillBelow, 1) + ' for the hole between the bit and the level. The inside of the pipe is empty too and is not included.'); }
+    } }
   if (deep != null && pos(i.PP)) { if (deep <= i.PP) w.push('STOP: with the hole in this condition the equivalent mud weight at the bottom (' + UF('density', deep, 2) + ') is at or below the pore pressure (' + UF('density', i.PP, 2) + '). The well can flow. Follow the well-control procedure.'); }
   else w.push('Enter the highest pore pressure in the open hole to check the kick risk.');
   if (pos(i.PP) && emw <= i.PP) w.push('No safe mud weight: the zone holds less than the highest pore pressure. Lower mud weight alone cannot solve this. The zone must be sealed or cased off.');
@@ -752,7 +763,7 @@ function zoneSupport(i) {
   if (pos(i.TD) && pos(i.TVD) && i.TVD < i.TD * 0.995) w.push('Deviated well: ' + (light ? 'the height of the light fluid is taken as vertical, which is correct only above the kick-off.' : 'enter the static level as vertical depth.'));
   if (light && fill == null) w.push('Pump the light fluid only as long as the well stays under control.');
   w.push('Valid only when the level is steady and the mud weight is the same in the whole column. Any mud weight reduction needs the approved program and a kick-tolerance check.');
-  return result([], w, { type: 'loss.zone', safety: SAFETY, r: { method: light ? 'light' : 'level', Dz: i.Dz, L, MW: i.MW, light: light ? i.light : null, vol: light ? i.vol : null, P_psi: P, emw_ppg: emw, over_ppg: over, over_psi: HYDRO_K * over * i.Dz, deep_ppg: deep, PP: pos(i.PP) ? i.PP : null, ECD: pos(i.ECD) ? i.ECD : null, fill_bbl: fill, TVD: i.TVD || null } });
+  return result([], w, { type: 'loss.zone', safety: SAFETY, r: { method: light ? 'light' : 'level', Dz: i.Dz, L, MW: i.MW, light: light ? i.light : null, vol: light ? i.vol : null, P_psi: P, emw_ppg: emw, over_ppg: over, over_psi: HYDRO_K * over * i.Dz, deep_ppg: deep, PP: pos(i.PP) ? i.PP : null, ECD: pos(i.ECD) ? i.ECD : null, fill_bbl: fill, fillBelow_bbl: fillBelow, TVD: i.TVD || null } });
 }
 const holeVol = (holes, a, b) => (holes || []).reduce((s, h) => { const lo = Math.max(a, h.top), hi = Math.min(b, h.bottom); return s + (hi > lo ? h.cap * (hi - lo) : 0); }, 0);
 /* True when any depth between a and b has no hole interval (intervals may be in any order). */
@@ -974,12 +985,16 @@ function bitHydraulics(i) {
     impactForce_lbf: fj, impactForce_psi: fjPsi, Cd, Q_gpm: i.Q_gpm, MW: i.MW,
     HHP_sys: hhpSys, pctHHP_bit: pctHhp, targetDp_psi: pos(i.targetDp) ? i.targetDp : null, TFA_req_in2: tfaReq } });
 }
+/* No drilling fluid has n of 1.5 or more, and near n = 2 the critical velocity has no meaning (0.23.4). */
+const N_MAX = 1.5;
 function powerLawParams(i) {
   const e = [], w = [];
   if (!pos(i.R600) || !pos(i.R300)) e.push('Enter positive Fann dial readings for R600 and R300.');
   else if (!(i.R600 > i.R300)) e.push('R600 must be greater than R300 for a valid Power Law fit.');
   if (e.length) return result(e, w);
   const np = 3.32 * Math.log10(i.R600 / i.R300);
+  if (np >= N_MAX) return result(['The 600 reading (' + i.R600 + ') is much too high for the 300 reading (' + i.R300 + '). No drilling fluid gives this. Check both readings.'], w);
+  if (i.R600 > 2 * i.R300) w.push('The 600 reading is more than twice the 300 reading, so the YP is below zero. This is usually a reading or typing mistake. Check both readings.');
   const Kp_poise = 5.11 * i.R600 / Math.pow(1022, np);
   const Kp_cP = 100 * Kp_poise;
   let na = np, Ka_poise = Kp_poise, Ka_cP = Kp_cP, annSource = 'R600/R300 fallback';
@@ -990,6 +1005,7 @@ function powerLawParams(i) {
     else if (!(i.R100 > i.R3)) e.push('R100 must be greater than R3 for a valid annular Power Law fit.');
     else {
       na = 0.657 * Math.log10(i.R100 / i.R3);
+      if (na >= N_MAX) return result(['The 100 reading (' + i.R100 + ') is much too high for the 3 rpm reading (' + i.R3 + '). No drilling fluid gives this. Check both readings.'], w);
       Ka_poise = 5.11 * i.R3 / Math.pow(5.11, na);
       Ka_cP = 100 * Ka_poise;
       annSource = 'R100/R3';
@@ -1280,7 +1296,8 @@ function swabSurge(i) {
   const swabEMW = MW - ev.dEMW, surgeEMW = MW + ev.dEMW;
   const swabBHP = ph - ev.totalDp, surgeBHP = ph + ev.totalDp;
   let shoe = null;
-  if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD > i.shoeMD + 1e-6) w.push('Casing shoe check skipped: Shoe TVD cannot exceed Shoe MD.');
+  if (pos(i.shoeMD) !== pos(i.shoeTVD)) w.push('Casing shoe check skipped: enter both Shoe MD and Shoe TVD.');
+  else if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD > i.shoeMD + 1e-6) w.push('Casing shoe check skipped: Shoe TVD cannot exceed Shoe MD.');
   else if (pos(i.shoeMD) && pos(i.shoeTVD) && pos(i.MD) && i.shoeMD > i.MD + 1e-6) w.push('Casing shoe check skipped: Shoe MD cannot exceed hole MD.');
   if (pos(i.shoeMD) && pos(i.shoeTVD) && i.shoeTVD <= i.shoeMD + 1e-6 && (!pos(i.MD) || i.shoeMD <= i.MD + 1e-6)) {
     if (pos(TVD) && i.shoeTVD > TVD + 1) w.push('STOP: the casing shoe TVD (' + UF('length', i.shoeTVD, 0) + ') is deeper than the TVD at TD (' + UF('length', TVD, 0) + '). That is possible only if the hole turns upward. Check both depths: a shoe TVD that is too deep makes the shoe result look lower than it is.');
@@ -1390,6 +1407,11 @@ function pipeSlug(i) {
     mode, MW: i.MW, Ws: i.Ws, pipeCap_bblFt: cap, dryPipe_ft: Ldry, slugLen_ft: slugLen,
     slugVol_bbl: slugVol, hydroDrop_psi: hydroDrop, utubeGain_bbl: utubeGain, totalPitGain_bbl: totalPitGain, build } });
 }
+/* Crystallization point of a brine of this strength, from the salt table; null outside the table. */
+function tctAt(salt, pct) {
+  const t = [FRESH_WATER].concat(tableRows(salt)), k = t.findIndex((r) => r[0] >= pct - 1e-9); if (k < 0 || !(pct >= 0)) return null; if (k === 0) return t[0][7];
+  const a = t[k - 1], b = t[k]; return a[7] == null || b[7] == null ? null : a[7] + (pct - a[0]) / (b[0] - a[0]) * (b[7] - a[7]);
+}
 function adjustOWR(i) {
   const e = [], w = [];
   if (!pos(i.V1)) e.push('Initial volume must be greater than 0.');
@@ -1401,9 +1423,10 @@ function adjustOWR(i) {
   const curOWR = 100 * i.oilPct / (i.oilPct + i.waterPct);
   if (Math.abs(i.targetOWR - curOWR) < 0.05) return result(['Target OWR matches current OWR (' + curOWR.toFixed(1) + ':' + (100 - curOWR).toFixed(1) + '). Nothing to add.'], w);
   const Vo = i.V1 * i.oilPct / 100, Vw = i.V1 * i.waterPct / 100;
-  const raising = i.targetOWR > curOWR;
+  const raising = i.targetOWR > curOWR, purity = i.purity == null ? 1 : i.purity;
+  if (!raising && wt > 0 && !(purity > 0 && purity <= 1)) return result(['CaCl2 purity must be above 0 and at most 100%.'], w);
   const rhoOil = pos(i.rhoOil) ? i.rhoOil : 7.0;
-  let oilAdd = 0, waterAdd = 0, brineAdd = 0, sgBr = 1, cacl2Lb = 0, cacl2Kg = 0, finalVol = i.V1, newOilPct, newWaterPct, estMW = null;
+  let oilAdd = 0, waterAdd = 0, brineAdd = 0, sgBr = 1, cacl2Lb = 0, cacl2Kg = 0, pureLb = 0, saltWater = 0, tctF = null, finalVol = i.V1, newOilPct, newWaterPct, estMW = null;
   if (raising) {
     oilAdd = Vw * (i.targetOWR / (100 - i.targetOWR)) - Vo;
     finalVol = i.V1 + oilAdd;
@@ -1415,7 +1438,9 @@ function adjustOWR(i) {
     if (wt > 0) {
       sgBr = 1.000318525 + 8.0899459e-3 * wt + 4.0944872e-5 * wt * wt + 1.4220309e-7 * wt * wt * wt;
       brineAdd = waterAdd * 100 / (sgBr * (100 - wt));
-      cacl2Lb = brineAdd * sgBr * C.PPG_PER_SG * C.GAL_PER_BBL * (wt / 100);
+      pureLb = brineAdd * sgBr * C.PPG_PER_SG * C.GAL_PER_BBL * (wt / 100);
+      cacl2Lb = pureLb / purity; saltWater = pureLb * waterIn('CaCl2', purity); tctF = tctAt('CaCl2', wt);
+      if (saltWater > waterAdd) return result(['This CaCl2 product brings more water than the brine needs: ' + UF('volume', saltWater, 1) + ' against ' + UF('volume', waterAdd, 1) + '. This salinity cannot be reached with it. Use a drier product.'], w);
       cacl2Kg = cacl2Lb * C.KG_PER_LB;
     } else {
       brineAdd = waterAdd;
@@ -1429,11 +1454,16 @@ function adjustOWR(i) {
   if (i.targetOWR < 60) w.push('Target oil fraction below 60% may reduce emulsion stability (ES). Check emulsifier and ES after treatment.');
   if (raising) w.push('Adding base oil lowers mud weight and solids %. Recheck MW, emulsifier, organophilic clay and ES after treatment.');
   else w.push('Adding water phase requires emulsifier/wetting agent and lime as needed to maintain emulsion stability. Check ES and mud weight.');
-  if (wt > 0 && !raising) w.push('CaCl2 dissolves with heat. Pre-mix brine safely before adding to active mud.');
+  if (wt > 0 && !raising) {
+    if (purity >= 1) w.push('The CaCl2 weight is for 100 % pure salt. Field products are weaker, for example 77 % flake or 94 % pellets, and need more. Enter the purity from the product data sheet.');
+    else w.push(...restNote('CaCl2', purity));
+    if (wt > 30 && tctF != null && tctF > 0) w.push('High salinity: a ' + wt.toFixed(1) + ' % CaCl2 brine starts crystallization at about ' + UF('temp', tctF, 0) + '. Salt can drop out in cold tanks and lines. Keep the brine warmer than that, or use a lower salinity.');
+    w.push('CaCl2 dissolves with heat. Pre-mix brine safely before adding to active mud.');
+  }
   return result(e, w, { type: 'owr.' + (raising ? 'raise' : 'lower'), safety: SAFETY, r: {
     action: raising ? 'Add base oil' : (wt > 0 ? 'Add CaCl2 brine' : 'Add water'),
     curOWR, targetOWR: i.targetOWR, oilAdd_bbl: oilAdd, waterAdd_bbl: waterAdd, brineAdd_bbl: brineAdd,
-    brineSG: sgBr, cacl2WtPct: wt, cacl2_lb: cacl2Lb, cacl2_kg: cacl2Kg, cacl2_MT: cacl2Kg / 1000,
+    brineSG: sgBr, cacl2WtPct: wt, purity, cacl2Pure_lb: pureLb, saltWater_bbl: saltWater, freshWater_bbl: waterAdd - saltWater, crystallization_F: tctF, cacl2_lb: cacl2Lb, cacl2_kg: cacl2Kg, cacl2_MT: cacl2Kg / 1000,
     pack: cacl2Kg > 0 ? packOf(cacl2Kg, i.pack) : null,
     finalVol_bbl: finalVol, newOilPct, newWaterPct, newSolidsPct, estFinalMW_ppg: estMW } });
 }

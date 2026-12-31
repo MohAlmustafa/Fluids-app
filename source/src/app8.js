@@ -70,6 +70,11 @@ const oldEcd = (rec) => {
   }
   if (verLt(rec.app, '0.23.2') && ((rec.killSnapshot && Array.isArray(rec.killSnapshot.segments) && rec.killSnapshot.segments.length && DF.hasAnnulusGap(rec.killSnapshot.segments, rec.killSnapshot.bit)) || (!rec.wellSnapshot && wSnap && (rec.hydSnapshot || rec.swabSnapshot || rec.hcSnapshot || rec.type === 'stuck.soakPill' || rec.type === 'loss.lcmPill' || (rec.type === 'loss.zone' && (r.method === 'light' || r.fill_bbl != null))) && gapAboveBit(wSnap)))) return 'Saved before 0.23.2 on a well with a gap between hole intervals above the bit. Close the gap on Well and volumes and save it again.';
   if (verLt(rec.app, '0.23.3') && rec.type === 'loss.lcmPill' && wSnap && Array.isArray(wSnap.holes) && Number.isFinite(r.a) && Number.isFinite(r.b) && DF.holeUncovered(wSnap.holes.map((h) => ({ top: num(h && h.top), bottom: num(h && h.bottom) })).filter((h) => h.bottom > h.top), r.a, r.b)) return 'Saved before 0.23.3: part of the hole to cover has no hole interval, so the volume to cover was too small. Close the gap on Well and volumes and save it again.';
+  if (verLt(rec.app, '0.23.4')) {
+    if (rec.type === 'loss.zone' && r.method === 'level' && r.fill_bbl != null && wSnap && r.L > (wSnap.string || []).reduce((t, c) => t + (num(c && c.len) || 0), 0) + 1e-6) return 'Saved before 0.23.4 with the static level below the bit: the mud to fill the hole left out the hole below the bit, so it was too small. Save it again.';
+    if (r.rheology && (r.rheology.np >= 1.5 || r.rheology.na >= 1.5)) return 'Saved before 0.23.4 with Fann readings that no drilling fluid gives. Check the readings and save it again.';
+    if (usesWell && wSnap && wSnap.tjOn && wSnap.holes && wSnap.string && wSnap.pump && wSnap.surface) { const q = A.wellCompute({ ignorePump: true, well: wSnap }).res; if (!q.ok && q.errors.some((t) => /connection ID must|tool-joint length|connection OD does not fit/.test(t))) return 'Saved before 0.23.4 with tool-joint sizes that are not possible, so the volumes were wrong. Correct them on Well and volumes and save it again.'; }
+  }
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };

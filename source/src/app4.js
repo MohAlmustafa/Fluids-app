@@ -82,7 +82,7 @@ function stringFrom(c) {
 const pumpSpec = (p) => (p.mode === 'direct' ? { mode: 'direct', output: num(p.output) } : { mode: p.mode === 'duplex' ? 'duplex' : 'calc', liner: num(p.liner), rod: num(p.rod), stroke: num(p.stroke), eff: num(p.eff) });
 function compute(opts) {
   opts = opts || {};
-  const w = W(), pump = w.pump;
+  const w = opts.well || W(), pump = w.pump;
   const usePump = pumpSpec(pump);
   const input = { holes: w.holes.map(holeFrom), string: w.string.map(stringFrom), tjOn: !!w.tjOn, spm: num(w.spm),
     pump: opts.ignorePump ? { mode: 'direct', output: 1 } : usePump };
