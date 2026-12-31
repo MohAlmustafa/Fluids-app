@@ -1,13 +1,27 @@
-# Drilling Fluids App — Handoff (v0.23.1)
+# Drilling Fluids App — Handoff (v0.23.2)
 
 Owner: Mohamed Almustafa Alsheikh Khojali, Drilling Fluids Engineer.
-Current version: **0.23.1** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
+Current version: **0.23.2** ( `sw.js` on `main` shows what is live). The dated list below is the current state; section 2 is the history by version.
 GitHub repo: `MohAlmustafa/Fluids-app` (public, GitHub Pages, files at the repo root).
 
 ## Phase 2 plan (agreed with the user, 27 Dec 2026)
 - 0.16.0: Mud Test graphs, share a summary, Learn why. 0.17.0: kill sheet (show the user the inputs, formulas and a worked example before building), duplex pump output, round tank volumes.
 - Not to build, the user said no: CSV export, ready-made well sections, lab timers.
 - Phase 3 is not agreed yet. The brine workbook is corrected (27 Dec 2026, see the fourth review).
+
+## v0.23.2 Follow-up review on 0.23.1 (Claude check, 31 Dec 2026)
+
+All findings from the independent check on 0.23.1 fixed:
+- Gaps above the bit (`core.js` `hasAnnulusGap`, `app4.js`, `app5.js`, `app7.js`, `app8.js`, `app9.js`, `app16.js`): Well and volumes keeps working with its `Gap of` warning; Hydraulics (ECD), Swab/surge, Hole cleaning, Kill sheet, Well spot pill, Stuck-pipe soak pill, LCM pill, and Zone holds (light fluid and annulus-fill static level) refuse with a message to close the gap on Well and volumes whenever any depth from surface to the bit has no hole interval (including starting below surface or string ending inside a gap). A gap only below the bit is allowed and not marked STALE.
+- Saved Kill sheet (`app16.js`): `save()` now keeps the `Gap of` / `Hole intervals` well warnings displayed on the screen.
+- STALE flags (`app8.js` `oldEcd`):
+  - Pre-0.23.1 `loss.lcmPill` with blank concentration compares old vs new automatic concentration and flags STALE only when they differ (e.g., flags induced 600 bbl/hr 600 ft: 22.5 -> 25; does not flag induced 100 bbl/hr 300 ft: 22.5 both).
+  - Pre-0.23.1 edited table HWDP flags Well volumes and Swab/surge only; any edited table pipe flags Free point; ECD, Hole cleaning, and Kill sheet are not flagged for edited pipe.
+  - Gaps above the bit flag pre-0.23.1 Well volumes and pre-0.23.2 annulus tools (never when the gap is only below the bit).
+  - Excluded `stuck.mechanism`, `loss.severity`, and `loss.squeeze` from pre-0.23.0 overlapping-hole STALE checks.
+- Loss severity messages (`core.js`): `"treat it as a complete loss"` shows only when the final class is `complete` (not `induced` or `severe`); `induced` with 200–499 ft level no longer says `"counts as a complete loss, so the worse class is used"`.
+- Tests: fixed `source/tests/ui.js` (`pill result` 25.0 lb/bbl / 25 sacks) and `source/tests/units.js` (`lb/bbl` range conversion factor for `kg/m³`); added gap/loss tests to `source/tests/run.js` and `h2` to `source/tests/review.js`.
+- Kept unchanged: `5 1/2 in. 26.80 lb/ft` in `pipes.js`, Larsen 1997 note and formulas, `style.base.css` untracked, `references/` and brine workbook off GitHub.
 
 ## v0.23.1 Eighth independent review (Antigravity checked 0.23.0, 31 Dec 2026)
 

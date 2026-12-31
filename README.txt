@@ -1,4 +1,4 @@
-DRILLING FLUIDS APP, version 0.23.1
+DRILLING FLUIDS APP, version 0.23.2
 Hosting and install: see HOSTING.md
 
 WHAT IT IS
@@ -6,6 +6,12 @@ A single-page web app that works with no internet. All calculations run on the d
 Open index.html in a browser to try it. To install it on a phone or laptop as an app, put the folder on a web host over
 https (GitHub Pages or Cloudflare Pages is enough; HOSTING.md has the steps). The service worker (sw.js) then caches it for
 offline use, and the browser can offer persistent storage.
+
+CHANGES IN 0.23.2 (follow-up check on 0.23.1)
+- Hole interval gaps above the bit (including a first interval starting below surface or a string ending inside a gap): Well and volumes keeps working with its gap warning, while Hydraulics (ECD), Swab and surge, Hole cleaning, Kill sheet, Well spot pill, Soak pill, LCM pill and Zone holds refuse until the gap is closed on Well and volumes. A gap only below the bit is allowed and not marked STALE.
+- Saved results: older saved results are now marked STALE when they were saved on a well with a gap above the bit, when a pre-0.23.1 LCM pill used an automatic concentration that changed, when a pre-0.23.1 Well or Swab/surge result used an edited HWDP row, or when a pre-0.23.1 Free point result used any edited table pipe row.
+- Lost circulation messages: "treat it as a complete loss" now shows only when the final class is Complete loss (never for Induced or Severe), and an induced fracture with a 200 to 499 ft static level no longer claims the class became Complete loss.
+- Saved Kill sheet records now keep the hole-interval gap and overlap warnings shown on the screen.
 
 CHANGES IN 0.23.1 (eighth review)
 RESULTS THAT CHANGE

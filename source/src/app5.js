@@ -137,7 +137,7 @@ function computeHyd() {
   const { d: bitDia, auto: bitAuto } = effectiveBitDia(h, well && !well.error ? well : null);
   const cd = num(h.cd);
   const input = {
-    MW: mw, TVD: tvd, MD: well && !well.error ? well.TD : undefined,
+    MW: mw, TVD: tvd, MD: well && !well.error ? well.TD : undefined, bitDepth: well && !well.error ? well.bitDepth : undefined,
     Q_gpm: q, R600: num(inn.r600), R300: num(inn.r300), R100: num(inn.r100), R3: num(inn.r3),
     surfaceCase: Number(h.surfaceCase || 0),
     segments: well && !well.error ? well.segments : [],
@@ -156,7 +156,7 @@ function computeSwabSurge() {
   if (!active) return { active: false, res: null };
   const tvd = w ? num(w.tvd) : undefined;
   const res = DF.swabSurge({
-    MW: num(inn.mw), TVD: tvd, MD: geom ? geom.TD : undefined,
+    MW: num(inn.mw), TVD: tvd, MD: geom ? geom.TD : undefined, bitDepth: geom ? geom.bitDepth : undefined,
     R600: num(inn.r600), R300: num(inn.r300), R100: num(inn.r100), R3: num(inn.r3),
     segments: geom ? geom.segments : [],
     standLen_ft: num(h.ssStand), secPerStand: num(h.ssSec), pipeEnd: h.ssEnd,
@@ -601,6 +601,6 @@ function onChange(ev) {
 document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('click', onClick);
-A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabSnap = swabSnap; A.hydIn = hydIn; A.toolMw = toolMw; A.mwSource = mwSource; A.linked = linked; A.testName = testName;
+A.hydScreen = hydScreen; A.hydRefresh = refresh; A.hydCompute = computeHyd; A.swabCompute = computeSwabSurge; A.swabSnap = swabSnap; A.hydIn = hydIn; A.toolMw = toolMw; A.mwSource = mwSource; A.linked = linked; A.testName = testName;
 A.saversOf5 = { hyd: saveHyd, swab: saveSwab };
 })();

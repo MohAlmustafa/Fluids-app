@@ -12,9 +12,40 @@ const D = () => clean(S.job.stuck);
 const J = () => S.job.hyd || {};
 const snap = () => JSON.parse(JSON.stringify({ st: D(), mw: J().mw, pp: J().ssPP, well: S.job.well || {} }));
 const verLt = (a, b) => { if (!a) return true; const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+/* True when any depth from surface to the bit has no hole interval; a gap only below the bit returns false. */
+const gapAboveBit = (w) => {
+  const hs = w && Array.isArray(w.holes) ? w.holes : [], st = w && Array.isArray(w.string) ? w.string : [];
+  const bit = st.reduce((s, c) => s + (num(c && c.len) || 0), 0); if (!(bit > 0) || !hs.length) return false;
+  const ivs = hs.map((h) => [num(h && h.top), num(h && h.bottom)]).filter((a) => a[0] !== undefined && a[1] !== undefined && a[1] > a[0]).sort((a, b) => a[0] - b[0]);
+  let cov = 0;
+  for (const [a, b] of ivs) { if (a > bit - 1e-6) break; if (a > cov + 1e-6) return true; if (b > cov) cov = b; if (cov >= bit - 1e-6) return false; }
+  return cov < bit - 1e-6;
+};
+const PIPE_MAP = { dp: 'drillPipe', hwdp: 'hwdp', dc: 'collar', tubing: 'tubing' };
+const editedPipe = (w, onlyHwdp) => ((w && w.string) || []).some((c) => {
+  if (!c || !c.sel || c.sel[0] !== 't') return false;
+  if (onlyHwdp && c.kind !== 'hwdp') return false;
+  const tbl = PIPE_MAP[c.kind] && DF.PIPE[PIPE_MAP[c.kind]]; if (!tbl) return false;
+  const r = tbl[Number(c.sel.slice(1))]; if (!r) return false;
+  const od = num(c.od), id = num(c.id);
+  return !(od !== undefined && id !== undefined && Math.abs(r[0] - od) < 0.0006 && Math.abs(r[2] - id) < 0.0006);
+});
+const OLD_LCM = { seep: [10, 20], partial: [15, 15], induced: [15, 30], complete: [20, 30], severe: [20, 30] };
+const lcmAutoChanged = (ls) => {
+  if (!ls || String(ls.conc == null ? '' : ls.conc).trim() !== '') return false;
+  const inp = { returns: ls.returns, mud: ls.mud, cause: ls.cause, vol: num(ls.vol), min: num(ls.min), level: num(ls.level), reserve: num(ls.reserve) };
+  const now = DF.lossSeverity(inp); if (!now.ok) return false;
+  const none = inp.returns === 'none', rate = inp.vol > 0 && inp.min > 0 ? inp.vol / inp.min * 60 : null;
+  let oldK = none ? (inp.cause === 'cavern' || inp.level >= 500 ? 'severe' : 'complete') : rate <= 10 + 1e-6 ? 'seep' : rate <= 500 + 1e-6 ? 'partial' : 'complete';
+  if (inp.cause === 'induced' && (oldK === 'partial' || oldK === 'complete')) oldK = 'induced';
+  const oldC = (OLD_LCM[oldK][0] + OLD_LCM[oldK][1]) / 2, newC = (now.r.lcm[0] + now.r.lcm[1]) / 2;
+  return Math.abs(newC - oldC) > 1e-6;
+};
 /* Records saved by an older version whose result would be different now. Gives the reason in words, or false. The saved numbers never change. */
 const oldEcd = (rec) => {
   const s = (rec.results && (rec.results.annSegments || rec.results.segments)) || [], v = rec.formulaVersion, r = rec.results || {}, flow = rec.hcSnapshot || rec.hydSnapshot || rec.swabSnapshot;
+  const wSnap = rec.wellSnapshot || ['hydSnapshot', 'swabSnapshot', 'hcSnapshot', 'stuckSnapshot', 'lossSnapshot'].map((k) => rec[k] && rec[k].well).find(Boolean) || null;
+  const usesWell = !['stuck.mechanism', 'loss.severity', 'loss.squeeze'].includes(rec.type);
   if (flow) {
     if (v < (rec.hcSnapshot ? '1.2' : '1.1') && s.some((x) => x.regime && x.regime !== 'laminar')) return 'Saved before 0.7.0, with the lower ECD of the printed formula. Open Hydraulics and ECD and save it again to get the safer value.';
     if (v < (rec.hcSnapshot ? '1.3' : '1.2')) {
@@ -23,12 +54,21 @@ const oldEcd = (rec) => {
     }
   }
   if (!rec.app) { /* saved before 0.23.0 */
-    const hs = ['wellSnapshot', 'hydSnapshot', 'swabSnapshot', 'hcSnapshot', 'stuckSnapshot', 'lossSnapshot', 'killSnapshot'].map((k) => rec[k] && (rec[k].holes || (rec[k].well && rec[k].well.holes))).find(Array.isArray), P = (hs || []).map((h) => [num(h.top), num(h.bottom)]);
-    if (P.some((a, i) => P.some((b, k) => k > i && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6))) return 'Saved before 0.23.0, with overlapping hole intervals counted twice. Save it again to get the right volume.';
+    if (usesWell) {
+      const hs = ['wellSnapshot', 'hydSnapshot', 'swabSnapshot', 'hcSnapshot', 'stuckSnapshot', 'lossSnapshot', 'killSnapshot'].map((k) => rec[k] && (rec[k].holes || (rec[k].well && rec[k].well.holes))).find(Array.isArray), P = (hs || []).map((h) => [num(h.top), num(h.bottom)]);
+      if (P.some((a, i) => P.some((b, k) => k > i && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6))) return 'Saved before 0.23.0, with overlapping hole intervals counted twice. Save it again to get the right volume.';
+    }
     if (rec.swabSnapshot && r.MD && s.length && r.MD - Math.max(...s.map((x) => x.to)) > 1) return 'Saved before 0.23.0 with the bit off bottom: swab and surge at the bit were not shown. Save it again.';
     if (/^(brine|weightUp\.salt)\.(K2SO4|NH4Cl)$/.test(rec.type) && r.anion_mgL != null) return 'Saved before 0.23.0: the ' + (/K2SO4/.test(rec.type) ? 'sulfate' : 'chloride') + ' value came from a wrong table column. The salt and the water are right. Recompute it.';
   }
-  if (verLt(rec.app, '0.23.1') && rec.type === 'loss.severity' && r.returns === 'some' && (((r.level >= 500 || r.cause === 'cavern') && r.cls !== 'severe') || (r.level >= 200 && (r.cls === 'seep' || r.cls === 'partial')))) return 'Saved before 0.23.1: static level and cavern cause did not upgrade the class while returns remained. Save it again.';
+  if (verLt(rec.app, '0.23.1')) {
+    if (rec.type === 'loss.severity' && r.returns === 'some' && (((r.level >= 500 || r.cause === 'cavern') && r.cls !== 'severe') || (r.level >= 200 && (r.cls === 'seep' || r.cls === 'partial')))) return 'Saved before 0.23.1: static level and cavern cause did not upgrade the class while returns remained. Save it again.';
+    if (rec.type === 'loss.lcmPill' && rec.lossSnapshot && lcmAutoChanged(rec.lossSnapshot.ls)) return 'Saved before 0.23.1: the automatic LCM concentration from the loss class has changed. Save it again.';
+    if (rec.wellSnapshot && wSnap && gapAboveBit(wSnap)) return 'Saved before 0.23.1 on a well with a gap between hole intervals above the bit. Close the gap on Well and volumes and save it again.';
+    if ((rec.wellSnapshot || rec.swabSnapshot) && wSnap && editedPipe(wSnap, true)) return 'Saved before 0.23.1: an edited heavy-weight drill pipe row still used the table displacement. Save it again.';
+    if (rec.type === 'stuck.freePoint' && wSnap && editedPipe(wSnap, false)) return 'Saved before 0.23.1: an edited drill string row still used the table nominal weight. Save it again.';
+  }
+  if (verLt(rec.app, '0.23.2') && ((rec.killSnapshot && Array.isArray(rec.killSnapshot.segments) && rec.killSnapshot.segments.length && DF.hasAnnulusGap(rec.killSnapshot.segments, rec.killSnapshot.bit)) || (!rec.wellSnapshot && wSnap && (rec.hydSnapshot || rec.swabSnapshot || rec.hcSnapshot || rec.type === 'stuck.soakPill' || rec.type === 'loss.lcmPill' || (rec.type === 'loss.zone' && (r.method === 'light' || r.fill_bbl != null))) && gapAboveBit(wSnap)))) return 'Saved before 0.23.2 on a well with a gap between hole intervals above the bit. Close the gap on Well and volumes and save it again.';
   if (v < '1.1' && /^(brine|weightUp\.salt)\.(CaCl2|MgCl2|CaBr2)$/.test(rec.type) && r.purity < 1) return 'Saved before 0.15.0: the water that comes with the salt was not taken off. Recompute it.';
   return false;
 };

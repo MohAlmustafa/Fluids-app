@@ -525,6 +525,16 @@ function wellVolumes(i) {
     notes };
   return result(e, w, { type: 'volumes', r });
 }
+const GAP_MSG = 'There is a gap between hole intervals above the bit. Close the gap on Well and volumes before running this calculation.';
+/* True when any depth from surface to targetDepth (or to the last segment end when targetDepth is omitted) has no hole interval. */
+function hasAnnulusGap(segments, targetDepth) {
+  const segs = (segments || []).slice().sort((a, b) => a.from - b.from);
+  if (!segs.length) return true;
+  if (segs[0].from > 1e-6) return true;
+  for (let k = 1; k < segs.length; k++) if (segs[k].from - segs[k - 1].to > 1e-6) return true;
+  if (pos(targetDepth) && targetDepth - segs[segs.length - 1].to > 1e-6) return true;
+  return false;
+}
 function annulusVolume(segments, a, b) {
   return segments.reduce((s, x) => { const lo = Math.max(a, x.from), hi = Math.min(b, x.to); return s + (hi > lo ? x.annCap * (hi - lo) : 0); }, 0);
 }
@@ -537,6 +547,7 @@ function killSheet(i) {
   if (!pos(i.SCR)) e.push('Enter the slow pump pressure.');
   if (!pos(i.stringCap) || !pos(i.annVol)) e.push('Fill in Well and volumes: hole intervals and drill string.');
   else if (!pos(i.vstk)) e.push('Enter the pump output on Well and volumes.');
+  else if (Array.isArray(i.segments) && i.segments.length && hasAnnulusGap(i.segments, i.bit)) e.push(GAP_MSG);
   if (pos(i.TVD) && pos(i.TD) && i.TVD > i.TD + 0.5) e.push('The TVD is deeper than the measured depth. Check the depths.');
   if (pos(i.shoeTVD) && pos(i.TVD) && i.shoeTVD > i.TVD + 0.5) e.push('The casing shoe is deeper than the TVD. Check the depths.');
   if (e.length) return result(e, w);
@@ -586,7 +597,9 @@ function displacementOp(i) {
 function spotPill(i) {
   if (!(finite(i.from) && finite(i.to) && i.to > i.from)) return result(['Enter the top and bottom MD of the interval to cover.'], []);
   if (!pos(i.vstk) || !finite(i.stringCap)) return result(['Calculate the well volumes first.'], []);
-  const segs = i.segments || [], bit = segs.length ? segs[segs.length - 1].to : 0;
+  const segs = i.segments || [];
+  if (hasAnnulusGap(segs, i.bitDepth)) return result([GAP_MSG], []);
+  const bit = pos(i.bitDepth) ? i.bitDepth : (segs.length ? segs[segs.length - 1].to : 0);
   if (i.from < 0) return result(['Enter the top and bottom MD of the interval to cover.'], []);
   if (i.to > bit + 1e-6) return result(['The interval must be above the bit (' + UF('length', bit, 0) + '). The pill comes out at the bit and goes up the annulus.'], []);
   const base = annulusVolume(segs, i.from, i.to), above = annulusVolume(segs, i.to, bit), ex = finite(i.excess) ? i.excess : 0;
@@ -666,6 +679,7 @@ function stickingForce(i) {
 function soakPill(i) {
   const e = [], w = [], segs = i.segments || [];
   if (!segs.length) return result(['Complete the Well and volumes screen first.'], w);
+  if (hasAnnulusGap(segs, i.bitDepth)) return result([GAP_MSG], w);
   const bit = i.bitDepth;
   if (!(finite(i.top) && i.top >= 0 && i.top < bit)) e.push('Enter the top of the zone to cover, above the bit (' + UF('length', bit, 0) + ').');
   if (!(finite(i.wash) && i.wash >= 0)) e.push('Enter the extra volume for washout, 0 or more.'); if (!(finite(i.reserve) && i.reserve >= 0)) e.push('Enter the reserve to leave in the string, 0 or more.'); else if (i.reserve >= i.stringCap) e.push('The reserve is larger than the string capacity (' + UF('volume', i.stringCap, 1) + ').');
@@ -704,9 +718,9 @@ function lossSeverity(i) {
   else if (i.level >= 200 && k !== 'complete') k = 'complete';
   if (i.cause === 'induced' && (k === 'partial' || k === 'complete')) k = 'induced';
   if (rate != null && rate < 1) w.push('Below ' + UF('volume', 1, 0) + ' per hour. Check surface losses, solids control and mud temperature first.');
-  if (!none && rate > 500 + 1e-6) w.push('Above the range of a partial loss: treat it as a complete loss.');
+  if (!none && rate > 500 + 1e-6 && k === 'complete') w.push('Above the range of a partial loss: treat it as a complete loss.');
   if (!none && i.level >= 500) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 500, 0) + ' or deeper counts as a severe complete loss, so the worse class is used.');
-  else if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss, so the worse class is used.');
+  else if (!none && i.level >= 200) w.push('There are returns, but the mud level falls to ' + UF('length', i.level, 0) + ' with the pump off. ' + (k === 'induced' ? 'A level of ' + UF('length', 200, 0) + ' or deeper shows a serious drop in mud column over the induced fracture: keep the hole full and watch for flow.' : 'A level of ' + UF('length', 200, 0) + ' or deeper counts as a complete loss, so the worse class is used.'));
   if (!none && i.cause === 'cavern') w.push('Cavernous or large vugular zones count as a severe complete loss even while some returns remain.');
   if (none && i.level == null) w.push('Measure the static mud level. From ' + UF('length', 500, 0) + ' down it is a severe loss.');
   w.push('First check that the mud is not lost at surface and that the well is not flowing. Keep the hole full. A falling mud level lowers the pressure on every open zone and can start a kick.');
@@ -720,9 +734,12 @@ function zoneSupport(i) {
   if (!pos(i.Dz)) e.push('Enter the TVD of the loss zone.'); if (!pos(i.MW)) e.push('Enter the mud weight.');
   if (pos(i.TVD) && pos(i.Dz) && i.Dz > i.TVD + 1e-6) e.push('The loss zone TVD is deeper than the well TVD.');
   let L = null;
-  if (!light) { if (!(finite(i.level) && i.level >= 0)) e.push('Enter the depth down to the static mud level.'); else L = i.level; }
-  else { if (!pos(i.vol)) e.push('Enter the volume of light fluid needed to fill the annulus.'); if (!pos(i.light)) e.push('Enter the weight of the light fluid.'); else if (pos(i.MW) && i.light >= i.MW) e.push('The light fluid must be lighter than the mud.');
+  if (!light) {
+    if (!(finite(i.level) && i.level >= 0)) e.push('Enter the depth down to the static mud level.'); else L = i.level;
+    if ((i.segments || []).length && hasAnnulusGap(i.segments, i.bitDepth)) e.push(GAP_MSG);
+  } else { if (!pos(i.vol)) e.push('Enter the volume of light fluid needed to fill the annulus.'); if (!pos(i.light)) e.push('Enter the weight of the light fluid.'); else if (pos(i.MW) && i.light >= i.MW) e.push('The light fluid must be lighter than the mud.');
     if (!(i.segments || []).length) e.push('Complete the Well and volumes screen first.');
+    else if (hasAnnulusGap(i.segments, i.bitDepth)) e.push(GAP_MSG);
     if (!e.length) { let left = i.vol; L = 0; for (const s of i.segments) { const cap = s.annCap * (s.to - s.from), v = Math.min(left, cap); L += v / s.annCap; left -= v; if (left <= 1e-9) break; } if (left > 1e-6) e.push('The light fluid is more than the whole annulus. Check the volume.'); } }
   if (!e.length && L >= i.Dz) e.push('The level is below the loss zone. Check the depths.');
   if (e.length) return result(e, w);
@@ -743,6 +760,7 @@ function capacityAt(comps, bit, d) { let off = bit - d, v = 0; for (const c of c
 function lcmPill(i) {
   const e = [], w = [];
   if (!i.well) return result(['Complete the Well and volumes screen first.'], w); const W = i.well, zb = i.bottom == null ? i.top : i.bottom;
+  if (hasAnnulusGap(W.segments, W.bitDepth)) return result([GAP_MSG], w);
   if (!pos(i.vol)) e.push('Enter the pill volume.'); if (!pos(i.conc)) e.push('Enter the total LCM concentration.'); if (!pos(i.gran)) e.push('Enter the parts of granular material.');
   if (!(finite(i.top) && i.top >= 0 && i.top <= W.TD)) e.push('Enter the top of the loss zone, inside the hole.'); else if (!(zb >= i.top && zb <= W.TD + 1e-6)) e.push('The bottom of the loss zone must be below its top and inside the hole.');
   const place = i.place == null ? Math.min(i.top, W.bitDepth) : i.place; if (finite(place) && !(place > 0 && place <= W.bitDepth + 1e-6)) e.push('The pipe end must be below surface and not deeper than the present bit depth (' + UF('length', W.bitDepth, 0) + ').');
@@ -1005,6 +1023,7 @@ function hydraulicsPowerLaw(i) {
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
+  else if (hasAnnulusGap(i.segments, i.bitDepth)) e.push(GAP_MSG);
   if (e.length) return result(e, w);
   const Q = i.Q_gpm, MW = i.MW, TVD = i.TVD, { np, Kp_poise, na, Ka_poise } = rheo.r;
   const surfCase = Number(i.surfaceCase || 0);
@@ -1212,6 +1231,7 @@ function swabSurge(i) {
   const rheo = powerLawParams({ R600: i.R600, R300: i.R300, R100: i.R100, R3: i.R3 });
   if (!rheo.ok) e.push(...rheo.errors); else w.push(...rheo.warnings);
   if (!Array.isArray(i.segments) || !i.segments.length) e.push('Complete the Well and volumes screen first to supply annular segments.');
+  else if (hasAnnulusGap(i.segments, i.bitDepth)) e.push(GAP_MSG);
   if (!pos(i.standLen_ft)) e.push('Enter a stand length greater than 0.');
   if (!pos(i.secPerStand)) e.push('Enter a tripping time greater than 0 (seconds per stand).');
   if (i.pipeEnd !== 'open' && i.pipeEnd !== 'closed') e.push('Choose open end or closed end for swab and surge. The app does not assume one.');
@@ -1576,6 +1596,6 @@ function makePdf(doc) {
 
 root.DF = { C, UNITS, setUnitFormat, toCanon, fromCanon, convert, unitList, weightUpAdd, dumpAndWeight, dilution, mixTwo, brineSalt, brineNaCl, weightUpSalt, saltInfo, tctOther, saltProps, interpolateSalt, anionName, saltSource, saltRef, solidsWBM, solidsOilBased, unweightedLGS,
   canonicalize, sha256Hex, sha256Js, sealJob, verifyJob, makeXlsx, makePdf, zipStored, crc32, TABLES, PIPE, wellVolumes, pumpOutput, pumpTable7aCheck, pitVolume, displacementOp, spotPill, stuckMechanism, freePoint, contactWidth, stickingForce, soakPill, lossSeverity, zoneSupport, lcmPill, gunkPlug, squeezeLimit, capacityAt, holeVol, annulusVolume, stringProps,
-  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
+  killSheet, parseNozzles, hydrostaticPressure, bitHydraulics, powerLawParams, hydraulicsPowerLaw, holeCleaning, slipVelocity, larsenCritical, optimizeNozzles, swabSurge, annLossToDepth, hasAnnulusGap, pipeSlug, adjustOWR, pilotTest, contamination, CONTAM, REAGENTS, SURF_CASES, SAFETY, SOLIDS_NOTE, HYD_NOTE, SWAB_NOTE };
 if (typeof module !== 'undefined') module.exports = root.DF;
 })(typeof window !== 'undefined' ? window : globalThis);

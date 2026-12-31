@@ -81,7 +81,7 @@ const FANN = { r600: 53, r300: 34, r100: 21, r3: 8 };
       const g = await open(); await g.set('well', well(9000)); await g.go('hyd'); await g.p.fill('[data-h="mw"]', '12'); await g.go('hole'); await g.p.fill('[data-st="top"]', '8500'); await g.p.fill('[data-st="pw"]', '12'); await g.p.click('#st_pill [data-stact="save"]'); await g.go('loss'); await g.p.fill('[data-ls="tvd"]', '9000'); await g.p.fill('#lcard_sq [data-ls="fg"]', '13.5'); await g.p.click('#ls_sq [data-lsact="save"]'); const a = (await g.stale()).join(); await g.go('hyd'); await g.p.fill('[data-h="mw"]', '12.5'); ok('b5 without a Mud Test the typed weight counts', a === 'false,false' && (await g.stale()).join() === 'true,true', a); },
     async b6() { const h = await open(), { p, go, txt } = h; await h.set('well', DEV); await h.test(Object.assign({ MW: 12.5 }, FANN)); await go('hyd'); await p.fill('[data-h="ssSec"]', '45'); await p.selectOption('#ssEnd', 'closed'); await p.fill('[data-h="shoeFG"]', '13'); await p.click('[data-hact="typeshoe"]'); const n = async (t) => (await txt('#hydResults')).split(t).length - 1; await p.fill('[data-h="shoeMD"]', '5000'); await p.fill('[data-h="shoeTVD"]', '6000'); ok('b6 both cards say TVD above MD', (await n('Shoe TVD cannot exceed Shoe MD')) === 2, await n('Shoe TVD cannot exceed Shoe MD')); await p.fill('[data-h="shoeMD"]', '13000'); ok('b6 both cards say MD below the hole', (await n('Shoe MD cannot exceed hole MD')) === 2); await p.fill('[data-h="shoeMD"]', '7000'); ok('b6 correct depths, no message', (await n('check skipped')) === 0); },
     async d1() { /* review of 0.14.1: the lesson and the linked tool say why their loss limits differ; formulas stay */
-      const h = await open(); const r = await h.p.evaluate(() => { const D = window.DF, L = window.DFA.learnData.LESSONS, l = L.find((q) => q.id === 'losses'), g = l.graphs.find((q) => q.id === 'lrate'), W = { TD: 9000, bitDepth: 9000, vstk: 0.1, holes: [{ top: 0, bottom: 9000, ID: 8.681, id: 8.681, cap: 0.0732 }], components: [{ len: 9000, cap: 0.01776 }] }, one = (m, v) => D.lossSeverity({ returns: 'some', mud: m, vol: v, min: 60 });
+      const h = await open(); const r = await h.p.evaluate(() => { const D = window.DF, L = window.DFA.learnData.LESSONS, l = L.find((q) => q.id === 'losses'), g = l.graphs.find((q) => q.id === 'lrate'), W = { TD: 9000, bitDepth: 9000, vstk: 0.1, segments: [{ from: 0, to: 9000 }], holes: [{ top: 0, bottom: 9000, ID: 8.681, id: 8.681, cap: 0.0732 }], components: [{ len: 9000, cap: 0.01776 }] }, one = (m, v) => D.lossSeverity({ returns: 'some', mud: m, vol: v, min: 60 });
         const pill = (c) => { try { return D.lcmPill({ well: W, vol: 100, conc: c, gran: 4, top: 8500 }).warnings.join(' '); } catch (e) { return 'ERR ' + e.message; } };
         return { w20: one('wbm', 20).r.cls, o40: one('obm', 40).r.cls, page: JSON.stringify(l.pages), end: g.end || '', p85: pill(85), p20: pill(20) }; });
       ok('d1 tool limits unchanged', r.w20 === 'partial' && r.o40 === 'partial', r); ok('d1 lesson names the wider scale', r.page.includes('partial 10 to 500') && r.page.includes('Ordinary LCM is 10 to 30 lb/bbl') && r.end.includes('10 and 500 bbl/hr'), r.end); ok('d1 pill of 85 is not called wrong', r.p85.includes('ordinary LCM') && r.p85.includes('Special mixed pills') && !r.p20.includes('ordinary LCM') && !r.p20.startsWith('ERR'), [r.p85, r.p20]); },
@@ -168,6 +168,69 @@ const FANN = { r600: 53, r300: 34, r100: 21, r3: 8 };
       const f = path.join(os.tmpdir(), 'dfa_h1_dup.json'); fs.writeFileSync(f, dupIds.sealed); await go('job'); await p.setInputFiles('#importFile', f); await p.waitForFunction(() => /imported and verified/.test(document.querySelector('.main').innerText));
       const ids = await p.evaluate(() => window.DFA.S.jobLists[window.DFA.ws()].map((j) => j.id));
       ok('h1 import avoids duplicate job IDs', ids.length === new Set(ids).size, JSON.stringify(ids)); },
+    async h2() { /* 0.23.2: gap refusal & below-bit allowance, exact LCM pill / edited-pipe / gap STALE rules, loss messages, Kill sheet saved warning */
+      const h = await open(), { p, go, txt } = h;
+      await h.test(Object.assign({ MW: 12 }, FANN));
+      const mkW = (holes, len, extra) => well(10000, Object.assign({ holes, string: [{ kind: 'dp', sel: 'custom', od: '5', id: '4.276', len: String(len), tj: {} }], ops: { pipe: '', len: '', kind: '', from: '5000', to: '6000', excess: '0' } }, extra || {}));
+      const setInputs = () => p.evaluate(() => { const A = window.DFA; A.S.job.hyd = Object.assign({}, A.S.job.hyd, { q: '400', bitDia: '8.5', ssSec: '60', ssEnd: 'closed' }); A.S.job.hc = { rop: '60', dc: '0.25', th: '0.125', sg: '2.6', angle: '0' }; A.S.job.stuck = { load1: '160000', load2: '200000', s1: '30', top: '5000', pw: '12', wash: '0', reserve: '10' }; A.S.job.loss = { returns: 'some', mud: 'wbm', vol: '20', min: '30', level: '600', method: 'light', tvd: '9000', lvol: '30', light: '8.4', top: '5000', bottom: '5100', pill: '100', conc: '', gran: '3' }; A.S.job.kill = { sidpp: '300', sicp: '450', scr: '500', spm: '30', surf: '400' }; });
+      const checkGap = () => p.evaluate(() => { const A = window.DFA, has = (r) => !r.ok && r.errors.some((m) => /Close the gap on Well and volumes/.test(m));
+        const w = A.wellCompute().res, hy = A.hydCompute().res, sw = A.swabCompute().res, hc = A.hcCompute(), ks = DF.killSheet(A.killInput()), sp = DF.spotPill({ from: 5000, to: 6000, excess: 0, stringCap: w.r.stringCapacity, vstk: w.r.vstk, segments: w.r.segments, bitDepth: w.r.bitDepth }), so = A.stuckPart('pill'), zn = A.lossPart('zone'), lp = A.lossPart('pill');
+        return { wOk: w.ok, allRefused: [hy, sw, hc, ks, sp, so, zn, lp].every(has), allOk: [hy, sw, hc, ks, sp, so, zn, lp].every((r) => r.ok) }; });
+      await setInputs();
+      for (const [n, hs, len] of [['internal gap', [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '7000' }, { type: 'open', sel: 'custom', id: '8.5', top: '8000', bottom: '10000' }], 10000], ['starts below surface', [{ type: 'casing', sel: 'custom', id: '8.681', top: '500', bottom: '10000' }], 10000], ['bit inside gap', [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '7000' }, { type: 'open', sel: 'custom', id: '8.5', top: '8000', bottom: '10000' }], 7500]]) {
+        await h.set('well', mkW(hs, len)); const r = await checkGap();
+        ok('h2 ' + n + ': well works, annulus tools refused', r.wOk && r.allRefused, JSON.stringify(r));
+      }
+      /* gap only below the bit: allowed, not marked STALE, and saved Kill sheet keeps the gap warning */
+      const belowH = [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '7000' }, { type: 'open', sel: 'custom', id: '8.5', top: '8000', bottom: '10000' }];
+      await h.set('well', mkW(belowH, 6500)); const rb = await checkGap();
+      ok('h2 gap only below bit: all tools allowed', rb.wOk && rb.allOk, JSON.stringify(rb));
+      const ksWarn = await p.evaluate(() => { const A = window.DFA; A.S.job.calculations = []; A.savers.kill(); const c = A.S.job.calculations[0]; const old = Object.assign({}, c, { app: '0.23.0' }); return { kept: c.warnings.some((t) => /^Gap of/.test(t)), notStaleOld: !A.oldEcd(old) }; });
+      ok('h2 saved Kill sheet keeps gap warning and gap-below-bit is not stale', ksWarn.kept && ksWarn.notStaleOld, JSON.stringify(ksWarn));
+      /* STALE rules: gap above bit vs below bit, LCM pill auto conc, edited HWDP & edited pipe */
+      const staleChecks = await p.evaluate(() => {
+        const A = window.DFA;
+        const wGapAbove = { holes: [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '7000' }, { type: 'open', sel: 'custom', id: '8.5', top: '8000', bottom: '10000' }], string: [{ kind: 'dp', sel: 'custom', od: '5', id: '4.276', len: '10000' }] };
+        const wGapBelow = { holes: wGapAbove.holes, string: [{ kind: 'dp', sel: 'custom', od: '5', id: '4.276', len: '6500' }] };
+        const wEditHwdp = { holes: [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '9000' }], string: [{ kind: 'hwdp', sel: 't0', od: '3.5', id: '2.5', len: '9000' }] };
+        const wEditDp = { holes: [{ type: 'casing', sel: 'custom', id: '8.681', top: '0', bottom: '9000' }], string: [{ kind: 'dp', sel: 't8', od: '5', id: '4.0', len: '9000' }] };
+        const pill = (ls) => ({ app: '0.23.0', type: 'loss.lcmPill', results: {}, lossSnapshot: { ls, well: { holes: [], string: [] } } });
+        return {
+          gapAboveWell: !!A.oldEcd({ app: '0.23.0', type: 'volumes', wellSnapshot: wGapAbove, results: {} }),
+          gapAboveHyd: !!A.oldEcd({ app: '0.23.0', type: 'hydraulics.powerLaw', hydSnapshot: { well: wGapAbove }, results: {} }),
+          gapAboveHyd231: !!A.oldEcd({ app: '0.23.1', type: 'hydraulics.powerLaw', hydSnapshot: { well: wGapAbove }, results: {} }),
+          gapBelowWell: !A.oldEcd({ app: '0.23.0', type: 'volumes', wellSnapshot: wGapBelow, results: {} }),
+          gapBelowHyd: !A.oldEcd({ app: '0.23.0', type: 'hydraulics.powerLaw', hydSnapshot: { well: wGapBelow }, results: {} }),
+          lcmInd600: !!A.oldEcd(pill({ returns: 'some', mud: 'wbm', cause: 'induced', vol: '600', min: '60', level: '600', conc: '' })),
+          lcmInd300: !A.oldEcd(pill({ returns: 'some', mud: 'wbm', cause: 'induced', vol: '100', min: '60', level: '300', conc: '' })),
+          lcm40_600: !!A.oldEcd(pill({ returns: 'some', mud: 'wbm', cause: '', vol: '20', min: '30', level: '600', conc: '' })),
+          lcmTyped: !A.oldEcd(pill({ returns: 'some', mud: 'wbm', cause: '', vol: '20', min: '30', level: '600', conc: '20' })),
+          hwdpWell: !!A.oldEcd({ app: '0.23.0', type: 'volumes', wellSnapshot: wEditHwdp, results: {} }),
+          hwdpSwab: !!A.oldEcd({ app: '0.23.0', type: 'hydraulics.swabSurge', swabSnapshot: { well: wEditHwdp }, results: {} }),
+          hwdpFree: !!A.oldEcd({ app: '0.23.0', type: 'stuck.freePoint', stuckSnapshot: { well: wEditHwdp }, results: {} }),
+          hwdpHyd: !A.oldEcd({ app: '0.23.0', type: 'hydraulics.powerLaw', hydSnapshot: { well: wEditHwdp }, results: {} }),
+          hwdpHc: !A.oldEcd({ app: '0.23.0', type: 'holeCleaning', hcSnapshot: { well: wEditHwdp }, results: {} }),
+          hwdpKill: !A.oldEcd({ app: '0.23.0', type: 'kill.waitWeight', killSnapshot: { bit: 9000, segments: [{ from: 0, to: 9000, annCap: 0.05 }] }, results: {} }),
+          dpFree: !!A.oldEcd({ app: '0.23.0', type: 'stuck.freePoint', stuckSnapshot: { well: wEditDp }, results: {} }),
+          dpWell: !A.oldEcd({ app: '0.23.0', type: 'volumes', wellSnapshot: wEditDp, results: {} }),
+          dpSwab: !A.oldEcd({ app: '0.23.0', type: 'hydraulics.swabSurge', swabSnapshot: { well: wEditDp }, results: {} }),
+          dpHyd: !A.oldEcd({ app: '0.23.0', type: 'hydraulics.powerLaw', hydSnapshot: { well: wEditDp }, results: {} }),
+          dpHc: !A.oldEcd({ app: '0.23.0', type: 'holeCleaning', hcSnapshot: { well: wEditDp }, results: {} }),
+          dpKill: !A.oldEcd({ app: '0.23.0', type: 'kill.waitWeight', killSnapshot: { bit: 9000, segments: [{ from: 0, to: 9000, annCap: 0.05 }] }, results: {} })
+        };
+      });
+      ok('h2 STALE rules for gap, LCM pill, edited HWDP and edited pipe', Object.values(staleChecks).every(Boolean), JSON.stringify(staleChecks));
+      /* Loss warning messages match the final class */
+      const msgCheck = await p.evaluate(() => {
+        const w = (o) => DF.lossSeverity(Object.assign({ returns: 'some', mud: 'wbm', vol: 600, min: 60 }, o)).warnings.join(' | ');
+        return {
+          compHas: /treat it as a complete loss/.test(w({})),
+          sevNo: !/treat it as a complete loss/.test(w({ level: 600 })),
+          indNo: !/treat it as a complete loss/.test(w({ cause: 'induced' })),
+          ind300No: !/counts as a complete loss/.test(w({ vol: 100, cause: 'induced', level: 300 }))
+        };
+      });
+      ok('h2 loss warning messages match final class', Object.values(msgCheck).every(Boolean), JSON.stringify(msgCheck)); },
     async eleven() { const h = await open(), { p, go } = h; await h.test({ MW: 12 }); await go('job'); await p.click('[data-act="addjob"]'); await h.test({ MW: 12 }); for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 800 }); for (const s of ['job', 'sample']) { await go(s); const r = await p.$$eval('.li .link', (e) => e.map((x) => Math.round(x.getBoundingClientRect().height))); ok('11 buttons easy to tap ' + s + ' ' + w, r.length > 1 && r.every((x) => x >= 44) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), r); } } }
   };
   /* three parts at a time: all at once is too much for a slower PC, and clicks then time out */
